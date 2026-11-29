@@ -1,0 +1,465 @@
+{
+  "url": "http://localhost:3000",
+  "checks": [
+    "Direct design-system preview route",
+    "Dark theme persists after reload",
+    "Light, Dark, System; live OS preference changes",
+    "Bengali webfont loaded from local bundled assets",
+    "Bengali headings retain at least 1.5 line height",
+    "Card headings use visible foreground and 18px type",
+    "Form validation, error association, focus on invalid input, valid form feedback",
+    "Select, checkbox, radio, switch, search empty/reset, loading, progress, error recovery",
+    "Dialog focus trap/return, alert-dialog cancel focus, sheet, popover, keyboard menu, toast",
+    "Public/auth/application layout tabs, sidebar collapse/expand, tablet drawer, mobile More menu",
+    "Dialog, confirmation, sheet, and popover fit a 320px viewport",
+    "Keyboard tooltip and visible 2px focus outline",
+    "200% root font scaling at 375px and 1440px without document overflow",
+    "Reduced-motion transition override",
+    "No console errors or hydration errors during tested flows"
+  ],
+  "viewportChecks": [
+    {
+      "theme": "Light",
+      "width": 320,
+      "scroll": 320,
+      "client": 320,
+      "passed": true
+    },
+    {
+      "theme": "Light",
+      "width": 375,
+      "scroll": 375,
+      "client": 375,
+      "passed": true
+    },
+    {
+      "theme": "Light",
+      "width": 768,
+      "scroll": 768,
+      "client": 768,
+      "passed": true
+    },
+    {
+      "theme": "Light",
+      "width": 1024,
+      "scroll": 1024,
+      "client": 1024,
+      "passed": true
+    },
+    {
+      "theme": "Light",
+      "width": 1440,
+      "scroll": 1440,
+      "client": 1440,
+      "passed": true
+    },
+    {
+      "theme": "Dark",
+      "width": 320,
+      "scroll": 320,
+      "client": 320,
+      "passed": true
+    },
+    {
+      "theme": "Dark",
+      "width": 375,
+      "scroll": 375,
+      "client": 375,
+      "passed": true
+    },
+    {
+      "theme": "Dark",
+      "width": 768,
+      "scroll": 768,
+      "client": 768,
+      "passed": true
+    },
+    {
+      "theme": "Dark",
+      "width": 1024,
+      "scroll": 1024,
+      "client": 1024,
+      "passed": true
+    },
+    {
+      "theme": "Dark",
+      "width": 1440,
+      "scroll": 1440,
+      "client": 1440,
+      "passed": true
+    }
+  ],
+  "contrast": [
+    {
+      "theme": "Light",
+      "pairs": [
+        {
+          "fg": "foreground",
+          "bg": "background",
+          "ratio": 14.86,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "foreground",
+          "bg": "surface",
+          "ratio": 15.75,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "muted-foreground",
+          "bg": "background",
+          "ratio": 5.91,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "muted-foreground",
+          "bg": "surface",
+          "ratio": 6.26,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "primary-foreground",
+          "bg": "primary",
+          "ratio": 7.83,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "primary-foreground",
+          "bg": "primary-hover",
+          "ratio": 10.53,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "primary-foreground",
+          "bg": "primary-active",
+          "ratio": 12.7,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "primary",
+          "bg": "primary-soft",
+          "ratio": 6.66,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "accent-foreground",
+          "bg": "accent",
+          "ratio": 8.95,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "brand-accent-foreground",
+          "bg": "brand-accent-soft",
+          "ratio": 5.91,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "destructive-foreground",
+          "bg": "destructive",
+          "ratio": 6.47,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "destructive-foreground",
+          "bg": "destructive-hover",
+          "ratio": 8.31,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "input",
+          "bg": "surface",
+          "ratio": 3.71,
+          "minimum": 3,
+          "passed": true
+        },
+        {
+          "fg": "ring",
+          "bg": "surface",
+          "ratio": 7.83,
+          "minimum": 3,
+          "passed": true
+        },
+        {
+          "fg": "ring",
+          "bg": "background",
+          "ratio": 7.39,
+          "minimum": 3,
+          "passed": true
+        },
+        {
+          "fg": "success",
+          "bg": "success-soft",
+          "ratio": 6.5,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "success-foreground",
+          "bg": "success",
+          "ratio": 7.13,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "danger",
+          "bg": "danger-soft",
+          "ratio": 5.83,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "danger-foreground",
+          "bg": "danger",
+          "ratio": 6.47,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "warning",
+          "bg": "warning-soft",
+          "ratio": 6.49,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "warning-foreground",
+          "bg": "warning",
+          "ratio": 7.09,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "information",
+          "bg": "information-soft",
+          "ratio": 6.03,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "information-foreground",
+          "bg": "information",
+          "ratio": 6.7,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "emergency",
+          "bg": "emergency-soft",
+          "ratio": 5.83,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "emergency-foreground",
+          "bg": "emergency",
+          "ratio": 6.47,
+          "minimum": 4.5,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "theme": "Dark",
+      "pairs": [
+        {
+          "fg": "foreground",
+          "bg": "background",
+          "ratio": 14.78,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "foreground",
+          "bg": "surface",
+          "ratio": 13.21,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "muted-foreground",
+          "bg": "background",
+          "ratio": 8.59,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "muted-foreground",
+          "bg": "surface",
+          "ratio": 7.68,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "primary-foreground",
+          "bg": "primary",
+          "ratio": 8.28,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "primary-foreground",
+          "bg": "primary-hover",
+          "ratio": 10.21,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "primary-foreground",
+          "bg": "primary-active",
+          "ratio": 12.18,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "primary",
+          "bg": "primary-soft",
+          "ratio": 5.97,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "accent-foreground",
+          "bg": "accent",
+          "ratio": 7.36,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "brand-accent-foreground",
+          "bg": "brand-accent-soft",
+          "ratio": 8.03,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "destructive-foreground",
+          "bg": "destructive",
+          "ratio": 8.56,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "destructive-foreground",
+          "bg": "destructive-hover",
+          "ratio": 10.06,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "input",
+          "bg": "surface",
+          "ratio": 4.32,
+          "minimum": 3,
+          "passed": true
+        },
+        {
+          "fg": "ring",
+          "bg": "surface",
+          "ratio": 7.4,
+          "minimum": 3,
+          "passed": true
+        },
+        {
+          "fg": "ring",
+          "bg": "background",
+          "ratio": 8.28,
+          "minimum": 3,
+          "passed": true
+        },
+        {
+          "fg": "success",
+          "bg": "success-soft",
+          "ratio": 9.48,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "success-foreground",
+          "bg": "success",
+          "ratio": 11.42,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "danger",
+          "bg": "danger-soft",
+          "ratio": 7.44,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "danger-foreground",
+          "bg": "danger",
+          "ratio": 8.56,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "warning",
+          "bg": "warning-soft",
+          "ratio": 9.52,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "warning-foreground",
+          "bg": "warning",
+          "ratio": 11.2,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "information",
+          "bg": "information-soft",
+          "ratio": 7.96,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "information-foreground",
+          "bg": "information",
+          "ratio": 9.31,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "emergency",
+          "bg": "emergency-soft",
+          "ratio": 7.44,
+          "minimum": 4.5,
+          "passed": true
+        },
+        {
+          "fg": "emergency-foreground",
+          "bg": "emergency",
+          "ratio": 8.56,
+          "minimum": 4.5,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "failedResources": [],
+  "font": {
+    "loaded": true,
+    "family": "\"Noto Sans Bengali Variable\", sans-serif",
+    "requests": [
+      "http://localhost:3000/_next/static/media/noto-sans-bengali-bengali-wght-normal.1id6in6p_cgh-.woff2",
+      "http://localhost:3000/_next/static/media/noto-sans-bengali-latin-wght-normal.3j2_n06k54n_7.woff2"
+    ]
+  },
+  "passed": true
+}
