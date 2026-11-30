@@ -3,13 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, Minus, Plus } from "lucide-react";
-import { FAMILY_MEMBERS } from "@/mocks/familyTree";
-import { clampZoom, fitTransform } from "@/features/family-tree/utils/familyTree";
+import { clampZoom, fitTransform, getTreeConnections, getTreeLayout } from "@/features/family-tree/utils/familyTree";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
-const CANVAS_WIDTH = 900;
-const CANVAS_HEIGHT = 650;
 const CONTROLS = [
   { key: "zoomIn", icon: Plus },
   { key: "zoomOut", icon: Minus },
@@ -20,17 +17,20 @@ const CONTROLS = [
   { key: "panDown", icon: ArrowDown },
 ];
 
-export function TreeCanvas({ selectedId, onSelect }) {
+export function TreeCanvas({ members, selectedId, onSelect }) {
   const t = useTranslations("FamilyTree");
   const viewportRef = useRef(null);
   const dragRef = useRef(null);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
+  const { width: canvasWidth, height: canvasHeight, positions } = getTreeLayout(members);
+  const connections = getTreeConnections(members, positions);
+  const generationRows = [...new Set(members.map((member) => member.generation))].sort((a, b) => a - b);
 
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
     const observer = new ResizeObserver(() => {
-      setTransform(fitTransform(viewport.clientWidth, viewport.clientHeight, CANVAS_WIDTH, CANVAS_HEIGHT));
+      setTransform(fitTransform(viewport.clientWidth, viewport.clientHeight, canvasWidth, canvasHeight));
     });
     observer.observe(viewport);
     const wheel = (event) => {
@@ -49,11 +49,11 @@ export function TreeCanvas({ selectedId, onSelect }) {
       observer.disconnect();
       viewport.removeEventListener("wheel", wheel);
     };
-  }, []);
+  }, [canvasWidth, canvasHeight]);
 
   function fitView() {
     const viewport = viewportRef.current;
-    if (viewport) setTransform(fitTransform(viewport.clientWidth, viewport.clientHeight, CANVAS_WIDTH, CANVAS_HEIGHT));
+    if (viewport) setTransform(fitTransform(viewport.clientWidth, viewport.clientHeight, canvasWidth, canvasHeight));
   }
 
   function zoomTo(nextScale, pointX, pointY) {
@@ -130,21 +130,25 @@ export function TreeCanvas({ selectedId, onSelect }) {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        <div className="absolute left-0 top-0" style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT, transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`, transformOrigin: "top left" }}>
-          <svg aria-hidden="true" className="absolute inset-0 h-full w-full text-primary/45" viewBox="0 0 900 650" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M380 100 H520 M450 100 V198 H300 V255" />
-            <path d="M380 305 H520 M450 305 V420 M190 420 H710 M190 420 V485 M450 420 V485 M710 420 V485" />
-            <circle cx="450" cy="198" r="4" fill="currentColor" stroke="none" />
-            <circle cx="450" cy="420" r="4" fill="currentColor" stroke="none" />
+        <div className="absolute left-0 top-0" style={{ width: canvasWidth, height: canvasHeight, transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`, transformOrigin: "top left" }}>
+          <svg aria-hidden="true" className="absolute inset-0 text-primary/55" style={{ width: canvasWidth, height: canvasHeight }} viewBox={`0 0 ${canvasWidth} ${canvasHeight}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            {connections.map(({ key, from, to, type }) => {
+              const parentEdge = type === "parent";
+              const x1 = from.x;
+              const y1 = from.y + (parentEdge ? 50 : 0);
+              const x2 = to.x;
+              const y2 = to.y - (parentEdge ? 50 : 0);
+              const middleY = (y1 + y2) / 2;
+              return <path key={key} d={parentEdge ? `M ${x1} ${y1} V ${middleY} H ${x2} V ${y2}` : `M ${x1} ${y1} L ${x2} ${y2}`} strokeDasharray={type === "spouse" ? undefined : "6 5"} />;
+            })}
           </svg>
-          {[
-            { key: "firstGeneration", top: 15 },
-            { key: "secondGeneration", top: 220 },
-            { key: "thirdGeneration", top: 450 },
-          ].map((group) => (
-            <span key={group.key} className="absolute left-5 rounded-md bg-surface/90 px-3 py-1 text-caption font-semibold text-muted-foreground" style={{ top: group.top }}>{t(group.key)}</span>
-          ))}
-          {FAMILY_MEMBERS.map((member) => (
+          {generationRows.map((generation, index) => {
+            const y = positions.get(members.find((member) => member.generation === generation)?.id)?.y || 80;
+            return <span key={generation} className="absolute left-3 rounded-md bg-surface/90 px-2 py-1 text-timestamp font-semibold text-muted-foreground" style={{ top: y - 58 }}>{t("generationValue", { count: index + 1 })}</span>;
+          })}
+          {members.map((member) => {
+            const position = positions.get(member.id);
+            return (
             <button
               key={member.id}
               type="button"
@@ -152,7 +156,7 @@ export function TreeCanvas({ selectedId, onSelect }) {
               aria-pressed={selectedId === member.id}
               onClick={() => onSelect(member.id)}
               className={`absolute flex h-[100px] w-40 flex-col items-center justify-center rounded-lg border bg-surface px-2 text-center shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selectedId === member.id ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-primary"}`}
-              style={{ left: member.x - 80, top: member.y - 50 }}
+              style={{ left: position.x - 80, top: position.y - 50 }}
             >
               <Avatar aria-hidden="true" className="size-9">
                 <AvatarFallback className="bg-primary-soft text-caption font-semibold text-primary">{member.initials}</AvatarFallback>
@@ -160,7 +164,8 @@ export function TreeCanvas({ selectedId, onSelect }) {
               <span lang="en" className="mt-1 text-caption font-semibold leading-tight">{member.name}</span>
               <span className="text-timestamp text-muted-foreground">{t(`roles.${member.roleKey}`)}</span>
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
       <p className="text-caption text-muted-foreground">{t("canvasHint")}</p>

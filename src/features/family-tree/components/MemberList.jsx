@@ -3,17 +3,16 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function MemberList({ selectedId, onSelect }) {
+export function MemberList({ members, selectedId, onSelect }) {
   const t = useTranslations("FamilyTree");
   const [query, setQuery] = useState("");
   const normalized = query.trim().toLocaleLowerCase();
-  const visible = FAMILY_MEMBERS.filter((member) =>
+  const visible = members.filter((member) =>
     member.name.toLocaleLowerCase().includes(normalized) || member.uid.toLocaleLowerCase().includes(normalized)
   );
 
@@ -22,7 +21,7 @@ export function MemberList({ selectedId, onSelect }) {
       <CardContent className="space-y-4 px-4">
         <div>
           <h2 className="text-section font-semibold">{t("membersTitle")}</h2>
-          <p className="mt-1 text-caption text-muted-foreground">{t("memberCount", { count: FAMILY_MEMBERS.length })}</p>
+          <p className="mt-1 text-caption text-muted-foreground">{t("memberCount", { count: members.length })}</p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="family-member-search" className="sr-only">{t("searchLabel")}</Label>
