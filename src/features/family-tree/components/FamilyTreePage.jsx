@@ -1,29 +1,43 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
-import { FAMILY_MEMBERS, INITIAL_INVITATIONS } from "@/mocks/familyTree";
-import { updateInvitationStatus } from "@/features/family-tree/utils/familyTree";
+import { acceptInvitation, updateInvitationStatus, updateMemberDetails } from "@/features/family-tree/utils/familyTree";
+import { getFamilyTreeServerSnapshot, getFamilyTreeSnapshot, subscribeToFamilyTree, updateFamilyTreeState } from "@/features/family-tree/utils/familyTreeStore";
 import { TreeCanvas } from "@/features/family-tree/components/TreeCanvas";
 import { MemberList } from "@/features/family-tree/components/MemberList";
 import { MemberDetails } from "@/features/family-tree/components/MemberDetails";
 import { AddMemberDialog } from "@/features/family-tree/components/AddMemberDialog";
 import { InvitationList } from "@/features/family-tree/components/InvitationList";
+import { EditMemberDialog } from "@/features/family-tree/components/EditMemberDialog";
 
 export function FamilyTreePage() {
   const t = useTranslations("FamilyTree");
-  const [selectedId, setSelectedId] = useState(FAMILY_MEMBERS[0].id);
-  const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
+  const snapshot = useSyncExternalStore(subscribeToFamilyTree, getFamilyTreeSnapshot, getFamilyTreeServerSnapshot);
+  const { members, invitations } = JSON.parse(snapshot);
+  const [selectedId, setSelectedId] = useState("sami");
   const [notice, setNotice] = useState(false);
+  const [editingMember, setEditingMember] = useState(null);
+  const activeSelectedId = members.some((member) => member.id === selectedId) ? selectedId : members[0]?.id || null;
 
   function create(invitation) {
-    setInvitations((current) => [invitation, ...current]);
+    updateFamilyTreeState((current) => ({ ...current, invitations: [invitation, ...current.invitations] }));
     setNotice(true);
   }
 
   function update(id, status) {
-    setInvitations((current) => updateInvitationStatus(current, id, status));
+    updateFamilyTreeState((current) => {
+      const invitation = current.invitations.find((item) => item.id === id && item.status === "pending");
+      return {
+        members: status === "accepted" && invitation ? acceptInvitation(current.members, invitation) : current.members,
+        invitations: updateInvitationStatus(current.invitations, id, status),
+      };
+    });
     setNotice(false);
+  }
+
+  function saveMember(id, changes) {
+    updateFamilyTreeState((current) => ({ ...current, members: updateMemberDetails(current.members, id, changes) }));
   }
 
   return (
@@ -38,13 +52,14 @@ export function FamilyTreePage() {
         <AddMemberDialog invitations={invitations} onCreate={create} />
       </header>
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[14rem_minmax(0,1fr)_17rem]">
-        <div className="order-2 min-w-0 xl:order-none"><MemberList selectedId={selectedId} onSelect={setSelectedId} /></div>
-        <div className="order-1 min-w-0 xl:order-none"><TreeCanvas selectedId={selectedId} onSelect={setSelectedId} /></div>
+        <div className="order-2 min-w-0 xl:order-none"><MemberList members={members} selectedId={activeSelectedId} onSelect={setSelectedId} /></div>
+        <div className="order-1 min-w-0 xl:order-none"><TreeCanvas members={members} selectedId={activeSelectedId} onSelect={setSelectedId} /></div>
         <aside className="order-3 min-w-0 space-y-4 xl:order-none">
-          <MemberDetails memberId={selectedId} />
+          <MemberDetails memberId={activeSelectedId} members={members} onEdit={setEditingMember} />
           <InvitationList invitations={invitations} onUpdate={update} notice={notice} />
         </aside>
       </div>
+      <EditMemberDialog key={editingMember?.id || "closed"} member={editingMember} onClose={() => setEditingMember(null)} onSave={saveMember} />
     </main>
   );
 }
