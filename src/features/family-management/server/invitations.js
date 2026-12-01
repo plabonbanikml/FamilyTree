@@ -16,6 +16,14 @@ function makeCode() {
   return Array.from({ length: 16 }, () => randomInt(0, 10)).join("");
 }
 
+async function revokeUnusedInvitations(tx, spaceId, userId, now = new Date()) {
+  const open = await tx.invitation.findMany({ where: { spaceId, targetUserId: userId, status: "OPEN" }, select: { id: true } });
+  if (!open.length) return;
+  const ids = open.map((item) => item.id);
+  await tx.invitation.updateMany({ where: { spaceId, targetUserId: userId, status: "OPEN" }, data: { status: "REVOKED" } });
+  await tx.notification.updateMany({ where: { spaceId, kind: "FAMILY_INVITATION", subjectId: { in: ids }, resolvedAt: null }, data: { resolvedAt: now } });
+}
+
 // A departing account must not leave actionable tree requests or retain a person link.
 async function closeDepartingMemberWork(tx, spaceId, userId) {
   const now = new Date();
@@ -25,6 +33,7 @@ async function closeDepartingMemberWork(tx, spaceId, userId) {
   ]);
   await tx.personClaim.updateMany({ where: { spaceId, userId, status: "PENDING" }, data: { status: "DECLINED", reviewedAt: now } });
   await tx.relationshipProposal.updateMany({ where: { spaceId, proposedById: userId, status: "PENDING" }, data: { status: "DECLINED", reviewedAt: now } });
+  await revokeUnusedInvitations(tx, spaceId, userId, now);
   await tx.person.updateMany({ where: { spaceId, linkedUserId: userId }, data: { linkedUserId: null, revision: { increment: 1 } } });
   await tx.notification.updateMany({ where: { spaceId, resolvedAt: null, OR: [
     { recipientId: userId, actionRequired: true },
@@ -43,6 +52,8 @@ export async function createInvitation(actorId, spaceId, input) {
     if (!target) throw new FamilyAccessError("notFound", 404);
     const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId: targetUserId } } });
     if (membership && ["PENDING", "APPROVED", "ACTIVE"].includes(membership.status)) throw new FamilyAccessError("duplicateRequest", 409);
+    const existingInvite = await tx.invitation.findFirst({ where: { spaceId, targetUserId, status: "OPEN", expiresAt: { gt: new Date() } }, select: { id: true } });
+    if (existingInvite) throw new FamilyAccessError("duplicateRequest", 409);
     const code = makeCode();
     const invitation = await tx.invitation.create({ data: {
       spaceId, targetUserId, sentById: actorId, codeHash: codeHash(code),
@@ -52,20 +63,22 @@ export async function createInvitation(actorId, spaceId, input) {
     await createFamilyNotifications(tx, { recipientIds: [targetUserId], spaceId, kind: "FAMILY_INVITATION",
       subjectId: invitation.id, actionRequired: true, expiresAt: invitation.expiresAt });
     return { ...invitation, code };
-  });
+  }, { isolationLevel: "Serializable" });
 }
 
 export async function listInvitations(actorId, spaceId) {
   const db = getPrisma();
   await assertSpaceAccess(db, spaceId, actorId, ["OWNER", "ADMIN"]);
-  const invitations = await db.invitation.findMany({ where: { spaceId },
-    select: { id: true, targetUserId: true, status: true, expiresAt: true, createdAt: true,
-      targetUser: { select: { displayName: true } } },
-    orderBy: { createdAt: "desc" }, take: 100,
-  });
-  const now = Date.now();
-  return invitations.map((invitation) => ({ ...invitation,
-    status: invitation.status === "OPEN" && invitation.expiresAt.getTime() <= now ? "EXPIRED" : invitation.status }));
+  const now = new Date();
+  const select = { id: true, targetUserId: true, status: true, expiresAt: true, createdAt: true,
+    targetUser: { select: { displayName: true } } };
+  const [open, recent] = await Promise.all([
+    db.invitation.findMany({ where: { spaceId, status: "OPEN", expiresAt: { gt: now } }, select, orderBy: { createdAt: "desc" } }),
+    db.invitation.findMany({ where: { spaceId, OR: [{ status: { not: "OPEN" } }, { expiresAt: { lte: now } }] },
+      select, orderBy: { createdAt: "desc" }, take: 100 }),
+  ]);
+  return [...open, ...recent].sort((a, b) => b.createdAt - a.createdAt).map((invitation) => ({ ...invitation,
+    status: invitation.status === "OPEN" && invitation.expiresAt <= now ? "EXPIRED" : invitation.status }));
 }
 
 export async function listMyOpenInvitations(userId) {
@@ -105,6 +118,7 @@ export async function requestMembership(userId, input) {
     if (membership && ["PENDING", "APPROVED", "ACTIVE"].includes(membership.status)) throw new FamilyAccessError("duplicateRequest", 409);
     const used = await tx.invitation.updateMany({ where: { id: invitation.id, status: "OPEN", expiresAt: { gt: new Date() } }, data: { status: "USED", usedAt: new Date() } });
     if (used.count !== 1) throw new FamilyAccessError("invalidCode");
+    await revokeUnusedInvitations(tx, invitation.spaceId, userId);
     const requested = await tx.membership.upsert({ where: { spaceId_userId: { spaceId: invitation.spaceId, userId } },
       create: { spaceId: invitation.spaceId, userId, status: "PENDING" },
       update: { status: "PENDING", role: "MEMBER" } });
@@ -114,7 +128,7 @@ export async function requestMembership(userId, input) {
       spaceId: invitation.spaceId, kind: "JOIN_REQUEST", subjectId: requested.id, actionRequired: true });
     await tx.auditEvent.create({ data: { spaceId: invitation.spaceId, actorId: userId, action: "membershipRequested" } });
     return { spaceId: invitation.spaceId, status: "PENDING" };
-  });
+  }, { isolationLevel: "Serializable" });
 }
 
 export async function reviewMembership(actorId, spaceId, userId, decision) {
@@ -128,7 +142,7 @@ export async function reviewMembership(actorId, spaceId, userId, decision) {
     if (membership.role === "ADMIN" && actor.role !== "OWNER") throw new FamilyAccessError("forbidden", 403);
     const changed = await tx.membership.updateMany({ where: { id: membership.id, status: membership.status }, data: { status: decision } });
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
-    if (decision === "REVOKED") await closeDepartingMemberWork(tx, spaceId, userId);
+    if (decision === "REVOKED" || decision === "DECLINED") await closeDepartingMemberWork(tx, spaceId, userId);
     if (decision !== "REVOKED") await resolveFamilyNotifications(tx, { spaceId, kind: "JOIN_REQUEST", subjectId: membership.id });
     await createFamilyNotifications(tx, { recipientIds: [userId], spaceId,
       kind: decision === "APPROVED" ? "JOIN_APPROVED" : decision === "DECLINED" ? "JOIN_DECLINED" : "MEMBERSHIP_REVOKED",
@@ -144,6 +158,7 @@ export async function activateMembership(userId, spaceId) {
     const changed = await tx.membership.updateMany({ where: { spaceId, userId, status: "APPROVED" }, data: { status: "ACTIVE" } });
     if (changed.count !== 1) throw new FamilyAccessError("invalidTransition", 409);
     const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId } }, select: { id: true } });
+    await revokeUnusedInvitations(tx, spaceId, userId);
     await resolveFamilyNotifications(tx, { spaceId, kind: "JOIN_APPROVED", subjectId: membership.id });
     await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "membershipActivated" } });
     return { spaceId, status: "ACTIVE" };

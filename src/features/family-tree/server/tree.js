@@ -42,6 +42,37 @@ async function graphForValidation(db, spaceId) {
     relationships: relationships.map(safeEdge) };
 }
 
+async function closePendingPersonReviews(tx, spaceId, personId, { claims, proposals }) {
+  const now = new Date();
+  let cancelledClaims = 0;
+  let cancelledProposals = 0;
+  if (claims) {
+    const pending = await tx.personClaim.findMany({ where: { spaceId, personId, status: "PENDING" }, select: { id: true, userId: true } });
+    if (pending.length) {
+      const changed = await tx.personClaim.updateMany({ where: { spaceId, personId, status: "PENDING" },
+        data: { status: "DECLINED", reviewedAt: now } });
+      if (changed.count !== pending.length) throw new FamilyAccessError("conflict", 409);
+      await tx.notification.updateMany({ where: { spaceId, kind: "CLAIM_REQUEST", subjectId: { in: pending.map((item) => item.id) }, resolvedAt: null }, data: { resolvedAt: now } });
+      for (const item of pending) await createFamilyNotifications(tx, { recipientIds: [item.userId], spaceId, kind: "CLAIM_DECLINED", subjectId: item.id });
+      cancelledClaims = pending.length;
+    }
+  }
+  if (proposals) {
+    const pending = await tx.relationshipProposal.findMany({ where: { spaceId, status: "PENDING", OR: [
+      { fromPersonId: personId }, { toPersonId: personId },
+    ] }, select: { id: true, proposedById: true } });
+    if (pending.length) {
+      const changed = await tx.relationshipProposal.updateMany({ where: { spaceId, status: "PENDING", id: { in: pending.map((item) => item.id) } },
+        data: { status: "DECLINED", reviewedAt: now } });
+      if (changed.count !== pending.length) throw new FamilyAccessError("conflict", 409);
+      await tx.notification.updateMany({ where: { spaceId, kind: "RELATIONSHIP_PROPOSAL", subjectId: { in: pending.map((item) => item.id) }, resolvedAt: null }, data: { resolvedAt: now } });
+      for (const item of pending) await createFamilyNotifications(tx, { recipientIds: [item.proposedById], spaceId, kind: "RELATIONSHIP_DECLINED", subjectId: item.id });
+      cancelledProposals = pending.length;
+    }
+  }
+  return { cancelledClaims, cancelledProposals };
+}
+
 export async function getFamilyTree(userId, spaceId, requestedLimit = 200) {
   const db = getPrisma();
   const membership = await assertSpaceAccess(db, spaceId, userId);
@@ -51,16 +82,18 @@ export async function getFamilyTree(userId, spaceId, requestedLimit = 200) {
   const space = await db.familySpace.findUnique({ where: { id: spaceId },
     select: { id: true, name: true, lang: true, ownerId: true, graphRevision: true,
       persons: { where: publishedWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: limit, select: PERSON_SELECT },
-      proposals: { where: canReview ? undefined : { proposedById: userId }, orderBy: { createdAt: "desc" }, take: 100,
+      proposals: { where: { status: "PENDING", ...(canReview ? {} : { proposedById: userId }) }, orderBy: { createdAt: "asc" },
         select: { id: true, fromPersonId: true, toPersonId: true, type: true, operation: true, replacesId: true, status: true, baseRevision: true } },
-      claims: { where: { userId }, orderBy: { createdAt: "desc" }, take: 100,
+      claims: { where: { userId, status: "PENDING" }, orderBy: { createdAt: "desc" },
         select: { id: true, personId: true, status: true, createdAt: true } },
     } });
   if (!space) throw new FamilyAccessError("notFound", 404);
-  const [totalPeople, drafts, myLinkedPerson] = await Promise.all([
+  const [totalPeople, drafts, myLinkedPerson, recentClaims] = await Promise.all([
     db.person.count({ where: { spaceId, ...publishedWhere } }),
     db.person.findMany({ where: { spaceId, status: "DRAFT", ...(canReview ? {} : { createdById: userId }) }, orderBy: { createdAt: "desc" }, select: PERSON_SELECT }),
     db.person.findFirst({ where: { spaceId, status: "PUBLISHED", linkedUserId: userId }, select: { id: true } }),
+    db.personClaim.findMany({ where: { spaceId, userId, status: { not: "PENDING" } }, orderBy: { createdAt: "desc" },
+      take: 100, select: { id: true, personId: true, status: true, createdAt: true } }),
   ]);
   const reviewIds = [...new Set([
     ...space.proposals.flatMap((proposal) => [proposal.fromPersonId, proposal.toPersonId]),
@@ -78,7 +111,7 @@ export async function getFamilyTree(userId, spaceId, requestedLimit = 200) {
     persons: persons.map((person) => publicPerson(person, userId, canReview)),
     reviewPeople: reviewPeople.map((person) => ({ id: person.id, name: person.name, lang: person.lang })),
     relationships: relationships.map(safeEdge),
-    myClaims: space.claims.filter((claim) => visibleIds.has(claim.personId)),
+    myClaims: [...space.claims, ...recentClaims].filter((claim) => visibleIds.has(claim.personId)),
     proposals: space.proposals.filter((item) => visibleIds.has(item.fromPersonId) && visibleIds.has(item.toPersonId)).map((item) => ({ id: item.id,
       edge: { from: item.fromPersonId, to: item.toPersonId, type: FROM_DB_TYPE[item.type] },
       operation: item.operation.toLowerCase(), replacesId: item.replacesId,
@@ -158,13 +191,17 @@ export async function renamePerson(userId, spaceId, personId, input) {
     try { details = parsePersonDetails(input, person); }
     catch { throw new FamilyAccessError("invalidInput"); }
     if (details.visibility === "RESTRICTED" && !["OWNER", "ADMIN"].includes(membership.role) && person.linkedUserId !== userId) throw new FamilyAccessError("forbidden", 403);
+    const identityChanged = name !== person.name || details.birthYear !== person.birthYear ||
+      details.deathYear !== person.deathYear || details.visibility !== person.visibility;
+    const becameRestricted = person.visibility !== "RESTRICTED" && details.visibility === "RESTRICTED";
     const changed = await tx.person.updateMany({ where: { id: personId, spaceId, revision }, data: {
       name, lang: /[\u0980-\u09ff]/.test(name) ? "bn" : "en", ...details, revision: { increment: 1 },
     } });
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
-    await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "personEdited", detail: { personId } } });
+    const closed = await closePendingPersonReviews(tx, spaceId, personId, { claims: identityChanged, proposals: becameRestricted });
+    await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "personEdited", detail: { personId, ...closed } } });
     return safePerson(await tx.person.findUnique({ where: { id: personId } }));
-  });
+  }, { isolationLevel: "Serializable" });
 }
 
 export async function proposeRelationship(userId, spaceId, input) {

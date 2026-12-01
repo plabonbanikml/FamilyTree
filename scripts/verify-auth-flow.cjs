@@ -167,6 +167,8 @@ async function main() {
     assert.equal((await fetch(`${BASE}/api/profile/images/avatar?personId=${ownerId}`, { headers: { cookie: secondCookie } })).status, 404);
     const secondUser = await db.user.findUnique({ where: { email: secondEmail }, select: { id: true } });
     assert.equal((await api(base, null, secondCookie)).status, 404, "nonmembers must not read a private tree");
+    assert.equal((await api(`${base}/people/search?q=Test`, null, secondCookie)).status, 404);
+    assert.equal((await api(`${base}/branches?focusId=${ownerId}&direction=all`, null, secondCookie)).status, 404);
     assert.equal((await api(`${base}/memberships`, null, secondCookie)).status, 404, "nonmembers must not list family members");
     assert.equal((await api(`${base}/invitations`, null, secondCookie)).status, 404, "nonmembers must not list invitations");
     assert.deepEqual((await api("/api/family-invitations", null, secondCookie)).data, []);
@@ -196,6 +198,13 @@ async function main() {
       const invitationCode = await admin.locator("#issued-code").inputValue();
       assert.match(invitationCode, /^\d{16}$/);
       await admin.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+      assert.equal((await api(`${base}/invitations`, { targetUserId: secondUser.id }, cookie)).status, 409,
+        "a second live invitation to the same account must be rejected");
+      await db.invitation.createMany({ data: Array.from({ length: 101 }, () => ({ spaceId: createdSpaceId,
+        targetUserId: secondUser.id, status: "REVOKED", codeHash: randomUUID().replaceAll("-", "").repeat(2),
+        expiresAt: new Date(Date.now() + 60_000) })) });
+      assert.ok((await api(`${base}/invitations`, null, cookie)).data.some((item) => item.status === "OPEN"),
+        "an open invitation must remain visible after 100 closed invitations");
       const recipientSuggestions = await api("/api/family-invitations", null, secondCookie);
       assert.equal(recipientSuggestions.status, 200);
       assert.equal(recipientSuggestions.data.length, 1);
@@ -220,6 +229,9 @@ async function main() {
       } });
       assert.equal((await api(`${base}/invitations`, null, cookie)).data.find((item) => item.id === expiredInvitation.id).status, "EXPIRED");
       assert.equal((await api("/api/family-invitations", null, secondCookie)).data.length, 1, "expired invitations must not be suggested");
+      const olderOpenInvitation = await db.invitation.create({ data: { spaceId: createdSpaceId,
+        targetUserId: secondUser.id, codeHash: randomUUID().replaceAll("-", "").repeat(2),
+        expiresAt: new Date(Date.now() + 60_000) } });
 
       const joining = await joiningBrowser.newPage({ viewport: { width: 1280, height: 900 } });
       const separator = secondCookie.indexOf("=");
@@ -247,6 +259,8 @@ async function main() {
       await joining.getByRole("dialog").getByRole("button", { name: "Request to join" }).click();
       await joining.getByText("Waiting for family approval").waitFor();
       assert.deepEqual((await api("/api/family-invitations", null, secondCookie)).data, [], "used invitations must disappear");
+      assert.equal((await db.invitation.findUnique({ where: { id: olderOpenInvitation.id } })).status, "REVOKED",
+        "using one code must revoke other unused codes for the same account and space");
       assert.equal((await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.kind === "FAMILY_INVITATION").needsAction, false);
       const joinReviewNotice = (await api("/api/notifications", null, cookie)).data.items.find((item) => item.kind === "JOIN_REQUEST");
       assert.ok(joinReviewNotice?.needsAction, "family administrator should receive the join request");
@@ -300,6 +314,8 @@ async function main() {
     assert.equal(restricted.status, 200);
     assert.equal((await api(`${base}/people/${restricted.data.id}/publish`, {}, cookie)).status, 200);
     assert.equal((await api(base, null, secondCookie)).data.persons.some((person) => person.id === restricted.data.id), false);
+    assert.deepEqual((await api(`${base}/people/search?q=Private%20relative`, null, secondCookie)).data, []);
+    assert.equal((await api(`${base}/branches?focusId=${restricted.data.id}&direction=all`, null, secondCookie)).status, 404);
     assert.equal((await api(`/api/profile/people/${restricted.data.id}`, null, secondCookie)).status, 404);
     assert.equal((await api(`/api/profile/people/${restricted.data.id}`, null, cookie)).status, 200);
     const hiddenLink = await api(`${base}/relationship-proposals`, { from: restricted.data.id, to: ownerId, type: "guardian" }, cookie);
@@ -592,6 +608,40 @@ async function main() {
     const revokedUser = await db.user.create({ data: { email: `revoked-${randomUUID()}@example.invalid`, displayName: "Fictional revoked member" } });
     revokedUserId = revokedUser.id;
     await db.membership.create({ data: { spaceId: createdSpaceId, userId: revokedUserId, status: "ACTIVE" } });
+    const editCandidate = await db.person.create({ data: { spaceId: createdSpaceId, name: "Claim under review", status: "PUBLISHED" } });
+    const staleClaim = await db.personClaim.create({ data: { spaceId: createdSpaceId, personId: editCandidate.id, userId: revokedUserId } });
+    const olderPendingClaim = await db.personClaim.create({ data: { spaceId: createdSpaceId, personId: editCandidate.id, userId: secondUser.id } });
+    await db.personClaim.createMany({ data: Array.from({ length: 101 }, () => ({ spaceId: createdSpaceId,
+      personId: editCandidate.id, userId: secondUser.id, status: "DECLINED" })) });
+    assert.ok((await api(base, null, secondCookie)).data.myClaims.some((item) => item.id === olderPendingClaim.id),
+      "a pending personal claim must remain visible after 100 closed claims");
+    assert.ok((await api(`${base}/claims`, null, finalCookie)).data.some((item) => item.id === staleClaim.id),
+      "a pending admin claim must remain visible after 100 closed claims");
+    const staleClaimNotice = await db.notification.create({ data: { spaceId: createdSpaceId, recipientId: session.data.user.id,
+      kind: "CLAIM_REQUEST", subjectId: staleClaim.id, actionRequired: true } });
+    assert.equal((await api(`${base}/people/${editCandidate.id}`, { name: "Updated identity", revision: 0 }, finalCookie, "PATCH")).status, 200);
+    assert.equal((await db.personClaim.findUnique({ where: { id: staleClaim.id } })).status, "DECLINED",
+      "editing identity details must cancel a pending claim");
+    assert.ok((await db.notification.findUnique({ where: { id: staleClaimNotice.id } })).resolvedAt);
+    assert.ok(await db.notification.findFirst({ where: { spaceId: createdSpaceId, recipientId: revokedUserId,
+      kind: "CLAIM_DECLINED", subjectId: staleClaim.id } }));
+    const staleLink = await db.relationshipProposal.create({ data: { spaceId: createdSpaceId, fromPersonId: ownerId,
+      toPersonId: editCandidate.id, type: "GUARDIAN", proposedById: revokedUserId,
+      baseRevision: (await db.familySpace.findUnique({ where: { id: createdSpaceId }, select: { graphRevision: true } })).graphRevision } });
+    const staleLinkNotice = await db.notification.create({ data: { spaceId: createdSpaceId, recipientId: session.data.user.id,
+      kind: "RELATIONSHIP_PROPOSAL", subjectId: staleLink.id, actionRequired: true } });
+    assert.equal((await api(`${base}/people/${editCandidate.id}`, { name: "Updated identity", revision: 1,
+      visibility: "RESTRICTED" }, finalCookie, "PATCH")).status, 200);
+    assert.equal((await db.relationshipProposal.findUnique({ where: { id: staleLink.id } })).status, "DECLINED",
+      "restricting a person must cancel pending links to them");
+    assert.ok((await db.notification.findUnique({ where: { id: staleLinkNotice.id } })).resolvedAt);
+    const hiddenClaim = await db.personClaim.create({ data: { spaceId: createdSpaceId, personId: editCandidate.id, userId: revokedUserId } });
+    assert.equal((await api(`${base}/claims/${hiddenClaim.id}`, { decision: "confirmed" }, finalCookie, "PATCH")).status, 409,
+      "a restricted person must not be linked through a stale claim");
+    const staleInvitation = await db.invitation.create({ data: { spaceId: createdSpaceId, targetUserId: revokedUserId,
+      codeHash: randomUUID().replaceAll("-", "").repeat(2), expiresAt: new Date(Date.now() + 60_000) } });
+    const staleInvitationNotice = await db.notification.create({ data: { spaceId: createdSpaceId, recipientId: revokedUserId,
+      kind: "FAMILY_INVITATION", subjectId: staleInvitation.id, actionRequired: true } });
     const claimableAfterRevoke = await db.person.create({ data: { spaceId: createdSpaceId, name: "Unlinked review person", status: "PUBLISHED" } });
     const revokedClaim = await db.personClaim.create({ data: { spaceId: createdSpaceId, personId: claimableAfterRevoke.id, userId: revokedUserId } });
     const revokedProposal = await db.relationshipProposal.create({ data: { spaceId: createdSpaceId, fromPersonId: ownerId,
@@ -603,6 +653,10 @@ async function main() {
     assert.equal((await db.personClaim.findUnique({ where: { id: revokedClaim.id } })).status, "DECLINED");
     assert.equal((await db.relationshipProposal.findUnique({ where: { id: revokedProposal.id } })).status, "DECLINED");
     assert.ok((await db.notification.findFirst({ where: { spaceId: createdSpaceId, kind: "CLAIM_REQUEST", subjectId: revokedClaim.id } })).resolvedAt);
+    assert.equal((await db.invitation.findUnique({ where: { id: staleInvitation.id } })).status, "REVOKED",
+      "removing a member must invalidate their unused invitation codes");
+    assert.ok((await db.notification.findUnique({ where: { id: staleInvitationNotice.id } })).resolvedAt);
+    assert.equal((await db.personClaim.findUnique({ where: { id: hiddenClaim.id } })).status, "DECLINED");
     assert.equal((await api("/api/auth/delete-user", { password: newPassword }, finalCookie)).data?.code, "OWNERSHIP_REQUIRED", "owner must transfer before deletion");
     assert.equal((await api(`${base}/ownership`, { targetUserId: session.data.user.id }, secondCookie)).status, 403, "only the owner can transfer");
     const transfer = await api(`${base}/ownership`, { targetUserId: secondUser.id }, finalCookie);
@@ -612,9 +666,15 @@ async function main() {
     assert.deepEqual((await api("/api/settings", null, finalCookie)).data.ownedSpaces, []);
     const departingProposal = await api(`${base}/relationship-proposals`, { from: ownerId, to: restricted.data.id, type: "guardian" }, finalCookie);
     assert.equal(departingProposal.status, 200);
+    const departingInvitation = await db.invitation.create({ data: { spaceId: createdSpaceId,
+      targetUserId: session.data.user.id, codeHash: randomUUID().replaceAll("-", "").repeat(2),
+      expiresAt: new Date(Date.now() + 60_000) } });
     assert.equal((await api(`${base}/membership/leave`, {}, finalCookie)).status, 200);
     assert.equal((await api(base, null, finalCookie)).status, 404);
+    assert.equal((await api(`${base}/people/search?q=Live`, null, finalCookie)).status, 404);
+    assert.equal((await api(`${base}/branches?focusId=${ownerId}&direction=all`, null, finalCookie)).status, 404);
     assert.equal((await db.relationshipProposal.findUnique({ where: { id: departingProposal.data.id } })).status, "DECLINED");
+    assert.equal((await db.invitation.findUnique({ where: { id: departingInvitation.id } })).status, "REVOKED");
     assert.equal((await db.person.findUnique({ where: { id: ownerId } })).linkedUserId, null);
     const deleted = await api("/api/auth/delete-user", { password: newPassword }, finalCookie);
     assert.equal(deleted.status, 200, `account deletion failed: ${deleted.status} ${deleted.data?.code || ""}`);

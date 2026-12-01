@@ -6,10 +6,10 @@ import { createFamilyNotifications, resolveFamilyNotifications } from "@/feature
 export async function listPersonClaims(actorId, spaceId) {
   const db = getPrisma();
   await assertSpaceAccess(db, spaceId, actorId, ["OWNER", "ADMIN"]);
-  return db.personClaim.findMany({ where: { spaceId },
+  return db.personClaim.findMany({ where: { spaceId, status: "PENDING" },
     select: { id: true, personId: true, userId: true, status: true, createdAt: true, reviewedAt: true,
       user: { select: { displayName: true } }, person: { select: { name: true, lang: true } } },
-    orderBy: { createdAt: "desc" }, take: 100,
+    orderBy: { createdAt: "asc" },
   });
 }
 
@@ -55,9 +55,11 @@ export async function reviewPersonClaim(actorId, spaceId, claimId, decision) {
     if (claim.userId === actorId) throw new FamilyAccessError("forbidden", 403);
     if (decision === "confirmed") {
       await assertSpaceAccess(tx, spaceId, claim.userId);
+      const person = await tx.person.findFirst({ where: { id: claim.personId, spaceId, status: "PUBLISHED", visibility: "FAMILY", linkedUserId: null }, select: { id: true } });
+      if (!person) throw new FamilyAccessError("conflict", 409);
       const alreadyLinked = await tx.person.findFirst({ where: { spaceId, linkedUserId: claim.userId }, select: { id: true } });
       if (alreadyLinked) throw new FamilyAccessError("duplicateClaim", 409);
-      const changed = await tx.person.updateMany({ where: { id: claim.personId, spaceId, linkedUserId: null, status: "PUBLISHED" },
+      const changed = await tx.person.updateMany({ where: { id: claim.personId, spaceId, linkedUserId: null, status: "PUBLISHED", visibility: "FAMILY" },
         data: { linkedUserId: claim.userId, revision: { increment: 1 } } });
       if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
     }

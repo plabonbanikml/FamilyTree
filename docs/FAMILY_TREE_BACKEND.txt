@@ -16,9 +16,11 @@ Shared foundation:
 
 Family Tree:
 - Person: id (PK), spaceId (FK), linkedUserId (nullable FK), createdById
-  (nullable FK), uid (optional), name, lang, status (DRAFT/PUBLISHED),
-  revision, timestamps. It may have no login account; one user can be linked
-  to one Person per space. The creator can see their own draft.
+  (nullable FK), uid (optional), name, lang, status
+  (DRAFT/PUBLISHED/MERGED), visibility (FAMILY/RESTRICTED), optional birth and
+  death years, biography, merge target, revision and timestamps. It may have
+  no login account; one user can be linked to one Person per space. The creator
+  can see their own draft.
 - Relationship: id (PK), spaceId (FK), fromPersonId and toPersonId (composite
   FK to Person), type, createdAt. A typed edge between two Person rows in the SAME space.
   Both foreign keys include spaceId. Parent is directional; partner is symmetric
@@ -143,7 +145,19 @@ Latest development completion
   them. This is a per-person visibility rule, not individual-field consent.
 - When a member leaves or is revoked, their pending claims and relationship
   proposals close, actionable notifications resolve, and any linked person is
-  unlinked. The person and confirmed relationships stay in the family space.
+  unlinked. Unused invitation codes for that account and space are revoked.
+  The person and confirmed relationships stay in the family space.
+- Only one unexpired invitation to an account in a space may remain open.
+  Redeeming one code revokes any other unused codes for that account and
+  space. Declining a join request also closes stale member work and codes.
+- Changing a person's name, birth/death year or visibility declines pending
+  identity claims for that person; restricting their visibility also declines
+  pending relationship proposals touching them. Review notifications resolve
+  and the requesters receive a decline notification. A final claim review
+  checks that the person is still published, family-visible and unlinked.
+- Pending invitations, identity claims and relationship proposals remain
+  visible in review queues even after more than 100 closed records. Closed
+  invitation and personal-claim history remains limited to the latest 100.
 - Tree generation now walks confirmed ancestry in linear graph time. The
   canvas mounts only nearby person cards; the member list reveals 50 at a
   time. The initial tree API loads 200 published people; Load more increases
@@ -183,9 +197,10 @@ Not done / prerequisites
   trusted proxy configuration and network-level abuse controls.
 - npm run auth:verify covers cross-account access, recipient-only invitation
   discovery, member/admin permissions, invitation/join/approval, claim review,
-  relationship changes and English/Bengali browser rendering with fictional
-  records that are deleted afterward. Production SMTP and proxy behavior are
-  not covered by this local test.
+  relationship changes, stale-code invalidation, privacy review transitions,
+  and English/Bengali browser rendering with fictional records that are
+  deleted afterward. Production SMTP and proxy behavior are not covered by
+  this local test.
 - Other business modules keep their current fictional mock data. Family Tree
   and Family Management now emit account-scoped in-app notifications.
 - This is a local development database, not a production database or backup.
