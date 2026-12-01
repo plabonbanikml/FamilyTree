@@ -13,6 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function VerifyEmailForm() {
   const t = useTranslations("Auth");
+  const family = useTranslations("FamilyWorkspace");
   const { pendingEmail } = useDemoContext();
   const inputs = useRef([]);
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
@@ -81,6 +82,7 @@ export function VerifyEmailForm() {
         <div className="space-y-5">
           <Alert className="border-success bg-success-soft text-success"><CheckCircle2 aria-hidden="true" /><AlertTitle>{t("verify.successTitle")}</AlertTitle><AlertDescription>{t("verify.successDescription")}</AlertDescription></Alert>
           <Button asChild className="w-full"><Link href="/login">{t("verify.goLogin")}</Link></Button>
+          {process.env.NODE_ENV === "development" && <Button asChild variant="outline" className="w-full"><Link href="/family-tree">{family("openFamilySetup")}</Link></Button>}
         </div>
       ) : (
         <form noValidate onSubmit={handleSubmit} className="space-y-5">

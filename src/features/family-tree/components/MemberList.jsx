@@ -38,7 +38,7 @@ export function MemberList({ members, selectedId, onSelect }) {
                 <AvatarFallback className="bg-primary-soft text-caption font-semibold text-primary">{member.initials}</AvatarFallback>
               </Avatar>
               <span className="min-w-0">
-                <span lang="en" className="block text-nav font-semibold">{member.name}</span>
+                <span lang={member.lang || "en"} className="block text-nav font-semibold">{member.name}</span>
                 <span lang="en" className="block text-timestamp text-muted-foreground">{member.uid}</span>
               </span>
             </button>

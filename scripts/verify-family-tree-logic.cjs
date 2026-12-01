@@ -1,74 +1,125 @@
-﻿const assert = require("node:assert/strict");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 async function main() {
-  const { FAMILY_MEMBERS, INVITATION_DIRECTORY, INITIAL_INVITATIONS } = await import("../src/mocks/familyTree.js");
-  const { MIN_ZOOM, MAX_ZOOM, clampZoom, fitTransform, normalizeUid, createInvitation, updateInvitationStatus, acceptInvitation, updateMemberDetails, getTreeLayout, getTreeConnections } =
-    await import("../src/features/family-tree/utils/familyTree.js");
-
-  assert.equal(FAMILY_MEMBERS.length, 7);
-  assert.equal(new Set(FAMILY_MEMBERS.map((member) => member.uid)).size, 7);
-  assert.deepEqual([...new Set(FAMILY_MEMBERS.map((member) => member.generation))], [0, 1, 2]);
-  assert.equal(clampZoom(0.01), MIN_ZOOM);
-  assert.equal(clampZoom(9), MAX_ZOOM);
-  const fit = fitTransform(320, 480);
-  assert(fit.scale >= MIN_ZOOM && fit.scale < 1);
-  assert(Math.abs(fit.x - (320 - 900 * fit.scale) / 2) < 0.001);
-  assert.equal(normalizeUid(" ft-mock-011 "), "FT-MOCK-011");
-
-  const base = { directory: INVITATION_DIRECTORY, existing: INITIAL_INVITATIONS, selfUid: "FT-DEMO-001" };
-  const valid = createInvitation({ ...base, uid: "ft-mock-011", relationship: "cousin" });
-  assert.equal(valid.ok, true);
-  assert.equal(valid.invitation.status, "pending");
-  assert.equal(valid.invitation.uid, "FT-MOCK-011");
-  const acceptedMembers = acceptInvitation(FAMILY_MEMBERS, valid.invitation);
-  const addedMember = acceptedMembers.find((member) => member.uid === valid.invitation.uid);
-  assert.equal(acceptedMembers.length, FAMILY_MEMBERS.length + 1);
-  assert.equal(addedMember.generation, 2);
-  assert(addedMember.relationLinks.some((link) => link.memberId === "sami" && link.type === "cousin"));
-  assert.equal(acceptInvitation(acceptedMembers, valid.invitation).length, acceptedMembers.length);
-  const editedMembers = updateMemberDetails(acceptedMembers, addedMember.id, { name: "Sadia Karim", relationship: "child" });
-  const editedMember = editedMembers.find((member) => member.id === addedMember.id);
-  assert.equal(editedMember.initials, "SK");
-  assert.equal(editedMember.relationship, "child");
-  assert.equal(editedMember.generation, 3);
-  assert.deepEqual(editedMember.parentIds, ["sami"]);
-  const layout = getTreeLayout(acceptedMembers);
-  assert(layout.width >= 900 && layout.height >= 500);
-  assert(getTreeConnections(acceptedMembers, layout.positions).some((connection) => connection.type === "cousin"));
-  for (const [uid, relationship, reason] of [
-    ["", "cousin", "uidRequired"],
-    ["bad", "cousin", "invalidUid"],
-    ["FT-MOCK-011", "", "relationshipRequired"],
-    ["FT-DEMO-001", "cousin", "selfInvite"],
-    ["FT-MOCK-999", "cousin", "notFound"],
-    ["FT-MOCK-008", "cousin", "duplicate"],
-  ]) {
-    assert.equal(createInvitation({ ...base, uid, relationship }).reason, reason);
+  const { createDemoWorkspace, DEMO_ACCOUNT_ID, DEMO_JOIN_CODES } = await import("../src/mocks/familyWorkspaces.js");
+  const { activeSpaces, requestMembership, changeMembership, createSpace, requestClaim, reviewClaim, migrateLegacy } = await import("../src/features/family-management/domain/workspace.js");
+  const { projectMembers, validateRelationship, proposeRelationship, reviewRelationship, addDraftPerson, editPerson } = await import("../src/features/family-tree/domain/relationships.js");
+  const { visibleBranchIds, visibleTreeIds, hiddenDescendantCount } = await import("../src/features/family-tree/domain/branches.js");
+  const { clampZoom, fitTransform, getTreeLayout, getTreeConnections, getTreeParentRoutes } = await import("../src/features/family-tree/utils/familyTree.js");
+  let state = createDemoWorkspace();
+  const now = Date.now();
+  assert.equal(activeSpaces(state, DEMO_ACCOUNT_ID).length, 0);
+  assert.throws(() => requestMembership(state, "0000000000000000", DEMO_ACCOUNT_ID, now), /invalidCode/);
+  assert.throws(() => requestMembership(state, DEMO_JOIN_CODES[0], "wrong-account", now), /invalidCode/);
+  state = requestMembership(state, DEMO_JOIN_CODES[0], DEMO_ACCOUNT_ID, now);
+  assert.equal(activeSpaces(state, DEMO_ACCOUNT_ID).length, 0);
+  assert.throws(() => requestMembership(state, DEMO_JOIN_CODES[0], DEMO_ACCOUNT_ID, now), /invalidCode/);
+  const maternal = state.spaces.find((space) => space.memberships.some((member) => member.accountId === DEMO_ACCOUNT_ID && member.status === "pending"));
+  state = changeMembership(state, maternal.id, DEMO_ACCOUNT_ID, "approved");
+  assert.equal(activeSpaces(state, DEMO_ACCOUNT_ID).length, 0);
+  state = changeMembership(state, maternal.id, DEMO_ACCOUNT_ID, "active");
+  assert.equal(activeSpaces(state, DEMO_ACCOUNT_ID).length, 1);
+  const selectedBefore = state.activeSpaceId;
+  const withOther = { ...state, spaces: state.spaces.map((space) => space.id === maternal.id ? { ...space, memberships: [...space.memberships, { accountId: "other", status: "pending", role: "member" }] } : space) };
+  assert.equal(changeMembership(withOther, maternal.id, "other", "approved", DEMO_ACCOUNT_ID).activeSpaceId, selectedBefore);
+  const otherActive = changeMembership(changeMembership(withOther, maternal.id, "other", "approved", DEMO_ACCOUNT_ID), maternal.id, "other", "active", DEMO_ACCOUNT_ID);
+  assert.equal(otherActive.activeSpaceId, selectedBefore);
+  assert.equal(changeMembership(otherActive, maternal.id, "other", "revoked", DEMO_ACCOUNT_ID).activeSpaceId, selectedBefore);
+  const space = activeSpaces(state, DEMO_ACCOUNT_ID)[0];
+  const projected = projectMembers(space);
+  assert.equal(projected.find((person) => person.id === "amina").generation, projected.find((person) => person.id === "rafiq").generation);
+  assert(visibleBranchIds(space, "demo-person", "ancestors").has("mariam"));
+  assert(!visibleBranchIds(space, "demo-person", "ancestors").has("tara"));
+  assert(visibleBranchIds(space, "amina", "descendants").has("demo-person"));
+  assert(!visibleBranchIds(space, "amina", "descendants").has("mariam"));
+  const collapsed = new Set(["amina"]);
+  assert(visibleTreeIds(space, "amina", "all", collapsed).has("amina"));
+  assert(!visibleTreeIds(space, "amina", "all", collapsed).has("demo-person"));
+  assert.equal(hiddenDescendantCount(space, "amina", collapsed), 4);
+  const originalCount = projectMembers(space).length;
+  let draft = addDraftPerson(space, { id: "new-person", uid: "", name: "New Relative", lang: "en", revision: 0 });
+  assert.equal(projectMembers(draft).length, originalCount);
+  draft = { ...draft, persons: draft.persons.map((person) => person.id === "new-person" ? { ...person, draft: false } : person) };
+  assert.equal(projectMembers(draft).length, originalCount + 1);
+  const edge = { from: space.persons[0].id, to: "new-person", type: "parent" };
+  assert.equal(validateRelationship(draft, edge), null);
+  assert.equal(validateRelationship(draft, { ...edge, to: edge.from }), "selfRelationship");
+  let proposed = proposeRelationship(draft, { id: "proposal-1", edge });
+  assert.equal(proposed.relationships.length, draft.relationships.length);
+  proposed = reviewRelationship(proposed, "proposal-1", "confirmed");
+  assert.equal(proposed.relationships.length, draft.relationships.length + 1);
+  assert.equal(validateRelationship(proposed, { from: "new-person", to: edge.from, type: "parent" }), "ancestryCycle");
+  assert.equal(validateRelationship(proposed, edge), "duplicateRelationship");
+  const previousEdges = proposed.relationships;
+  const edited = editPerson(proposed, "new-person", "New Name", 0);
+  assert.deepEqual(edited.relationships, previousEdges);
+  assert.throws(() => editPerson(edited, "new-person", "Old Change", 0), /conflict/);
+  let correction = proposeRelationship(edited, { id: "proposal-2", replacesId: "proposal-1", edge: { from: space.persons[1].id, to: "new-person", type: "guardian" } });
+  correction = reviewRelationship(correction, "proposal-2", "confirmed");
+  assert.equal(correction.relationships.length, edited.relationships.length);
+  assert(correction.relationships.some((item) => item.id === "proposal-1" && item.type === "guardian"));
+  assert.throws(() => proposeRelationship(correction, { id: "bad-removal", operation: "remove", edge }), /invalidRelationship/);
+  const claimable = { ...correction, memberships: [...correction.memberships, { accountId: "other", status: "active", role: "member" }] };
+  const linked = requestClaim(claimable, { id: "claim", personId: "new-person", accountId: "other" });
+  const claimed = reviewClaim(linked, "claim", "confirmed");
+  assert.equal(claimed.persons.find((person) => person.id === "new-person").accountId, "other");
+  assert.throws(() => requestClaim(claimed, { id: "claim-again", personId: "new-person", accountId: "other" }), /duplicateClaim/);
+  const members = projectMembers(correction);
+  const layout = getTreeLayout(members);
+  const lines = getTreeConnections(members, layout.positions);
+  assert(lines.some((line) => line.type === "guardian"));
+  const parentRoutes = getTreeParentRoutes(members, layout.positions);
+  assert(parentRoutes.some((route) => route.memberIds.includes("amina") && route.memberIds.includes("demo-person")));
+  assert(parentRoutes.every((route) => !route.path.includes("NaN")));
+  assert(parentRoutes.filter((route) => route.key.includes(":junction")).length < lines.filter((line) => line.type === "parent").length);
+  const childFocus = getTreeParentRoutes(members, layout.positions, "demo-person");
+  assert(childFocus.every((route) => route.memberIds.includes("demo-person")));
+  assert(!childFocus.some((route) => route.memberIds.includes("nila")));
+  const parentFocus = getTreeParentRoutes(members, layout.positions, "amina");
+  assert(parentFocus.some((route) => route.memberIds.includes("nila")));
+  assert(!parentFocus.some((route) => route.memberIds.includes("rafiq")));
+  const parallel = getTreeConnections([{ id: "a", parentIds: [], spouseIds: ["b"], relationLinks: [{ memberId: "b", type: "reportedRelative" }] }, { id: "b", parentIds: [], spouseIds: [], relationLinks: [] }], new Map([["a", { x: 1, y: 1 }], ["b", { x: 2, y: 2 }]]));
+  assert.equal(parallel.length, 2);
+  const crossingExample = [
+    { id: "parent-a", name: "A Parent", generation: 0, parentIds: [] },
+    { id: "parent-b", name: "B Parent", generation: 0, parentIds: [] },
+    { id: "child-a", name: "Z Child", generation: 1, parentIds: ["parent-a"] },
+    { id: "child-b", name: "A Child", generation: 1, parentIds: ["parent-b"] },
+  ];
+  const ordered = getTreeLayout(crossingExample).positions;
+  assert(ordered.get("parent-a").x < ordered.get("parent-b").x);
+  assert(ordered.get("child-a").x < ordered.get("child-b").x);
+  const large = Array.from({ length: 120 }, (_, index) => ({ id: `large-${index}`, name: `Person ${index}`, generation: Math.floor(index / 30), parentIds: index >= 30 ? [`large-${index - 30}`] : [], spouseIds: [], relationLinks: [] }));
+  const longSpace = { persons: Array.from({ length: 500 }, (_, index) => ({ id: `person-${index}`, name: `Person ${index}`, draft: false })), relationships: Array.from({ length: 499 }, (_, index) => ({ id: `edge-${index}`, from: `person-${index}`, to: `person-${index + 1}`, type: "parent" })) };
+  assert.equal(visibleBranchIds(longSpace, "person-0", "descendants").size, 500);
+  assert.equal(visibleBranchIds(longSpace, "person-499", "ancestors").size, 500);
+  assert.equal(visibleTreeIds(longSpace, "person-0", "all", new Set(["person-250"])).size, 251);
+  const largeLayout = getTreeLayout(large);
+  assert.equal(largeLayout.positions.size, 120);
+  const largeFit = fitTransform(622, 624, largeLayout.width, largeLayout.height);
+  assert(largeLayout.width * largeFit.scale <= 598.001);
+  assert(largeLayout.height * largeFit.scale <= 600.001);
+  assert(largeFit.scale < 0.2);
+  for (const generation of [0, 1, 2, 3]) {
+    const row = large.filter((person) => person.generation === generation).map((person) => largeLayout.positions.get(person.id).x).sort((a, b) => a - b);
+    assert(row.every((value, index) => index === 0 || value - row[index - 1] >= 160));
   }
-  const accepted = updateInvitationStatus([...INITIAL_INVITATIONS, valid.invitation], valid.invitation.id, "accepted");
-  assert.equal(accepted.find((item) => item.id === valid.invitation.id).status, "accepted");
-  assert.equal(valid.invitation.status, "pending");
-  assert.equal(updateInvitationStatus(accepted, valid.invitation.id, "declined").find((item) => item.id === valid.invitation.id).status, "accepted");
-  const declined = updateInvitationStatus(INITIAL_INVITATIONS, "invite-1", "declined");
-  assert.equal(declined.find((item) => item.id === "invite-1").status, "declined");
-
+  assert.equal(clampZoom(0), 0.2);
+  assert(fitTransform(320, 480).scale < 1);
+  const created = createSpace(state, { id: "created", name: "My family", lang: "en", accountId: DEMO_ACCOUNT_ID, person: { id: "self", name: "Demo", uid: "", revision: 0 } });
+  assert.equal(created.spaces.at(-1).persons.length, 1);
+  const legacy = migrateLegacy({ members: [{ id: "old", name: "Old Relative", uid: "FT-OLD", parentIds: [], spouseIds: [], relationLinks: [] }], invitations: [{ id: "old-invite", uid: "FT-OTHER", name: "Other Relative", relationship: "other", status: "pending" }, { name: "Accepted Relative", status: "accepted" }, { name: "Unknown Relative", status: "unexpected" }, null] }, createDemoWorkspace(), DEMO_ACCOUNT_ID);
+  assert.equal(legacy.spaces.at(-1).persons[0].name, "Old Relative");
+  assert.equal(legacy.spaces.at(-1).legacyInvitations.length, 3);
+  assert.deepEqual(legacy.spaces.at(-1).legacyInvitations.map((invite) => invite.status), ["pending", "accepted", "unknown"]);
   const en = JSON.parse(fs.readFileSync("messages/en.json", "utf8"));
   const bn = JSON.parse(fs.readFileSync("messages/bn.json", "utf8"));
-  function keys(value, prefix = "") {
-    return Object.entries(value).flatMap(([key, child]) => {
-      const path = prefix ? prefix + "." + key : key;
-      return child && typeof child === "object" ? keys(child, path) : [path];
-    });
-  }
+  function keys(value, prefix = "") { return Object.entries(value).flatMap(([key, child]) => child && typeof child === "object" ? keys(child, `${prefix}${key}.`) : [`${prefix}${key}`]); }
   assert.deepEqual(keys(en).sort(), keys(bn).sort());
-  assert(en.FamilyTree.title && bn.FamilyTree.title);
-  const gate = fs.readFileSync("src/app/[locale]/(application)/layout.js", "utf8");
-  assert(gate.includes('process.env.NODE_ENV !== "development"'));
-  const familyTreeStore = fs.readFileSync("src/features/family-tree/utils/familyTreeStore.js", "utf8");
-  assert(familyTreeStore.includes("localStorage") && familyTreeStore.includes("FAMILY_TREE_STORAGE_KEY"));
-
-  console.log(JSON.stringify({ members: FAMILY_MEMBERS.length, acceptedMemberAdded: true, relationshipConnections: getTreeConnections(acceptedMembers, layout.positions).length, invitationStates: ["pending", "accepted", "declined"], translationKeys: keys(en).length, developmentGate: true, passed: true }));
+  assert(en.FamilyWorkspace.spaces && bn.FamilyWorkspace.spaces);
+  assert(fs.readFileSync("src/app/[locale]/(application)/layout.js", "utf8").includes('process.env.NODE_ENV !== "development"'));
+  console.log(JSON.stringify({ passed: true, spaces: state.spaces.length, people: members.length, lines: lines.length, translationKeys: keys(en).length }));
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });
