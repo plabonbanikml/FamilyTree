@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, Minus, Plus, ScanSearch } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, LocateFixed, Maximize2, Minus, Plus, ScanSearch } from "lucide-react";
 import { MIN_ZOOM, clampZoom, fitTransform, getTreeConnections, getTreeLayout, getTreeParentRoutes } from "@/features/family-tree/utils/familyTree";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -87,6 +87,16 @@ export function TreeCanvas({ members, selectedId, focusId, hiddenCounts, onSelec
     if (viewport) setTransform(fitTransform(viewport.clientWidth, viewport.clientHeight, canvasWidth, canvasHeight));
   }
 
+  function centerSelected() {
+    const viewport = viewportRef.current;
+    const position = positions.get(selectedId);
+    if (!viewport || !position) return;
+    setTransform((current) => {
+      const scale = Math.max(current.scale, 0.75);
+      return { scale, x: viewport.clientWidth / 2 - position.x * scale, y: viewport.clientHeight / 2 - position.y * scale };
+    });
+  }
+
   function zoomTo(nextScale, pointX, pointY) {
     setTransform((current) => {
       const viewport = viewportRef.current;
@@ -148,6 +158,7 @@ export function TreeCanvas({ members, selectedId, focusId, hiddenCounts, onSelec
             <Icon aria-hidden="true" className="size-4" />
           </Button>
         ))}
+        <Button type="button" variant="outline" size="sm" disabled={!positions.has(selectedId)} onClick={centerSelected}><LocateFixed aria-hidden="true" className="size-4" />{t("centerSelected")}</Button>
         <Button type="button" variant={focusConnections ? "secondary" : "outline"} size="sm" aria-pressed={focusConnections} onClick={() => setFocusConnections((current) => !current)}><ScanSearch aria-hidden="true" className="size-4" />{workspace(focusConnections ? "showAllConnections" : "focusConnections")}</Button>
         <span className="ml-auto text-caption text-muted-foreground">{t("zoomPercent", { percent: Math.round(transform.scale * 100) })}</span>
       </div>

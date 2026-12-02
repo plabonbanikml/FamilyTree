@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 
-export function MemberDetails({ memberId, members, onEdit, onManageRelationships, descendantCount = 0, descendantsCollapsed = false, onToggleDescendants }) {
+export function MemberDetails({ memberId, members, onEdit, onManageRelationships, canEdit = true, showProfileLink = false, hideHeading = false, descendantCount = 0, descendantsCollapsed = false, onToggleDescendants }) {
   const t = useTranslations("FamilyTree");
   const workspace = useTranslations("FamilyWorkspace");
   const member = members.find((item) => item.id === memberId);
@@ -22,7 +22,7 @@ export function MemberDetails({ memberId, members, onEdit, onManageRelationships
   return (
     <Card className="min-w-0 border bg-surface shadow-none">
       <CardContent className="space-y-4">
-        <h2 className="text-section font-semibold">{t("detailsTitle")}</h2>
+        {!hideHeading && <h2 className="text-section font-semibold">{t("detailsTitle")}</h2>}
         {member ? (
           <>
             <div className="flex items-center gap-3">
@@ -36,9 +36,9 @@ export function MemberDetails({ memberId, members, onEdit, onManageRelationships
             </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
               <Button type="button" onClick={onManageRelationships}>{workspace("manageRelationships")}</Button>
-              <Button type="button" variant="outline" onClick={() => onEdit(member)}>{t("editMember")}</Button>
+              {canEdit && <Button type="button" variant="outline" onClick={() => onEdit(member)}>{t("editMember")}</Button>}
               {descendantCount > 0 && <Button type="button" variant="outline" onClick={onToggleDescendants}>{workspace(descendantsCollapsed ? "expandDescendants" : "collapseDescendants", { count: descendantCount })}</Button>}
-              {FAMILY_MEMBERS.some((person) => person.id === member.id && person.name === member.name) && <Button asChild variant="outline"><Link href={`/profile?member=${member.id}`}>{t("viewProfile")}</Link></Button>}
+              {(showProfileLink || FAMILY_MEMBERS.some((person) => person.id === member.id && person.name === member.name)) && <Button asChild variant="outline"><Link href={`/profile?member=${member.id}`}>{t("viewProfile")}</Link></Button>}
             </div>
             <dl className="space-y-3 border-t pt-4 text-nav">
               {member.uid && <div><dt className="text-caption text-muted-foreground">{t("uidLabel")}</dt><dd lang="en" className="font-medium">{member.uid}</dd></div>}

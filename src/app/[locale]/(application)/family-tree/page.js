@@ -1,5 +1,11 @@
 ﻿import { getTranslations } from "next-intl/server";
 import { FamilyTreePage } from "@/features/family-tree/components/FamilyTreePage";
+import { RealFamilyTreePage } from "@/features/family-tree/components/RealFamilyTreePage";
+import { FamilyTreeSignIn } from "@/features/family-tree/components/FamilyTreeSignIn";
+import { getCurrentUserId } from "@/features/auth/server/currentUser";
+
+// This page reads the request's verified session before selecting private data.
+export const instant = false;
 
 export async function generateMetadata({ params }) {
   const { locale } = await params;
@@ -11,6 +17,8 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default function Page() {
-  return <FamilyTreePage />;
+export default async function Page({ searchParams }) {
+  if ((await searchParams).demo === "1") return <FamilyTreePage />;
+  const userId = await getCurrentUserId();
+  return userId ? <RealFamilyTreePage currentUserId={userId} /> : <FamilyTreeSignIn />;
 }

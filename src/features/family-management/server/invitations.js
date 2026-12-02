@@ -1,0 +1,129 @@
+import "server-only";
+import { createHmac, randomInt } from "node:crypto";
+import { getPrisma } from "@/lib/prisma";
+import { assertSpaceAccess, FamilyAccessError } from "./spaces";
+import { consumeJoinAttempt } from "./joinAttempts";
+
+function codeHash(code) {
+  if (!process.env.INVITATION_CODE_SECRET || process.env.INVITATION_CODE_SECRET.length < 32) {
+    throw new Error("INVITATION_CODE_SECRET must be at least 32 characters");
+  }
+  return createHmac("sha256", process.env.INVITATION_CODE_SECRET).update(code).digest("hex");
+}
+
+function makeCode() {
+  return Array.from({ length: 16 }, () => randomInt(0, 10)).join("");
+}
+
+export async function createInvitation(actorId, spaceId, input) {
+  const targetUserId = input?.targetUserId;
+  if (typeof targetUserId !== "string" || targetUserId.length > 36 || targetUserId === actorId) throw new FamilyAccessError("invalidInput");
+  const db = getPrisma();
+  return db.$transaction(async (tx) => {
+    await assertSpaceAccess(tx, spaceId, actorId, ["OWNER", "ADMIN"]);
+    const target = await tx.user.findUnique({ where: { id: targetUserId }, select: { id: true } });
+    if (!target) throw new FamilyAccessError("notFound", 404);
+    const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId: targetUserId } } });
+    if (membership && ["PENDING", "APPROVED", "ACTIVE"].includes(membership.status)) throw new FamilyAccessError("duplicateRequest", 409);
+    const code = makeCode();
+    const invitation = await tx.invitation.create({ data: {
+      spaceId, targetUserId, sentById: actorId, codeHash: codeHash(code),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    }, select: { id: true, expiresAt: true } });
+    await tx.auditEvent.create({ data: { spaceId, actorId, action: "invitationCreated", detail: { invitationId: invitation.id, targetUserId } } });
+    return { ...invitation, code };
+  });
+}
+
+export async function listInvitations(actorId, spaceId) {
+  const db = getPrisma();
+  await assertSpaceAccess(db, spaceId, actorId, ["OWNER", "ADMIN"]);
+  const invitations = await db.invitation.findMany({ where: { spaceId },
+    select: { id: true, targetUserId: true, status: true, expiresAt: true, createdAt: true,
+      targetUser: { select: { displayName: true } } },
+    orderBy: { createdAt: "desc" }, take: 100,
+  });
+  const now = Date.now();
+  return invitations.map((invitation) => ({ ...invitation,
+    status: invitation.status === "OPEN" && invitation.expiresAt.getTime() <= now ? "EXPIRED" : invitation.status }));
+}
+
+export async function listMyOpenInvitations(userId) {
+  return getPrisma().invitation.findMany({
+    where: { targetUserId: userId, status: "OPEN", expiresAt: { gt: new Date() },
+      space: { memberships: { none: { userId, status: { in: ["PENDING", "APPROVED", "ACTIVE"] } } } } },
+    select: { id: true, expiresAt: true, space: { select: { name: true, lang: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+  });
+}
+
+export async function revokeInvitation(actorId, spaceId, invitationId) {
+  const db = getPrisma();
+  return db.$transaction(async (tx) => {
+    await assertSpaceAccess(tx, spaceId, actorId, ["OWNER", "ADMIN"]);
+    const changed = await tx.invitation.updateMany({ where: { id: invitationId, spaceId, status: "OPEN" },
+      data: { status: "REVOKED" } });
+    if (changed.count !== 1) throw new FamilyAccessError("invalidTransition", 409);
+    await tx.auditEvent.create({ data: { spaceId, actorId, action: "invitationRevoked", detail: { invitationId } } });
+    return { invitationId, status: "REVOKED" };
+  });
+}
+
+export async function requestMembership(userId, input) {
+  await consumeJoinAttempt(userId);
+  const code = typeof input?.code === "string" ? input.code.replace(/[\u09e6-\u09ef]/g, (digit) => String(digit.charCodeAt(0) - 0x09e6)).replace(/[\s-]/g, "") : "";
+  if (!/^\d{16}$/.test(code)) throw new FamilyAccessError("invalidCode");
+  const db = getPrisma();
+  return db.$transaction(async (tx) => {
+    const invitation = await tx.invitation.findUnique({ where: { codeHash: codeHash(code) } });
+    if (!invitation || invitation.targetUserId !== userId || invitation.status !== "OPEN" || invitation.expiresAt <= new Date()) throw new FamilyAccessError("invalidCode");
+    const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId: invitation.spaceId, userId } } });
+    if (membership && ["PENDING", "APPROVED", "ACTIVE"].includes(membership.status)) throw new FamilyAccessError("duplicateRequest", 409);
+    const used = await tx.invitation.updateMany({ where: { id: invitation.id, status: "OPEN", expiresAt: { gt: new Date() } }, data: { status: "USED", usedAt: new Date() } });
+    if (used.count !== 1) throw new FamilyAccessError("invalidCode");
+    await tx.membership.upsert({ where: { spaceId_userId: { spaceId: invitation.spaceId, userId } },
+      create: { spaceId: invitation.spaceId, userId, status: "PENDING" },
+      update: { status: "PENDING", role: "MEMBER" } });
+    await tx.auditEvent.create({ data: { spaceId: invitation.spaceId, actorId: userId, action: "membershipRequested" } });
+    return { spaceId: invitation.spaceId, status: "PENDING" };
+  });
+}
+
+export async function reviewMembership(actorId, spaceId, userId, decision) {
+  if (!["APPROVED", "DECLINED", "REVOKED"].includes(decision)) throw new FamilyAccessError("invalidInput");
+  const db = getPrisma();
+  return db.$transaction(async (tx) => {
+    const actor = await assertSpaceAccess(tx, spaceId, actorId, ["OWNER", "ADMIN"]);
+    const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId } } });
+    if (!membership || membership.role === "OWNER" ||
+      (decision === "REVOKED" ? membership.status !== "ACTIVE" : membership.status !== "PENDING")) throw new FamilyAccessError("invalidTransition", 409);
+    if (membership.role === "ADMIN" && actor.role !== "OWNER") throw new FamilyAccessError("forbidden", 403);
+    const changed = await tx.membership.updateMany({ where: { id: membership.id, status: membership.status }, data: { status: decision } });
+    if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
+    await tx.auditEvent.create({ data: { spaceId, actorId, action: "membershipReviewed", detail: { userId, decision } } });
+    return { userId, status: decision };
+  });
+}
+
+export async function activateMembership(userId, spaceId) {
+  const db = getPrisma();
+  return db.$transaction(async (tx) => {
+    const changed = await tx.membership.updateMany({ where: { spaceId, userId, status: "APPROVED" }, data: { status: "ACTIVE" } });
+    if (changed.count !== 1) throw new FamilyAccessError("invalidTransition", 409);
+    await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "membershipActivated" } });
+    return { spaceId, status: "ACTIVE" };
+  });
+}
+
+export async function leaveFamilySpace(userId, spaceId) {
+  const db = getPrisma();
+  return db.$transaction(async (tx) => {
+    const membership = await assertSpaceAccess(tx, spaceId, userId);
+    if (membership.role === "OWNER") throw new FamilyAccessError("invalidTransition", 409);
+    const changed = await tx.membership.updateMany({ where: { id: membership.id, status: "ACTIVE" }, data: { status: "LEFT" } });
+    if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
+    await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "membershipLeft" } });
+    return { spaceId, status: "LEFT" };
+  });
+}
