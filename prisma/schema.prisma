@@ -1,0 +1,317 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MembershipStatus {
+  PENDING
+  APPROVED
+  ACTIVE
+  DECLINED
+  LEFT
+  REVOKED
+}
+
+enum PersonStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum RelationshipType {
+  PARENT
+  PARTNER
+  GUARDIAN
+  REPORTED_SIBLING
+  REPORTED_RELATIVE
+}
+
+enum ReviewStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+}
+
+enum ProposalOperation {
+  UPSERT
+  REMOVE
+}
+
+enum InvitationStatus {
+  OPEN
+  USED
+  REVOKED
+  EXPIRED
+}
+
+model User {
+  id                 String                 @id @default(uuid()) @db.VarChar(36)
+  email              String                 @unique @db.VarChar(254)
+  displayName        String                 @db.VarChar(120)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  emailVerifiedAt    DateTime?
+  emailVerified      Boolean                @default(false)
+  image              String?                @db.VarChar(2048)
+  dateOfBirth        DateTime?              @db.Date
+  authAccounts       AuthAccount[]
+  sessions           AuthSession[]
+  ownedSpaces        FamilySpace[]          @relation("SpaceOwner")
+  memberships        Membership[]
+  linkedPersons      Person[]               @relation("LinkedPerson")
+  createdPersons     Person[]               @relation("PersonCreator")
+  sentInvitations    Invitation[]           @relation("InvitationSender")
+  targetInvitations  Invitation[]           @relation("InvitationTarget")
+  claims             PersonClaim[]          @relation("Claimant")
+  reviewedClaims     PersonClaim[]          @relation("ClaimReviewer")
+  proposals          RelationshipProposal[] @relation("ProposalAuthor")
+  reviewedProposals  RelationshipProposal[] @relation("ProposalReviewer")
+  auditEvents        AuditEvent[]
+  joinAttemptBucket  JoinAttemptBucket?
+  profile             UserProfile?
+  profileImages       ProfileImage[]
+}
+
+model UserProfile {
+  userId          String   @id @db.VarChar(36)
+  bio             String?  @db.VarChar(500)
+  location        String?  @db.VarChar(120)
+  occupation      String?  @db.VarChar(120)
+  education       String?  @db.VarChar(160)
+  phone           String?  @db.VarChar(40)
+  visibleToFamily Boolean  @default(false)
+  showBirthday    Boolean  @default(false)
+  showContact     Boolean  @default(false)
+  revision        Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ProfileImage {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  userId      String   @db.VarChar(36)
+  kind        String   @db.VarChar(6)
+  contentType String   @db.VarChar(20)
+  data        Bytes    @db.LongBlob
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+}
+
+model AuthSession {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  token     String   @unique @db.VarChar(255)
+  expiresAt DateTime
+  ipAddress String?  @db.VarChar(45)
+  userAgent String?  @db.VarChar(512)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model AuthAccount {
+  id                    String    @id @default(uuid()) @db.VarChar(36)
+  userId                String    @db.VarChar(36)
+  accountId             String    @db.VarChar(255)
+  providerId            String    @db.VarChar(100)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  idToken               String?   @db.Text
+  password              String?   @db.VarChar(255)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@unique([providerId, accountId])
+}
+
+model AuthVerification {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  identifier String   @db.VarChar(255)
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model AuthRateLimit {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  key         String @unique @db.VarChar(255)
+  count       Int
+  lastRequest BigInt
+}
+
+model FamilySpace {
+  id            String                 @id @default(uuid()) @db.VarChar(36)
+  name          String                 @db.VarChar(80)
+  lang          String                 @default("en") @db.VarChar(2)
+  ownerId       String                 @db.VarChar(36)
+  graphRevision Int                    @default(0)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  owner         User                   @relation("SpaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships   Membership[]
+  persons       Person[]
+  relationships Relationship[]
+  invitations   Invitation[]
+  claims        PersonClaim[]
+  proposals     RelationshipProposal[]
+  auditEvents   AuditEvent[]
+
+  @@index([ownerId])
+}
+
+model Membership {
+  id        String           @id @default(uuid()) @db.VarChar(36)
+  spaceId   String           @db.VarChar(36)
+  userId    String           @db.VarChar(36)
+  role      MembershipRole   @default(MEMBER)
+  status    MembershipStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  space     FamilySpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([spaceId, userId])
+  @@index([userId, status])
+}
+
+model Person {
+  id                    String                 @id @default(uuid()) @db.VarChar(36)
+  spaceId               String                 @db.VarChar(36)
+  linkedUserId          String?                @db.VarChar(36)
+  createdById           String?                @db.VarChar(36)
+  uid                   String?                @db.VarChar(64)
+  name                  String                 @db.VarChar(120)
+  lang                  String                 @default("en") @db.VarChar(2)
+  status                PersonStatus           @default(DRAFT)
+  revision              Int                    @default(0)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  space                 FamilySpace            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  linkedUser            User?                  @relation("LinkedPerson", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  createdBy             User?                  @relation("PersonCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  outgoingRelationships Relationship[]         @relation("RelationshipFrom")
+  incomingRelationships Relationship[]         @relation("RelationshipTo")
+  outgoingProposals     RelationshipProposal[] @relation("ProposalFrom")
+  incomingProposals     RelationshipProposal[] @relation("ProposalTo")
+  claims                PersonClaim[]
+
+  @@unique([spaceId, id])
+  @@unique([spaceId, uid])
+  @@unique([spaceId, linkedUserId])
+  @@index([linkedUserId])
+  @@index([createdById])
+}
+
+model Relationship {
+  id           String           @id @default(uuid()) @db.VarChar(36)
+  spaceId      String           @db.VarChar(36)
+  fromPersonId String           @db.VarChar(36)
+  toPersonId   String           @db.VarChar(36)
+  type         RelationshipType
+  createdAt    DateTime         @default(now())
+  space        FamilySpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  fromPerson   Person           @relation("RelationshipFrom", fields: [spaceId, fromPersonId], references: [spaceId, id], onDelete: Restrict)
+  toPerson     Person           @relation("RelationshipTo", fields: [spaceId, toPersonId], references: [spaceId, id], onDelete: Restrict)
+
+  @@unique([spaceId, fromPersonId, toPersonId, type])
+  @@index([spaceId, toPersonId])
+}
+
+model Invitation {
+  id           String           @id @default(uuid()) @db.VarChar(36)
+  spaceId      String           @db.VarChar(36)
+  codeHash     String           @unique @db.Char(64)
+  targetUserId String           @db.VarChar(36)
+  sentById     String           @db.VarChar(36)
+  status       InvitationStatus @default(OPEN)
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime         @default(now())
+  space        FamilySpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  targetUser   User             @relation("InvitationTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  sentBy       User             @relation("InvitationSender", fields: [sentById], references: [id], onDelete: Restrict)
+
+  @@index([spaceId, targetUserId, status])
+}
+
+model JoinAttemptBucket {
+  userId          String   @id @db.VarChar(36)
+  attempts        Int      @default(0)
+  windowStartedAt DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PersonClaim {
+  id           String       @id @default(uuid()) @db.VarChar(36)
+  spaceId      String       @db.VarChar(36)
+  personId     String       @db.VarChar(36)
+  userId       String       @db.VarChar(36)
+  status       ReviewStatus @default(PENDING)
+  reviewedById String?      @db.VarChar(36)
+  createdAt    DateTime     @default(now())
+  reviewedAt   DateTime?
+  space        FamilySpace  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  person       Person       @relation(fields: [spaceId, personId], references: [spaceId, id], onDelete: Restrict)
+  user         User         @relation("Claimant", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy   User?        @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([spaceId, status])
+  @@index([userId, status])
+}
+
+model RelationshipProposal {
+  id           String            @id @default(uuid()) @db.VarChar(36)
+  spaceId      String            @db.VarChar(36)
+  fromPersonId String            @db.VarChar(36)
+  toPersonId   String            @db.VarChar(36)
+  type         RelationshipType
+  operation    ProposalOperation @default(UPSERT)
+  replacesId   String?           @db.VarChar(36)
+  baseRevision Int
+  status       ReviewStatus      @default(PENDING)
+  proposedById String            @db.VarChar(36)
+  reviewedById String?           @db.VarChar(36)
+  createdAt    DateTime          @default(now())
+  reviewedAt   DateTime?
+  space        FamilySpace       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  proposedBy   User              @relation("ProposalAuthor", fields: [proposedById], references: [id], onDelete: Restrict)
+  reviewedBy   User?             @relation("ProposalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  fromPerson   Person            @relation("ProposalFrom", fields: [spaceId, fromPersonId], references: [spaceId, id], onDelete: Restrict)
+  toPerson     Person            @relation("ProposalTo", fields: [spaceId, toPersonId], references: [spaceId, id], onDelete: Restrict)
+
+  @@index([spaceId, status])
+}
+
+model AuditEvent {
+  id        String      @id @default(uuid()) @db.VarChar(36)
+  spaceId   String      @db.VarChar(36)
+  actorId   String      @db.VarChar(36)
+  action    String      @db.VarChar(80)
+  detail    Json?
+  createdAt DateTime    @default(now())
+  space     FamilySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  actor     User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([spaceId, createdAt])
+}

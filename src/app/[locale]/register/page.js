@@ -12,5 +12,5 @@ export async function generateMetadata({ params }) {
 }
 
 export default function RegisterPage() {
-  return <RegisterForm />;
+  return <RegisterForm emailConfigured={process.env.NODE_ENV === "development" || Boolean(process.env.AUTH_SMTP_HOST && process.env.AUTH_SMTP_FROM)} />;
 }
