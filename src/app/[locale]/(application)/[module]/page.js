@@ -8,6 +8,14 @@ import { FamilyCarePage } from "@/features/family-care/components/FamilyCarePage
 import { EmergencyFeedPage } from "@/features/emergency/components/EmergencyFeedPage";
 import { DeathVaultPage } from "@/features/death-vault/components/DeathVaultPage";
 import { ProfilePage } from "@/features/profile/components/ProfilePage";
+import { RealProfilePage } from "@/features/profile/components/RealProfilePage";
+import { ProfileSignIn } from "@/features/profile/components/ProfileSignIn";
+import { RealSettingsPage } from "@/features/settings/components/RealSettingsPage";
+import { SettingsSignIn } from "@/features/settings/components/SettingsSignIn";
+import { getCurrentUserId } from "@/features/auth/server/currentUser";
+
+// Profile content depends on the verified request session.
+export const instant = false;
 import { SettingsPage } from "@/features/settings/components/SettingsPage";
 
 const EXTRA_MODULES = [
@@ -39,15 +47,26 @@ export async function generateMetadata({ params }) {
   return { title: `${t(item.key)} | FamilyTree`, robots: { index: false, follow: false } };
 }
 
-export default async function Page({ params }) {
+export default async function Page({ params, searchParams }) {
   const { module } = await params;
   if (module === "messages") return <MessagingPage />;
   if (module === "events") return <EventsPage />;
   if (module === "family-care") return <FamilyCarePage />;
   if (module === "emergency") return <EmergencyFeedPage />;
   if (module === "death-vault") return <DeathVaultPage />;
-  if (module === "profile") return <ProfilePage />;
-  if (module === "settings" || module === "privacy-security") return <SettingsPage initial={module === "privacy-security" ? "privacy" : "account"} />;
+  if (module === "profile") {
+    const query = await searchParams;
+    if (query.demo === "1") return <ProfilePage initialMember={query.member} />;
+    const userId = await getCurrentUserId();
+    return userId ? <RealProfilePage initialMember={query.member} /> : <ProfileSignIn />;
+  }
+  if (module === "settings" || module === "privacy-security") {
+    const query = await searchParams;
+    const initial = module === "privacy-security" ? "privacy" : "account";
+    if (query.demo === "1") return <SettingsPage initial={initial} />;
+    const userId = await getCurrentUserId();
+    return userId ? <RealSettingsPage initial={initial} /> : <SettingsSignIn />;
+  }
   const item = [...APP_NAVIGATION, ...EXTRA_MODULES].find((entry) => entry.href === `/${module}`);
   if (!item) notFound();
   return <ModulePlaceholder titleKey={item.key} />;
