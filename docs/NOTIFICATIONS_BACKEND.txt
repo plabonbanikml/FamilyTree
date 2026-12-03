@@ -28,6 +28,9 @@ Server flow
   history page and dashboard. Signed-out development visitors see explicitly
   labeled fictional examples. A failed real inbox request never falls back to
   fictional account activity.
+- The client-safe notificationHref export in src/features/notifications/client.js
+  maps known kinds to fixed Family Tree destinations. Dashboard and inbox use
+  this public interface; no database-controlled URL is used for navigation.
 
 Limits
 ------

@@ -105,6 +105,9 @@ async function main() {
       const onboarding = await onboardingBrowser.newPage({ viewport: { width: 1280, height: 900 } });
       const separator = cookie.indexOf("=");
       await onboarding.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: BASE }]);
+      await onboarding.goto(`${BASE}/dashboard`);
+      await onboarding.getByRole("heading", { name: "A place for your family" }).waitFor();
+      await onboarding.getByRole("complementary", { name: "Your next steps" }).getByRole("link", { name: "Start your family tree" }).click();
       await onboarding.goto(`${BASE}/family-tree`);
       await onboarding.getByRole("heading", { name: "Start your family tree" }).waitFor();
       await onboarding.getByRole("button", { name: "Join with a code" }).click();
@@ -171,8 +174,16 @@ async function main() {
       const admin = await joiningBrowser.newPage({ viewport: { width: 1280, height: 900 } });
       const adminSeparator = cookie.indexOf("=");
       await admin.context().addCookies([{ name: cookie.slice(0, adminSeparator), value: cookie.slice(adminSeparator + 1), url: BASE }]);
+      await admin.goto(`${BASE}/dashboard`);
+      await admin.getByRole("heading", { name: "Test family" }).waitFor();
+      if (process.env.REAL_DASHBOARD_SCREENSHOT_PATH) await admin.screenshot({ path: process.env.REAL_DASHBOARD_SCREENSHOT_PATH, fullPage: true });
+      await admin.getByRole("complementary", { name: "Your next steps" }).getByRole("link", { name: "Invite a relative" }).click();
+      await admin.getByRole("dialog").getByRole("heading", { name: "Invite an account" }).waitFor();
+      await admin.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
       await admin.goto(`${BASE}/family-tree`);
       await admin.getByRole("heading", { name: "Test family" }).waitFor();
+      await admin.getByRole("region", { name: "Your next steps" }).getByRole("button", { name: "Add a person" }).click();
+      await admin.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
       await admin.getByRole("button", { name: "Center selected" }).click();
       await admin.getByRole("tab", { name: "Family access" }).click();
       await admin.getByRole("button", { name: "Invite an account" }).click();
@@ -223,6 +234,8 @@ async function main() {
         await joining.getByRole("dialog", { name: "Notifications" }).evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
         await joining.screenshot({ path: process.env.NOTIFICATION_PANEL_SCREENSHOT_PATH });
       }
+      await joining.goto(`${BASE}/dashboard`);
+      await joining.getByRole("heading", { name: "You have a family invitation" }).waitFor();
       await joining.goto(`${BASE}/family-tree`);
       await joining.getByRole("heading", { name: "Start your family tree" }).waitFor();
       await joining.getByText("You have an invitation to").waitFor();
@@ -236,8 +249,10 @@ async function main() {
       assert.ok(joinReviewNotice?.needsAction, "family administrator should receive the join request");
       await joining.reload();
       await joining.getByText("Waiting for family approval").waitFor();
-      await admin.reload();
-      await admin.getByRole("tab", { name: /Family access/ }).click();
+      await admin.goto(`${BASE}/dashboard`);
+      await admin.getByRole("complementary", { name: "Your next steps" }).getByRole("heading", { name: "New request to join" }).waitFor();
+      await admin.getByRole("complementary", { name: "Your next steps" }).getByRole("link", { name: "Review request" }).click();
+      await admin.getByRole("button", { name: "Approve" }).waitFor();
       await admin.getByRole("button", { name: "Approve" }).click();
       await admin.getByText("Join request approved. The person can now activate access.").waitFor();
       assert.equal((await api("/api/notifications", null, cookie)).data.items.find((item) => item.id === joinReviewNotice.id).needsAction, false);
@@ -368,7 +383,7 @@ async function main() {
       const liveRename = await api(`${base}/people/${added.data.id}`, { name: "Live child", revision: linkedRevision }, cookie, "PATCH");
       assert.equal(liveRename.status, 200, "second family member change should save");
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await page.getByText("Live child").first().waitFor();
+      await page.getByRole("button", { name: "View details for Live child" }).waitFor();
       if (process.env.FAMILY_TREE_SCREENSHOT_PATH) await page.screenshot({ path: process.env.FAMILY_TREE_SCREENSHOT_PATH, fullPage: true });
       await page.reload();
       await page.getByRole("heading", { name: "Test family" }).waitFor();
@@ -385,6 +400,11 @@ async function main() {
       await page.getByRole("dialog").getByRole("heading", { name: bnMessages.FamilyTree.detailsTitle }).waitFor();
       await page.getByRole("dialog").getByRole("button", { name: bnMessages.FamilyWorkspace.closeDetails }).click();
       if (process.env.FAMILY_TREE_MOBILE_SCREENSHOT_PATH) await page.screenshot({ path: process.env.FAMILY_TREE_MOBILE_SCREENSHOT_PATH, fullPage: true });
+      await page.goto(`${BASE}/bn/dashboard`);
+      await page.getByRole("heading", { name: bnMessages.RealDashboard.title }).waitFor();
+      await page.getByRole("heading", { name: bnMessages.RealDashboard.nextSteps }).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), true, "mobile Bengali dashboard should not overflow horizontally");
+      if (process.env.REAL_DASHBOARD_MOBILE_SCREENSHOT_PATH) await page.screenshot({ path: process.env.REAL_DASHBOARD_MOBILE_SCREENSHOT_PATH, fullPage: true });
       await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: BASE }]);
       await page.goto(`${BASE}/profile`);
       assert.equal(await page.locator("html").getAttribute("lang"), "en");

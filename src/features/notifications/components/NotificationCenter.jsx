@@ -5,6 +5,7 @@ import { Bell, BellOff, CheckCheck, CircleAlert, Network, RefreshCw, ShieldCheck
 import { useFormatter, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useNotifications } from "@/features/notifications/context/NotificationContext";
+import { notificationHref } from "@/features/notifications/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -23,16 +24,6 @@ const ACTION_KEY = {
   JOIN_APPROVED: "activateAccess", CLAIM_REQUEST: "reviewClaim",
   RELATIONSHIP_PROPOSAL: "reviewRelationship", OWNERSHIP_TRANSFERRED: "openFamilyTree",
 };
-
-function notificationHref(item) {
-  if (!item.kind) return item.href;
-  const space = encodeURIComponent(item.space.id);
-  if (item.kind === "FAMILY_INVITATION") return "/family-tree?action=join";
-  if (item.kind === "JOIN_APPROVED") return "/family-tree";
-  if (item.kind === "JOIN_REQUEST" || item.kind === "OWNERSHIP_TRANSFERRED") return `/family-tree?space=${space}&view=access`;
-  if (item.kind === "CLAIM_REQUEST" || item.kind === "RELATIONSHIP_PROPOSAL") return `/family-tree?space=${space}&view=review`;
-  return `/family-tree?space=${space}`;
-}
 
 function NotificationCard({ item, onNavigate }) {
   const t = useTranslations("Notifications");
