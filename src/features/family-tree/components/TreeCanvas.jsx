@@ -25,16 +25,29 @@ export function TreeCanvas({ members, selectedId, focusId, hiddenCounts, onSelec
   const initialFocusId = useRef(selectedId);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [focusConnections, setFocusConnections] = useState(false);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const { width: canvasWidth, height: canvasHeight, positions } = useMemo(() => getTreeLayout(members), [members]);
   const connections = useMemo(() => getTreeConnections(members, positions), [members, positions]);
   const parentRoutes = useMemo(() => getTreeParentRoutes(members, positions), [members, positions]);
   const focusedParentRoutes = useMemo(() => focusConnections ? getTreeParentRoutes(members, positions, selectedId) : parentRoutes, [focusConnections, members, positions, selectedId, parentRoutes]);
   const generationRows = useMemo(() => [...new Set(members.map((member) => member.generation))].sort((a, b) => a - b), [members]);
+  const bounds = useMemo(() => viewportSize.width ? {
+    left: -transform.x / transform.scale - 200,
+    top: -transform.y / transform.scale - 200,
+    right: (viewportSize.width - transform.x) / transform.scale + 200,
+    bottom: (viewportSize.height - transform.y) / transform.scale + 200,
+  } : null, [transform, viewportSize]);
+  const visibleMembers = useMemo(() => !bounds ? members : members.filter((member) => {
+    const point = positions.get(member.id);
+    return point && point.x >= bounds.left && point.x <= bounds.right && point.y >= bounds.top && point.y <= bounds.bottom;
+  }), [members, positions, bounds]);
+  const visibleIds = useMemo(() => new Set(visibleMembers.map((member) => member.id)), [visibleMembers]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
     const observer = new ResizeObserver(() => {
+      setViewportSize({ width: viewport.clientWidth, height: viewport.clientHeight });
       const focused = positions.get(focusId);
       if (focused) {
         setTransform((current) => {
@@ -181,8 +194,8 @@ export function TreeCanvas({ members, selectedId, focusId, hiddenCounts, onSelec
       >
         <div className="absolute left-0 top-0" style={{ width: canvasWidth, height: canvasHeight, transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`, transformOrigin: "top left" }}>
           <svg aria-hidden="true" className="absolute inset-0 text-primary/55" style={{ width: canvasWidth, height: canvasHeight }} viewBox={`0 0 ${canvasWidth} ${canvasHeight}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            {focusedParentRoutes.map(({ key, path, memberIds }) => <path key={key} className={memberIds.includes(selectedId) ? "text-primary" : "text-muted-foreground/45"} d={path} stroke="currentColor" strokeWidth={memberIds.includes(selectedId) ? 3.5 : 2} />)}
-            {connections.filter(({ type, fromId, toId }) => type !== "parent" && (!focusConnections || fromId === selectedId || toId === selectedId)).map(({ key, from, to, fromId, toId, type }) => {
+            {focusedParentRoutes.filter(({ memberIds }) => memberIds.some((id) => visibleIds.has(id))).map(({ key, path, memberIds }) => <path key={key} className={memberIds.includes(selectedId) ? "text-primary" : "text-muted-foreground/45"} d={path} stroke="currentColor" strokeWidth={memberIds.includes(selectedId) ? 3.5 : 2} />)}
+            {connections.filter(({ type, fromId, toId }) => type !== "parent" && (visibleIds.has(fromId) || visibleIds.has(toId)) && (!focusConnections || fromId === selectedId || toId === selectedId)).map(({ key, from, to, fromId, toId, type }) => {
               return <path key={key} className={fromId === selectedId || toId === selectedId ? "text-primary" : "text-muted-foreground/45"} d={`M ${from.x} ${from.y} L ${to.x} ${to.y}`} stroke="currentColor" strokeWidth={fromId === selectedId || toId === selectedId ? 3.5 : 2} strokeDasharray={type === "partner" ? undefined : "6 5"} />;
             })}
           </svg>
@@ -190,7 +203,7 @@ export function TreeCanvas({ members, selectedId, focusId, hiddenCounts, onSelec
             const y = positions.get(members.find((member) => member.generation === generation)?.id)?.y || 80;
             return <span key={generation} className="absolute left-3 rounded-md bg-surface/90 px-2 py-1 text-timestamp font-semibold text-muted-foreground" style={{ top: y - 58 }}>{workspace("layoutLevel", { count: index + 1 })}</span>;
           })}
-          {members.map((member) => {
+          {visibleMembers.map((member) => {
             const position = positions.get(member.id);
             return (
             <button

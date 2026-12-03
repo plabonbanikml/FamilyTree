@@ -38,7 +38,7 @@ export async function exportAccountData(userId) {
     profileImages: { select: { kind: true, contentType: true, data: true, updatedAt: true } },
     memberships: { select: { status: true, role: true, createdAt: true,
       space: { select: { id: true, name: true, lang: true } } } },
-    linkedPersons: { select: { id: true, name: true, lang: true, status: true,
+    linkedPersons: { select: { id: true, name: true, lang: true, status: true, birthYear: true, deathYear: true, biography: true, visibility: true,
       space: { select: { id: true, name: true, lang: true } } } },
     claims: { select: { id: true, personId: true, status: true, createdAt: true } },
     notifications: { select: { id: true, kind: true, subjectId: true, readAt: true, resolvedAt: true,

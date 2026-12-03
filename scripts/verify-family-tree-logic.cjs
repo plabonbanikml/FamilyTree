@@ -5,6 +5,8 @@ async function main() {
   const { createDemoWorkspace, DEMO_ACCOUNT_ID, DEMO_JOIN_CODES } = await import("../src/mocks/familyWorkspaces.js");
   const { activeSpaces, requestMembership, changeMembership, createSpace, requestClaim, reviewClaim, migrateLegacy } = await import("../src/features/family-management/domain/workspace.js");
   const { projectMembers, validateRelationship, proposeRelationship, reviewRelationship, addDraftPerson, editPerson } = await import("../src/features/family-tree/domain/relationships.js");
+  const { parsePersonDetails } = await import("../src/features/family-tree/domain/personDetails.js");
+  const { planPersonMerge } = await import("../src/features/family-tree/domain/merge.js");
   const { visibleBranchIds, visibleTreeIds, hiddenDescendantCount } = await import("../src/features/family-tree/domain/branches.js");
   const { clampZoom, fitTransform, getTreeLayout, getTreeConnections, getTreeParentRoutes } = await import("../src/features/family-tree/utils/familyTree.js");
   let state = createDemoWorkspace();
@@ -51,6 +53,17 @@ async function main() {
   assert.equal(proposed.relationships.length, draft.relationships.length + 1);
   assert.equal(validateRelationship(proposed, { from: "new-person", to: edge.from, type: "parent" }), "ancestryCycle");
   assert.equal(validateRelationship(proposed, edge), "duplicateRelationship");
+  assert.equal(validateRelationship(proposed, { from: "new-person", to: edge.from, type: "adoptiveParent" }), "ancestryCycle");
+  assert.equal(validateRelationship(proposed, { from: edge.from, to: "new-person", type: "adoptiveParent" }), "duplicateRelationship");
+  assert.equal(validateRelationship(proposed, { from: "new-person", to: edge.from, type: "stepParent" }), null);
+  assert.deepEqual(parsePersonDetails({ birthYear: "1950", deathYear: "2020", biography: "  A story  ", visibility: "RESTRICTED" }),
+    { birthYear: 1950, deathYear: 2020, biography: "A story", visibility: "RESTRICTED" });
+  assert.throws(() => parsePersonDetails({ birthYear: "2020", deathYear: "1950" }), /invalidInput/);
+  assert.throws(() => parsePersonDetails({ birthYear: "9999" }), /invalidInput/);
+  const mergeGraph = { persons: [{ id: "source", draft: false }, { id: "target", draft: false }, { id: "child", draft: false }],
+    relationships: [{ id: "edge", from: "source", to: "child", type: "parent" }] };
+  assert.deepEqual(planPersonMerge(mergeGraph, "source", "target").planned.map((item) => [item.from, item.to]), [["target", "child"]]);
+  assert.throws(() => planPersonMerge({ ...mergeGraph, relationships: [{ id: "edge", from: "source", to: "target", type: "parent" }] }, "source", "target"), /mergeConflict/);
   const previousEdges = proposed.relationships;
   const edited = editPerson(proposed, "new-person", "New Name", 0);
   assert.deepEqual(edited.relationships, previousEdges);

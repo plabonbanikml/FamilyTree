@@ -24,10 +24,18 @@ enum MembershipStatus {
 enum PersonStatus {
   DRAFT
   PUBLISHED
+  MERGED
+}
+
+enum PersonVisibility {
+  FAMILY
+  RESTRICTED
 }
 
 enum RelationshipType {
   PARENT
+  ADOPTIVE_PARENT
+  STEP_PARENT
   PARTNER
   GUARDIAN
   REPORTED_SIBLING
@@ -217,12 +225,19 @@ model Person {
   name                  String                 @db.VarChar(120)
   lang                  String                 @default("en") @db.VarChar(2)
   status                PersonStatus           @default(DRAFT)
+  visibility            PersonVisibility       @default(FAMILY)
+  birthYear             Int?
+  deathYear             Int?
+  biography             String?                @db.VarChar(500)
+  mergedIntoId          String?                @db.VarChar(36)
   revision              Int                    @default(0)
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
   space                 FamilySpace            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   linkedUser            User?                  @relation("LinkedPerson", fields: [linkedUserId], references: [id], onDelete: SetNull)
   createdBy             User?                  @relation("PersonCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  mergedInto            Person?                @relation("PersonMerge", fields: [spaceId, mergedIntoId], references: [spaceId, id], onDelete: Cascade)
+  mergedFrom            Person[]               @relation("PersonMerge")
   outgoingRelationships Relationship[]         @relation("RelationshipFrom")
   incomingRelationships Relationship[]         @relation("RelationshipTo")
   outgoingProposals     RelationshipProposal[] @relation("ProposalFrom")
@@ -234,6 +249,8 @@ model Person {
   @@unique([spaceId, linkedUserId])
   @@index([linkedUserId])
   @@index([createdById])
+  @@index([spaceId, status, name])
+  @@index([spaceId, visibility, status])
 }
 
 model Relationship {

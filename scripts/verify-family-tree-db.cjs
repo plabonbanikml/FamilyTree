@@ -39,6 +39,11 @@ async function main() {
         spaceId: spaces[0].id, fromPersonId: first.id, toPersonId: second.id, type: "PARENT",
       } }));
       assert.equal(await tx.relationship.count({ where: { spaceId: spaces[0].id } }), 0);
+      const merged = await tx.person.create({ data: { spaceId: spaces[0].id, name: "Old duplicate", status: "MERGED",
+        visibility: "RESTRICTED", birthYear: 1940, mergedIntoId: first.id } });
+      assert.equal(merged.mergedIntoId, first.id);
+      await tx.familySpace.delete({ where: { id: spaces[0].id } });
+      assert.equal(await tx.person.count({ where: { spaceId: spaces[0].id } }), 0, "merged people must cascade with a deleted space");
       throw ROLLBACK;
     });
   } catch (error) {

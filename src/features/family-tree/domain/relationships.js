@@ -1,5 +1,6 @@
 // Pure rules for a space-local relationship graph. Membership is owned by Family Management.
-export const RELATION_TYPES = ["parent", "partner", "guardian", "reportedSibling", "reportedRelative"];
+export const RELATION_TYPES = ["parent", "adoptiveParent", "stepParent", "partner", "guardian", "reportedSibling", "reportedRelative"];
+const ANCESTRY_TYPES = new Set(["parent", "adoptiveParent"]);
 
 export function validateRelationship(space, edge, replacingId = null) {
   if (!RELATION_TYPES.includes(edge.type)) return "invalidRelationship";
@@ -7,7 +8,10 @@ export function validateRelationship(space, edge, replacingId = null) {
   if (![edge.from, edge.to].every((id) => space.persons.some((person) => person.id === id && !person.draft))) return "missingPerson";
   const remaining = space.relationships.filter((item) => item.id !== replacingId);
   if (remaining.some((item) => item.type === edge.type && ((item.from === edge.from && item.to === edge.to) || (["partner", "reportedSibling", "reportedRelative"].includes(edge.type) && item.from === edge.to && item.to === edge.from)))) return "duplicateRelationship";
-  if (edge.type === "parent") {
+  if (ANCESTRY_TYPES.has(edge.type) && remaining.some((item) => ANCESTRY_TYPES.has(item.type) && item.from === edge.from && item.to === edge.to)) return "duplicateRelationship";
+  if (remaining.some((item) => item.from === edge.from && item.to === edge.to &&
+    ((edge.type === "stepParent" && ANCESTRY_TYPES.has(item.type)) || (ANCESTRY_TYPES.has(edge.type) && item.type === "stepParent")))) return "duplicateRelationship";
+  if (ANCESTRY_TYPES.has(edge.type)) {
     const visit = [edge.to];
     const seen = new Set();
     while (visit.length) {
@@ -15,7 +19,7 @@ export function validateRelationship(space, edge, replacingId = null) {
       if (current === edge.from) return "ancestryCycle";
       if (seen.has(current)) continue;
       seen.add(current);
-      for (const link of remaining) if (link.type === "parent" && link.from === current) visit.push(link.to);
+      for (const link of remaining) if (ANCESTRY_TYPES.has(link.type) && link.from === current) visit.push(link.to);
     }
   }
   return null;
@@ -52,23 +56,32 @@ export function projectMembers(space) {
   const visible = space.persons.filter((person) => !person.draft);
   const generations = new Map(visible.map((person) => [person.id, 0]));
   const parentIds = new Map(visible.map((person) => [person.id, []]));
+  const parentLinkTypes = new Map(visible.map((person) => [person.id, {}]));
   const spouseIds = new Map(visible.map((person) => [person.id, []]));
   const relationLinks = new Map(visible.map((person) => [person.id, []]));
   const parentEdges = [];
   for (const edge of space.relationships) {
     if (!generations.has(edge.from) || !generations.has(edge.to)) continue;
-    if (edge.type === "parent") { parentIds.get(edge.to).push(edge.from); parentEdges.push(edge); }
+    if (ANCESTRY_TYPES.has(edge.type)) { parentIds.get(edge.to).push(edge.from); parentLinkTypes.get(edge.to)[edge.from] = edge.type; parentEdges.push(edge); }
     else if (edge.type === "partner") { spouseIds.get(edge.from).push(edge.to); spouseIds.get(edge.to).push(edge.from); }
     else relationLinks.get(edge.from).push({ memberId: edge.to, type: edge.type });
   }
-  // A bounded longest-path pass over parent edges; partner/guardian links imply no ancestry.
-  for (let pass = 0; pass < visible.length; pass++) {
-    let changed = false;
-    for (const edge of parentEdges) {
-      const next = Math.max(generations.get(edge.to), generations.get(edge.from) + 1);
-      if (next !== generations.get(edge.to)) { generations.set(edge.to, next); changed = true; }
+  // Confirmed ancestry is acyclic. Walk it once so a deep tree does not need
+  // one full edge scan per generation.
+  const indegree = new Map(visible.map((person) => [person.id, 0]));
+  const children = new Map(visible.map((person) => [person.id, []]));
+  for (const edge of parentEdges) {
+    indegree.set(edge.to, indegree.get(edge.to) + 1);
+    children.get(edge.from).push(edge.to);
+  }
+  const queue = visible.filter((person) => indegree.get(person.id) === 0).map((person) => person.id);
+  for (let index = 0; index < queue.length; index++) {
+    const parentId = queue[index];
+    for (const childId of children.get(parentId)) {
+      generations.set(childId, Math.max(generations.get(childId), generations.get(parentId) + 1));
+      indegree.set(childId, indegree.get(childId) - 1);
+      if (indegree.get(childId) === 0) queue.push(childId);
     }
-    if (!changed) break;
   }
   // In the canvas, align a partner with known parents to the same row when the
   // other partner has no recorded parents. This does not create an ancestry link.
@@ -84,6 +97,7 @@ export function projectMembers(space) {
     roleKey: "relative",
     generation: generations.get(person.id),
     parentIds: parentIds.get(person.id),
+    parentLinkTypes: parentLinkTypes.get(person.id),
     spouseIds: spouseIds.get(person.id),
     relationLinks: relationLinks.get(person.id),
   }));

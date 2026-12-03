@@ -71,6 +71,10 @@ async function permittedPerson(actorId, personId) {
   const person = await getPrisma().person.findFirst({ where: {
     id: personId, status: "PUBLISHED",
     space: { memberships: { some: { userId: actorId, status: "ACTIVE" } } },
+    OR: [
+      { visibility: "FAMILY" }, { linkedUserId: actorId },
+      { space: { memberships: { some: { userId: actorId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] } } } } },
+    ],
   }, select: {
     id: true, name: true, lang: true, linkedUserId: true,
     linkedUser: { select: { displayName: true, dateOfBirth: true,
@@ -110,12 +114,13 @@ export async function listMyConnections(userId) {
     OR: [{ fromPersonId: { in: ids } }, { toPersonId: { in: ids } }],
   }, select: {
     id: true, type: true, fromPersonId: true, toPersonId: true,
-    fromPerson: { select: { id: true, name: true, lang: true, status: true } },
-    toPerson: { select: { id: true, name: true, lang: true, status: true } },
+    fromPerson: { select: { id: true, name: true, lang: true, status: true, visibility: true, linkedUserId: true } },
+    toPerson: { select: { id: true, name: true, lang: true, status: true, visibility: true, linkedUserId: true } },
   }, take: 20, orderBy: { createdAt: "desc" } });
   return edges.map((edge) => {
     const other = ids.includes(edge.fromPersonId) ? edge.toPerson : edge.fromPerson;
-    return other.status === "PUBLISHED" ? { id: other.id, name: other.name, lang: other.lang, type: edge.type.toLowerCase() } : null;
+    return other.status === "PUBLISHED" && (other.visibility === "FAMILY" || other.linkedUserId === userId)
+      ? { id: other.id, name: other.name, lang: other.lang, type: edge.type.toLowerCase() } : null;
   }).filter(Boolean);
 }
 

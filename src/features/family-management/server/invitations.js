@@ -16,6 +16,23 @@ function makeCode() {
   return Array.from({ length: 16 }, () => randomInt(0, 10)).join("");
 }
 
+// A departing account must not leave actionable tree requests or retain a person link.
+async function closeDepartingMemberWork(tx, spaceId, userId) {
+  const now = new Date();
+  const [claims, proposals] = await Promise.all([
+    tx.personClaim.findMany({ where: { spaceId, userId, status: "PENDING" }, select: { id: true } }),
+    tx.relationshipProposal.findMany({ where: { spaceId, proposedById: userId, status: "PENDING" }, select: { id: true } }),
+  ]);
+  await tx.personClaim.updateMany({ where: { spaceId, userId, status: "PENDING" }, data: { status: "DECLINED", reviewedAt: now } });
+  await tx.relationshipProposal.updateMany({ where: { spaceId, proposedById: userId, status: "PENDING" }, data: { status: "DECLINED", reviewedAt: now } });
+  await tx.person.updateMany({ where: { spaceId, linkedUserId: userId }, data: { linkedUserId: null, revision: { increment: 1 } } });
+  await tx.notification.updateMany({ where: { spaceId, resolvedAt: null, OR: [
+    { recipientId: userId, actionRequired: true },
+    { kind: "CLAIM_REQUEST", subjectId: { in: claims.map((item) => item.id) } },
+    { kind: "RELATIONSHIP_PROPOSAL", subjectId: { in: proposals.map((item) => item.id) } },
+  ] }, data: { resolvedAt: now } });
+}
+
 export async function createInvitation(actorId, spaceId, input) {
   const targetUserId = input?.targetUserId;
   if (typeof targetUserId !== "string" || targetUserId.length > 36 || targetUserId === actorId) throw new FamilyAccessError("invalidInput");
@@ -111,6 +128,7 @@ export async function reviewMembership(actorId, spaceId, userId, decision) {
     if (membership.role === "ADMIN" && actor.role !== "OWNER") throw new FamilyAccessError("forbidden", 403);
     const changed = await tx.membership.updateMany({ where: { id: membership.id, status: membership.status }, data: { status: decision } });
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
+    if (decision === "REVOKED") await closeDepartingMemberWork(tx, spaceId, userId);
     if (decision !== "REVOKED") await resolveFamilyNotifications(tx, { spaceId, kind: "JOIN_REQUEST", subjectId: membership.id });
     await createFamilyNotifications(tx, { recipientIds: [userId], spaceId,
       kind: decision === "APPROVED" ? "JOIN_APPROVED" : decision === "DECLINED" ? "JOIN_DECLINED" : "MEMBERSHIP_REVOKED",
@@ -139,6 +157,7 @@ export async function leaveFamilySpace(userId, spaceId) {
     if (membership.role === "OWNER") throw new FamilyAccessError("invalidTransition", 409);
     const changed = await tx.membership.updateMany({ where: { id: membership.id, status: "ACTIVE" }, data: { status: "LEFT" } });
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
+    await closeDepartingMemberWork(tx, spaceId, userId);
     await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "membershipLeft" } });
     return { spaceId, status: "LEFT" };
   });

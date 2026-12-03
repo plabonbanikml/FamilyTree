@@ -121,6 +121,38 @@ Implemented in this backend phase
 
 Latest development completion
 -----------------------------
+- The 20261203092117 migration adds optional birth/death years, a short person
+  biography, per-person FAMILY/RESTRICTED visibility, adoptive/step-parent
+  relationship types, and a retained MERGED person state. Existing person
+  records default to FAMILY visibility. The source record remains in history;
+  it is not deleted when an administrator merges two people.
+- Only an owner/administrator may search possible duplicates or merge people.
+  Suggestions are limited to matching names and compatible birth years. Merge
+  requires both current revisions, refuses a source linked to an account or
+  one with pending identity/relationship requests, checks the resulting graph,
+  and records an audit event. It never runs automatically. A matching name is
+  only a review hint, not proof of identity. New merges store their removed
+  and created relationship IDs in the audit event. An owner/administrator can
+  undo a merge from Review while the graph and both person revisions still
+  match the merge snapshot. Undo restores the source and original edge IDs in
+  one transaction; a second undo or a later change returns a conflict.
+  Earlier merges without a snapshot cannot be undone through this workflow.
+- Restricted people and their links are omitted from ordinary member tree and
+  profile reads. The linked account and active administrators can still view
+  that person. Members cannot claim or propose links to someone hidden from
+  them. This is a per-person visibility rule, not individual-field consent.
+- When a member leaves or is revoked, their pending claims and relationship
+  proposals close, actionable notifications resolve, and any linked person is
+  unlinked. The person and confirmed relationships stay in the family space.
+- Tree generation now walks confirmed ancestry in linear graph time. The
+  canvas mounts only nearby person cards; the member list reveals 50 at a
+  time. The initial tree API loads 200 published people; Load more increases
+  this to 2,000. Focused ancestor/descendant and connected branches are
+  traversed on the server with a 200-person cap. Server search can find people
+  beyond the loaded overview. Counts and truncation hints make partial views
+  explicit. Draft/review records remain available to authorized reviewers.
+- Verification covers new relationship rules, merge planning, migration
+  constraints, restricted reads, merge and leave API flows, and EN/BN forms.
 - A member can request a claim for an unlinked published person from the real
   Family Tree page. Administrators can approve or decline pending claims; a
   claimant cannot review their own request. Claims remain server-authorized.

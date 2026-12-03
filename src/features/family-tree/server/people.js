@@ -8,7 +8,7 @@ export async function listPersonClaims(actorId, spaceId) {
   await assertSpaceAccess(db, spaceId, actorId, ["OWNER", "ADMIN"]);
   return db.personClaim.findMany({ where: { spaceId },
     select: { id: true, personId: true, userId: true, status: true, createdAt: true, reviewedAt: true,
-      user: { select: { displayName: true } } },
+      user: { select: { displayName: true } }, person: { select: { name: true, lang: true } } },
     orderBy: { createdAt: "desc" }, take: 100,
   });
 }
@@ -29,7 +29,7 @@ export async function requestPersonClaim(actorId, spaceId, personId) {
   const db = getPrisma();
   return db.$transaction(async (tx) => {
     await assertSpaceAccess(tx, spaceId, actorId);
-    const person = await tx.person.findFirst({ where: { id: personId, spaceId, status: "PUBLISHED", linkedUserId: null } });
+    const person = await tx.person.findFirst({ where: { id: personId, spaceId, status: "PUBLISHED", visibility: "FAMILY", linkedUserId: null } });
     if (!person) throw new FamilyAccessError("notFound", 404);
     const [alreadyLinked, pending] = await Promise.all([
       tx.person.findFirst({ where: { spaceId, linkedUserId: actorId }, select: { id: true } }),

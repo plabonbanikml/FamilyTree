@@ -4,7 +4,7 @@ export function visibleBranchIds(space, personId, direction) {
   if (direction === "all" || !published.has(personId)) return published;
   const neighbors = new Map();
   for (const edge of space.relationships) {
-    if (edge.type !== "parent" || !published.has(edge.from) || !published.has(edge.to)) continue;
+    if (!["parent", "adoptiveParent"].includes(edge.type) || !published.has(edge.from) || !published.has(edge.to)) continue;
     const from = direction === "ancestors" ? edge.to : edge.from;
     const to = direction === "ancestors" ? edge.from : edge.to;
     if (!neighbors.has(from)) neighbors.set(from, []);

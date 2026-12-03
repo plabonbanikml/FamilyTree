@@ -1,5 +1,6 @@
 ﻿import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { useFormatter } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,15 +9,17 @@ import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 export function MemberDetails({ memberId, members, onEdit, onManageRelationships, canEdit = true, showProfileLink = false, hideHeading = false, descendantCount = 0, descendantsCollapsed = false, onToggleDescendants }) {
   const t = useTranslations("FamilyTree");
   const workspace = useTranslations("FamilyWorkspace");
+  const detailsText = useTranslations("RealFamilyTree");
+  const format = useFormatter();
   const member = members.find((item) => item.id === memberId);
   const generationIndex = member ? [...new Set(members.map((item) => item.generation))].sort((a, b) => a - b).indexOf(member.generation) + 1 : 0;
   const hasKnownGeneration = member && (member.parentIds.length > 0 || members.some((person) => person.parentIds.includes(member.id)));
   const connections = member ? [
-    ...member.parentIds.map((id) => ({ id, label: workspace("connectionLabels.parent") })),
+    ...member.parentIds.map((id) => ({ id, label: workspace(`connectionLabels.${member.parentLinkTypes?.[id] || "parent"}`) })),
     ...members.filter((person) => person.parentIds.includes(member.id)).map((person) => ({ id: person.id, label: workspace("connectionLabels.child") })),
     ...member.spouseIds.map((id) => ({ id, label: workspace("connectionLabels.partner") })),
     ...member.relationLinks.map((link) => ({ id: link.memberId, label: workspace(`connectionLabels.${link.type}`) })),
-    ...members.flatMap((person) => person.relationLinks.filter((link) => link.memberId === member.id).map((link) => ({ id: person.id, label: workspace(`connectionLabels.${link.type === "guardian" ? "protectedByGuardian" : link.type}`) }))),
+    ...members.flatMap((person) => person.relationLinks.filter((link) => link.memberId === member.id).map((link) => ({ id: person.id, label: workspace(`connectionLabels.${link.type === "guardian" ? "protectedByGuardian" : link.type === "stepParent" ? "protectedByStepParent" : link.type}`) }))),
   ] : [];
 
   return (
@@ -44,6 +47,10 @@ export function MemberDetails({ memberId, members, onEdit, onManageRelationships
               {member.uid && <div><dt className="text-caption text-muted-foreground">{t("uidLabel")}</dt><dd lang="en" className="font-medium">{member.uid}</dd></div>}
               <div><dt className="text-caption text-muted-foreground">{t("generationLabel")}</dt><dd className="font-medium">{hasKnownGeneration ? t("generationValue", { count: generationIndex }) : workspace("generationUnknown")}</dd></div>
               <div><dt className="text-caption text-muted-foreground">{t("roleLabel")}</dt><dd className="font-medium">{t(`roles.${member.roleKey}`)}</dd></div>
+              {member.birthYear && <div><dt className="text-caption text-muted-foreground">{detailsText("birthYear")}</dt><dd>{format.number(member.birthYear, { useGrouping: false })}</dd></div>}
+              {member.deathYear && <div><dt className="text-caption text-muted-foreground">{detailsText("deathYear")}</dt><dd>{format.number(member.deathYear, { useGrouping: false })}</dd></div>}
+              {member.biography && <div><dt className="text-caption text-muted-foreground">{detailsText("biography")}</dt><dd lang={/[\u0980-\u09ff]/.test(member.biography) ? "bn" : "en"} className="whitespace-pre-wrap break-words">{member.biography}</dd></div>}
+              {member.visibility === "RESTRICTED" && <div><dt className="text-caption text-muted-foreground">{detailsText("visibility")}</dt><dd>{detailsText("visibilityRestricted")}</dd></div>}
             </dl>
           <p className="text-caption text-muted-foreground">{workspace("scopeNote")}</p>
           <div className="space-y-2 border-t pt-4"><h3 className="text-nav font-semibold">{workspace("confirmedConnections")}</h3>{connections.length ? <ul className="max-h-52 space-y-1 overflow-y-auto">{connections.map(({ id, label }, index) => {

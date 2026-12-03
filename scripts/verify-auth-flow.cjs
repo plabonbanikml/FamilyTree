@@ -43,9 +43,10 @@ async function waitForServer(child) {
 async function main() {
   assert.ok(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET, "local auth environment is required");
   let createdSpaceId;
+  let revokedUserId;
   const child = process.env.AUTH_VERIFY_BASE_URL ? null : spawn(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "dev", "--port", "3010"], {
     cwd: ROOT,
-    env: { ...process.env, BETTER_AUTH_URL: BASE, AUTH_SMTP_HOST: "", AUTH_SMTP_FROM: "" },
+    env: { ...process.env, AUTH_VERIFY_DIST_DIR: "1", BETTER_AUTH_URL: BASE, AUTH_SMTP_HOST: "", AUTH_SMTP_FROM: "" },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
   });
@@ -183,6 +184,8 @@ async function main() {
       await admin.goto(`${BASE}/family-tree`);
       await admin.getByRole("heading", { name: "Test family" }).waitFor();
       await admin.getByRole("region", { name: "Your next steps" }).getByRole("button", { name: "Add a person" }).click();
+      await admin.locator("#person-birth-year").waitFor();
+      await admin.locator("#person-biography").fill("A private family story");
       await admin.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
       await admin.getByRole("button", { name: "Center selected" }).click();
       await admin.getByRole("tab", { name: "Family access" }).click();
@@ -291,6 +294,101 @@ async function main() {
     const savedTree = await api(base, null, cookie);
     assert.equal(savedTree.data.persons.find((person) => person.id === added.data.id)?.name, "Renamed child");
     assert.equal(savedTree.data.relationships.length, 1);
+    assert.equal((await api(`${base}/people`, { name: "Hidden without review", visibility: "RESTRICTED" }, secondCookie)).status, 403);
+    const restricted = await api(`${base}/people`, { name: "Private relative", lang: "en", birthYear: "1950",
+      deathYear: "2020", biography: "Family note", visibility: "RESTRICTED" }, cookie);
+    assert.equal(restricted.status, 200);
+    assert.equal((await api(`${base}/people/${restricted.data.id}/publish`, {}, cookie)).status, 200);
+    assert.equal((await api(base, null, secondCookie)).data.persons.some((person) => person.id === restricted.data.id), false);
+    assert.equal((await api(`/api/profile/people/${restricted.data.id}`, null, secondCookie)).status, 404);
+    assert.equal((await api(`/api/profile/people/${restricted.data.id}`, null, cookie)).status, 200);
+    const hiddenLink = await api(`${base}/relationship-proposals`, { from: restricted.data.id, to: ownerId, type: "guardian" }, cookie);
+    assert.equal(hiddenLink.status, 200);
+    assert.equal((await api(`${base}/relationship-proposals/${hiddenLink.data.id}`, { decision: "confirmed" }, cookie, "PATCH")).status, 200);
+    assert.equal((await api(base, null, secondCookie)).data.relationships.some((edge) => edge.from === restricted.data.id), false);
+    assert.equal((await api(`${base}/people/${restricted.data.id}/claims`, {}, secondCookie)).status, 404);
+    assert.equal((await api(`${base}/relationship-proposals`, { from: ownerId, to: restricted.data.id, type: "guardian" }, secondCookie)).status, 404);
+    assert.equal((await api(`${base}/people/${restricted.data.id}`, { name: "Private relative", revision: 1,
+      birthYear: "2021", deathYear: "2020" }, cookie, "PATCH")).status, 400, "death year cannot precede birth year");
+    const sharedRelative = await api(`${base}/people/${restricted.data.id}`, { name: "Private relative", revision: 1, visibility: "FAMILY" }, cookie, "PATCH");
+    assert.equal(sharedRelative.status, 200);
+    assert.equal(sharedRelative.data.birthYear, 1950);
+    assert.equal((await api(base, null, secondCookie)).data.persons.some((person) => person.id === restricted.data.id), true);
+    const sourceDuplicate = await api(`${base}/people`, { name: "Duplicate relative", birthYear: 1940 }, cookie);
+    const targetDuplicate = await api(`${base}/people`, { name: "Duplicate relative", birthYear: 1940 }, cookie);
+    assert.equal(sourceDuplicate.status, 200);
+    assert.equal(targetDuplicate.status, 200);
+    assert.equal((await api(`${base}/people/${sourceDuplicate.data.id}/publish`, {}, cookie)).status, 200);
+    assert.equal((await api(`${base}/people/${targetDuplicate.data.id}/publish`, {}, cookie)).status, 200);
+    assert.equal((await api(`${base}/people/${sourceDuplicate.data.id}/duplicates`, null, secondCookie)).status, 403);
+    assert.ok((await api(`${base}/people/${sourceDuplicate.data.id}/duplicates`, null, cookie)).data.some((person) => person.id === targetDuplicate.data.id));
+    const duplicateBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+    try {
+      const reviewer = await duplicateBrowser.newPage({ viewport: { width: 1280, height: 900 } });
+      const separator = cookie.indexOf("=");
+      await reviewer.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: BASE }]);
+      await reviewer.goto(`${BASE}/family-tree`);
+      await reviewer.locator("#real-tree-search").fill("Duplicate relative");
+      await reviewer.getByRole("group", { name: "Matching people" }).getByRole("button", { name: "Duplicate relative" }).first().click();
+      await reviewer.getByRole("button", { name: "Check possible duplicates" }).click();
+      await reviewer.getByRole("dialog").getByRole("heading", { name: "Possible duplicate people" }).waitFor();
+      await reviewer.locator("#duplicate-target").click();
+      await reviewer.getByRole("option", { name: /Duplicate relative/ }).click();
+      await reviewer.locator("#merge-confirmation").fill("Duplicate relative");
+      assert.equal(await reviewer.getByRole("dialog").getByRole("button", { name: "Merge people" }).isEnabled(), true);
+      await reviewer.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    } finally { await duplicateBrowser.close(); }
+    const adoptive = await api(`${base}/relationship-proposals`, { from: ownerId, to: sourceDuplicate.data.id, type: "adoptiveParent" }, cookie);
+    assert.equal(adoptive.status, 200);
+    assert.equal((await api(`${base}/relationship-proposals/${adoptive.data.id}`, { decision: "confirmed" }, cookie, "PATCH")).status, 200);
+    const originalEdge = (await api(base, null, cookie)).data.relationships.find((edge) => edge.to === sourceDuplicate.data.id && edge.type === "adoptiveParent");
+    assert.ok(originalEdge);
+    const smallWindow = await api(`${base}?limit=1`, null, cookie);
+    assert.equal(smallWindow.status, 200);
+    assert.equal(smallWindow.data.persons.filter((person) => !person.draft).length, 1);
+    assert.equal(smallWindow.data.hasMorePeople, true);
+    assert.ok(smallWindow.data.totalPeople > 1);
+    const branchWindow = await api(`${base}/branches?focusId=${sourceDuplicate.data.id}&direction=ancestors`, null, cookie);
+    assert.equal(branchWindow.status, 200);
+    assert.ok(branchWindow.data.persons.some((person) => person.id === ownerId));
+    assert.ok((await api(`${base}/people/search?q=Duplicate`, null, cookie)).data.some((person) => person.id === sourceDuplicate.data.id));
+    const mergeInput = { sourceId: sourceDuplicate.data.id, targetId: targetDuplicate.data.id, sourceRevision: 1, targetRevision: 1 };
+    assert.equal((await api(`${base}/people/merge`, mergeInput, secondCookie)).status, 403);
+    const merged = await api(`${base}/people/merge`, mergeInput, cookie);
+    assert.equal(merged.status, 200, `merge failed: ${merged.status} ${merged.data?.error || ""}`);
+    const afterMerge = await api(base, null, cookie);
+    assert.equal(afterMerge.data.persons.some((person) => person.id === sourceDuplicate.data.id), false);
+    assert.ok(afterMerge.data.relationships.some((edge) => edge.to === targetDuplicate.data.id && edge.type === "adoptiveParent"));
+    assert.equal((await db.person.findUnique({ where: { id: sourceDuplicate.data.id } })).status, "MERGED");
+    assert.equal((await api(`${base}/people/merges`, null, secondCookie)).status, 403);
+    assert.ok((await api(`${base}/people/merges`, null, cookie)).data.some((item) => item.id === merged.data.mergeEventId));
+    const undoBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+    try {
+      const reviewer = await undoBrowser.newPage({ viewport: { width: 1280, height: 900 } });
+      const separator = cookie.indexOf("=");
+      await reviewer.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: BASE }]);
+      await reviewer.goto(`${BASE}/family-tree`);
+      await reviewer.getByRole("tab", { name: /Review/ }).click();
+      await reviewer.getByRole("heading", { name: "Recent merges" }).waitFor();
+      await reviewer.getByRole("button", { name: "Undo merge" }).first().click();
+      await reviewer.getByRole("dialog").getByRole("heading", { name: "Undo person merge" }).waitFor();
+      await reviewer.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    } finally { await undoBrowser.close(); }
+    assert.equal((await api(`${base}/people/merges/${merged.data.mergeEventId}/undo`, {}, secondCookie)).status, 403);
+    const undone = await api(`${base}/people/merges/${merged.data.mergeEventId}/undo`, {}, cookie);
+    assert.equal(undone.status, 200, `undo failed: ${undone.status} ${undone.data?.error || ""}`);
+    const afterUndo = await api(base, null, cookie);
+    assert.ok(afterUndo.data.persons.some((person) => person.id === sourceDuplicate.data.id));
+    assert.ok(afterUndo.data.relationships.some((edge) => edge.id === originalEdge.id && edge.to === sourceDuplicate.data.id));
+    assert.equal(afterUndo.data.relationships.some((edge) => edge.to === targetDuplicate.data.id && edge.type === "adoptiveParent"), false);
+    assert.equal((await api(`${base}/people/merges/${merged.data.mergeEventId}/undo`, {}, cookie)).status, 409);
+    const laterMerge = await api(`${base}/people/merge`, { ...mergeInput, sourceRevision: 3, targetRevision: 3 }, cookie);
+    assert.equal(laterMerge.status, 200);
+    assert.equal((await api(`${base}/people/${targetDuplicate.data.id}`, { name: "Duplicate relative revised", revision: 4 }, cookie, "PATCH")).status, 200);
+    assert.equal((await api(`${base}/people/merges/${laterMerge.data.mergeEventId}/undo`, {}, cookie)).status, 409,
+      "a person edit after merging must block undo");
+    assert.equal((await api(`${base}/people/merges`, null, cookie)).data.length, 0,
+      "unavailable merges must not appear as actionable review items");
     const claimBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
     try {
       const claimant = await claimBrowser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -375,6 +473,10 @@ async function main() {
       await page.getByRole("option", { name: "Whole tree" }).click();
       await page.getByRole("button", { name: "Edit member" }).click();
       await page.locator("#real-edit-name").waitFor();
+      await page.locator("#person-birth-year").waitFor();
+      await page.locator("#person-visibility").click();
+      await page.getByRole("option", { name: "Administrators and this person's account" }).waitFor();
+      await page.keyboard.press("Escape");
       await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("button", { name: "Manage relationships" }).click();
       await page.getByRole("dialog").getByRole("heading", { name: "Propose a relationship" }).waitFor();
@@ -390,6 +492,9 @@ async function main() {
       await page.goto(`${BASE}/bn/family-tree`);
       await page.getByRole("heading", { name: "Test family" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "bn");
+      await page.getByRole("button", { name: bnMessages.RealFamilyTree.addPerson }).first().click();
+      await page.locator("#person-birth-year").waitFor();
+      await page.getByRole("dialog").getByRole("button", { name: bnMessages.RealFamilyTree.cancel }).click();
       await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(() => localStorage.setItem("familytree-theme", "dark"));
       await page.reload();
@@ -484,6 +589,20 @@ async function main() {
     const finalLogin = await api("/api/auth/sign-in/email", { email, password: newPassword });
     assert.equal(finalLogin.status, 200);
     const finalCookie = finalLogin.cookie?.split(";")[0];
+    const revokedUser = await db.user.create({ data: { email: `revoked-${randomUUID()}@example.invalid`, displayName: "Fictional revoked member" } });
+    revokedUserId = revokedUser.id;
+    await db.membership.create({ data: { spaceId: createdSpaceId, userId: revokedUserId, status: "ACTIVE" } });
+    const claimableAfterRevoke = await db.person.create({ data: { spaceId: createdSpaceId, name: "Unlinked review person", status: "PUBLISHED" } });
+    const revokedClaim = await db.personClaim.create({ data: { spaceId: createdSpaceId, personId: claimableAfterRevoke.id, userId: revokedUserId } });
+    const revokedProposal = await db.relationshipProposal.create({ data: { spaceId: createdSpaceId, fromPersonId: ownerId,
+      toPersonId: claimableAfterRevoke.id, type: "GUARDIAN", proposedById: revokedUserId,
+      baseRevision: (await db.familySpace.findUnique({ where: { id: createdSpaceId }, select: { graphRevision: true } })).graphRevision } });
+    await db.notification.create({ data: { spaceId: createdSpaceId, recipientId: session.data.user.id,
+      kind: "CLAIM_REQUEST", subjectId: revokedClaim.id, actionRequired: true } });
+    assert.equal((await api(`${base}/memberships/${revokedUserId}`, { decision: "REVOKED" }, finalCookie, "PATCH")).status, 200);
+    assert.equal((await db.personClaim.findUnique({ where: { id: revokedClaim.id } })).status, "DECLINED");
+    assert.equal((await db.relationshipProposal.findUnique({ where: { id: revokedProposal.id } })).status, "DECLINED");
+    assert.ok((await db.notification.findFirst({ where: { spaceId: createdSpaceId, kind: "CLAIM_REQUEST", subjectId: revokedClaim.id } })).resolvedAt);
     assert.equal((await api("/api/auth/delete-user", { password: newPassword }, finalCookie)).data?.code, "OWNERSHIP_REQUIRED", "owner must transfer before deletion");
     assert.equal((await api(`${base}/ownership`, { targetUserId: session.data.user.id }, secondCookie)).status, 403, "only the owner can transfer");
     const transfer = await api(`${base}/ownership`, { targetUserId: secondUser.id }, finalCookie);
@@ -491,10 +610,29 @@ async function main() {
     assert.equal((await api(base, null, secondCookie)).data.role, "OWNER");
     assert.ok((await api("/api/notifications", null, secondCookie)).data.items.some((item) => item.kind === "OWNERSHIP_TRANSFERRED"));
     assert.deepEqual((await api("/api/settings", null, finalCookie)).data.ownedSpaces, []);
+    const departingProposal = await api(`${base}/relationship-proposals`, { from: ownerId, to: restricted.data.id, type: "guardian" }, finalCookie);
+    assert.equal(departingProposal.status, 200);
+    assert.equal((await api(`${base}/membership/leave`, {}, finalCookie)).status, 200);
+    assert.equal((await api(base, null, finalCookie)).status, 404);
+    assert.equal((await db.relationshipProposal.findUnique({ where: { id: departingProposal.data.id } })).status, "DECLINED");
+    assert.equal((await db.person.findUnique({ where: { id: ownerId } })).linkedUserId, null);
     const deleted = await api("/api/auth/delete-user", { password: newPassword }, finalCookie);
     assert.equal(deleted.status, 200, `account deletion failed: ${deleted.status} ${deleted.data?.code || ""}`);
     assert.equal(await db.user.count({ where: { email } }), 0);
     assert.equal((await api(base, null, secondCookie)).data.persons.length > 0, true, "family tree must survive former owner's deletion");
+    await db.person.createMany({ data: Array.from({ length: 210 }, (_, index) => ({
+      spaceId: createdSpaceId, name: `Large tree member ${index}`, status: "PUBLISHED",
+    })) });
+    const largeOverview = await api(base, null, secondCookie);
+    assert.equal(largeOverview.status, 200);
+    assert.equal(largeOverview.data.persons.filter((person) => !person.draft).length, 200,
+      "large trees should send only the first overview window");
+    assert.ok(largeOverview.data.totalPeople > 200 && largeOverview.data.hasMorePeople);
+    const remotePerson = (await api(`${base}/people/search?q=Large%20tree%20member%20209`, null, secondCookie)).data[0];
+    assert.equal(remotePerson?.name, "Large tree member 209");
+    const remoteBranch = await api(`${base}/branches?focusId=${remotePerson.id}&direction=all`, null, secondCookie);
+    assert.equal(remoteBranch.status, 200);
+    assert.ok(remoteBranch.data.persons.some((person) => person.id === remotePerson.id));
     console.log("Auth, family tree, profile, settings and notifications flow passed: recipient-only inbox, read state, action resolution, en/bn browser.");
   } finally {
     child?.kill();
@@ -508,8 +646,9 @@ async function main() {
     if (user) await db.user.delete({ where: { id: user.id } });
     const secondUser = await db.user.findUnique({ where: { email: secondEmail }, select: { id: true } });
     if (secondUser) await db.user.delete({ where: { id: secondUser.id } });
+    if (revokedUserId) await db.user.delete({ where: { id: revokedUserId } });
     await db.$disconnect();
   }
 }
 
-main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+main().catch((error) => { console.error(error.stack || error.message); process.exitCode = 1; });
