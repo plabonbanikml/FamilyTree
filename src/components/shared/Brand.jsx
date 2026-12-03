@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
+import Image from "next/image";
 import { Link } from "@/i18n/navigation";
-import { Network } from "lucide-react";
+import { BRAND_ICON_SRC } from "@/config/brand";
 import { cn } from "@/lib/utils";
 
 export function Brand({ compact = false, className }) {
@@ -14,9 +15,7 @@ export function Brand({ compact = false, className }) {
         className,
       )}
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Network aria-hidden="true" className="size-6" />
-      </span>
+      <Image src={BRAND_ICON_SRC} width={40} height={40} alt="" aria-hidden="true" unoptimized className="size-10 shrink-0 rounded-lg" />
       {!compact && (
         <span className="text-card-heading">
           FamilyTree
