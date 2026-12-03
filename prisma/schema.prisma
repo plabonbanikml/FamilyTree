@@ -78,6 +78,17 @@ model User {
   joinAttemptBucket  JoinAttemptBucket?
   profile             UserProfile?
   profileImages       ProfileImage[]
+  settings            UserSettings?
+}
+
+model UserSettings {
+  userId                  String   @id @db.VarChar(36)
+  familyInvitationAlerts  Boolean  @default(true)
+  familyReviewAlerts      Boolean  @default(true)
+  revision                Int      @default(0)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model UserProfile {
@@ -243,14 +254,14 @@ model Invitation {
   spaceId      String           @db.VarChar(36)
   codeHash     String           @unique @db.Char(64)
   targetUserId String           @db.VarChar(36)
-  sentById     String           @db.VarChar(36)
+  sentById     String?          @db.VarChar(36)
   status       InvitationStatus @default(OPEN)
   expiresAt    DateTime
   usedAt       DateTime?
   createdAt    DateTime         @default(now())
   space        FamilySpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   targetUser   User             @relation("InvitationTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
-  sentBy       User             @relation("InvitationSender", fields: [sentById], references: [id], onDelete: Restrict)
+  sentBy       User?            @relation("InvitationSender", fields: [sentById], references: [id], onDelete: SetNull)
 
   @@index([spaceId, targetUserId, status])
 }
@@ -290,12 +301,12 @@ model RelationshipProposal {
   replacesId   String?           @db.VarChar(36)
   baseRevision Int
   status       ReviewStatus      @default(PENDING)
-  proposedById String            @db.VarChar(36)
+  proposedById String?           @db.VarChar(36)
   reviewedById String?           @db.VarChar(36)
   createdAt    DateTime          @default(now())
   reviewedAt   DateTime?
   space        FamilySpace       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  proposedBy   User              @relation("ProposalAuthor", fields: [proposedById], references: [id], onDelete: Restrict)
+  proposedBy   User?             @relation("ProposalAuthor", fields: [proposedById], references: [id], onDelete: SetNull)
   reviewedBy   User?             @relation("ProposalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   fromPerson   Person            @relation("ProposalFrom", fields: [spaceId, fromPersonId], references: [spaceId, id], onDelete: Restrict)
   toPerson     Person            @relation("ProposalTo", fields: [spaceId, toPersonId], references: [spaceId, id], onDelete: Restrict)
@@ -306,12 +317,12 @@ model RelationshipProposal {
 model AuditEvent {
   id        String      @id @default(uuid()) @db.VarChar(36)
   spaceId   String      @db.VarChar(36)
-  actorId   String      @db.VarChar(36)
+  actorId   String?     @db.VarChar(36)
   action    String      @db.VarChar(80)
   detail    Json?
   createdAt DateTime    @default(now())
   space     FamilySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  actor     User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  actor     User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([spaceId, createdAt])
 }

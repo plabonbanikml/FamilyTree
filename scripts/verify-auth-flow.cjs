@@ -73,6 +73,16 @@ async function main() {
     const cookie = login.cookie?.split(";")[0];
     assert.ok(cookie, "login must set a session cookie");
     assert.equal((await api("/api/family-spaces", null, cookie)).status, 200);
+    assert.equal((await api("/api/settings", null)).status, 401);
+    assert.equal((await api("/api/settings/export", null)).status, 401);
+    const initialSettings = await api("/api/settings", null, cookie);
+    assert.equal(initialSettings.status, 200);
+    assert.equal(initialSettings.data.familyInvitationAlerts, true);
+    assert.deepEqual(initialSettings.data.ownedSpaces, []);
+    const savedSettings = await api("/api/settings", { familyInvitationAlerts: false, familyReviewAlerts: true, revision: 0 }, cookie, "PATCH");
+    assert.equal(savedSettings.status, 200);
+    assert.equal(savedSettings.data.revision, 1);
+    assert.equal((await api("/api/settings", { familyInvitationAlerts: true, familyReviewAlerts: true, revision: 0 }, cookie, "PATCH")).status, 409);
     const session = await api("/api/auth/get-session", null, cookie);
     assert.equal(session.data?.user?.email, email);
     const initialProfile = await api("/api/profile", null, cookie);
@@ -117,6 +127,11 @@ async function main() {
     assert.equal(image.headers.get("content-type"), "image/png");
     assert.equal(Buffer.compare(Buffer.from(await image.arrayBuffer()), png), 0);
     assert.equal((await fetch(`${BASE}/api/profile/images/avatar`)).status, 401);
+    const firstExport = await api("/api/settings/export", null, cookie);
+    assert.equal(firstExport.status, 200);
+    assert.equal(firstExport.data.account.email, email);
+    assert.equal(firstExport.data.images[0].dataBase64, png.toString("base64"));
+    assert.equal(JSON.stringify(firstExport.data).includes("password"), false, "export must omit password hashes");
     const created = await api("/api/family-spaces", { name: "Test family", selfName: "Test owner", lang: "en" }, cookie);
     assert.equal(created.status, 200, `space creation failed: ${created.status} ${created.data?.error || ""}`);
     createdSpaceId = created.data.id;
@@ -225,15 +240,34 @@ async function main() {
     const savedTree = await api(base, null, cookie);
     assert.equal(savedTree.data.persons.find((person) => person.id === added.data.id)?.name, "Renamed child");
     assert.equal(savedTree.data.relationships.length, 1);
-    const claim = await api(`${base}/people/${added.data.id}/claims`, {}, secondCookie);
-    assert.equal(claim.status, 200, "active members may claim an unlinked published person");
+    const claimBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+    try {
+      const claimant = await claimBrowser.newPage({ viewport: { width: 1280, height: 900 } });
+      const separator = secondCookie.indexOf("=");
+      await claimant.context().addCookies([{ name: secondCookie.slice(0, separator), value: secondCookie.slice(separator + 1), url: BASE }]);
+      await claimant.goto(`${BASE}/family-tree`);
+      await claimant.getByRole("heading", { name: "Test family" }).waitFor();
+      await claimant.locator("#real-tree-search").fill("Renamed child");
+      await claimant.getByRole("group", { name: "Matching people" }).getByRole("button", { name: "Renamed child" }).click();
+      await claimant.getByRole("button", { name: "Request this person" }).click();
+      await claimant.getByText("Your request was sent for family review.").waitFor();
+    } finally { await claimBrowser.close(); }
     assert.equal((await api(`${base}/claims`, null, secondCookie)).status, 403, "members must not review claims");
     const pendingClaims = await api(`${base}/claims`, null, cookie);
     assert.equal(pendingClaims.status, 200);
-    assert.ok(pendingClaims.data.some((item) => item.id === claim.data.id));
-    assert.equal((await api(`${base}/claims/${claim.data.id}`, { decision: "confirmed" }, secondCookie, "PATCH")).status, 403);
-    const acceptedClaim = await api(`${base}/claims/${claim.data.id}`, { decision: "confirmed" }, cookie, "PATCH");
-    assert.equal(acceptedClaim.status, 200);
+    const claim = pendingClaims.data.find((item) => item.personId === added.data.id && item.userId === secondUser.id);
+    assert.ok(claim);
+    assert.equal((await api(`${base}/claims/${claim.id}`, { decision: "confirmed" }, secondCookie, "PATCH")).status, 403);
+    const reviewBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+    try {
+      const reviewer = await reviewBrowser.newPage({ viewport: { width: 1280, height: 900 } });
+      const separator = cookie.indexOf("=");
+      await reviewer.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: BASE }]);
+      await reviewer.goto(`${BASE}/family-tree`);
+      await reviewer.getByRole("heading", { name: "Person identity requests" }).waitFor();
+      await reviewer.getByRole("region", { name: "Person identity requests" }).getByRole("button", { name: "Approve" }).click();
+      await reviewer.getByText("Person claim approved.").waitFor();
+    } finally { await reviewBrowser.close(); }
     assert.equal((await api(base, null, cookie)).data.persons.find((person) => person.id === added.data.id).accountId, secondUser.id);
     const linkedRevision = (await api(base, null, cookie)).data.persons.find((person) => person.id === added.data.id).revision;
     const settingsPassword = `Settings-${randomUUID()}-pass`;
@@ -335,6 +369,13 @@ async function main() {
       await page.getByRole("button", { name: "Privacy" }).click();
       await page.locator("#privacy-visibleToFamily").waitFor();
       assert.equal(await page.locator("#privacy-visibleToFamily").getAttribute("data-state"), "checked");
+      await page.getByRole("button", { name: "More options" }).click();
+      await page.locator("#alert-familyInvitationAlerts").waitFor();
+      assert.equal(await page.locator("#alert-familyInvitationAlerts").getAttribute("data-state"), "unchecked");
+      await page.locator("#alert-familyInvitationAlerts").click();
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await page.getByText("Notification preferences saved.").waitFor();
+      assert.equal((await api("/api/settings", null, cookie)).data.familyInvitationAlerts, true);
       await page.goto(`${BASE}/privacy-security`);
       await page.getByRole("heading", { name: "Privacy" }).waitFor();
       await page.getByRole("button", { name: "Security" }).click();
@@ -369,8 +410,20 @@ async function main() {
     const reset = await api("/api/auth/email-otp/reset-password", { email, otp: "123456", password: newPassword });
     assert.equal(reset.status, 200, `password reset failed: ${reset.status} ${reset.data?.code || ""}`);
     assert.notEqual((await api("/api/auth/sign-in/email", { email, password })).status, 200);
-    assert.equal((await api("/api/auth/sign-in/email", { email, password: newPassword })).status, 200);
-    console.log("Auth, family tree, profile and settings flow passed: profile/privacy save, sessions, password change, en/bn browser, logout.");
+    const finalLogin = await api("/api/auth/sign-in/email", { email, password: newPassword });
+    assert.equal(finalLogin.status, 200);
+    const finalCookie = finalLogin.cookie?.split(";")[0];
+    assert.equal((await api("/api/auth/delete-user", { password: newPassword }, finalCookie)).data?.code, "OWNERSHIP_REQUIRED", "owner must transfer before deletion");
+    assert.equal((await api(`${base}/ownership`, { targetUserId: session.data.user.id }, secondCookie)).status, 403, "only the owner can transfer");
+    const transfer = await api(`${base}/ownership`, { targetUserId: secondUser.id }, finalCookie);
+    assert.equal(transfer.status, 200, `ownership transfer failed: ${transfer.status} ${transfer.data?.error || ""}`);
+    assert.equal((await api(base, null, secondCookie)).data.role, "OWNER");
+    assert.deepEqual((await api("/api/settings", null, finalCookie)).data.ownedSpaces, []);
+    const deleted = await api("/api/auth/delete-user", { password: newPassword }, finalCookie);
+    assert.equal(deleted.status, 200, `account deletion failed: ${deleted.status} ${deleted.data?.code || ""}`);
+    assert.equal(await db.user.count({ where: { email } }), 0);
+    assert.equal((await api(base, null, secondCookie)).data.persons.length > 0, true, "family tree must survive former owner's deletion");
+    console.log("Auth, family tree, profile and settings flow passed: claims, ownership transfer, account deletion, export, alerts, en/bn browser.");
   } finally {
     child?.kill();
     if (createdSpaceId) {

@@ -18,6 +18,10 @@ export const auth = betterAuth({
     modelName: "User",
     fields: { name: "displayName" },
     additionalFields: { dateOfBirth: { type: "date", required: true, returned: false } },
+    deleteUser: { enabled: true, beforeDelete: async (user) => {
+      const owned = await getPrisma().familySpace.count({ where: { ownerId: user.id } });
+      if (owned > 0) throw new APIError("BAD_REQUEST", { code: "OWNERSHIP_REQUIRED", message: "Transfer family ownership before deleting this account." });
+    } },
   },
   session: { modelName: "AuthSession" },
   account: { modelName: "AuthAccount" },

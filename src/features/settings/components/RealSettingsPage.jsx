@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, ChevronRight, Globe2, LockKeyhole, Palette, ShieldCheck, UserRound } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,15 +21,21 @@ const SECTIONS = [
   { key: "more", icon: Bell },
 ];
 const PRIVACY_KEYS = ["visibleToFamily", "showBirthday", "showContact"];
+const ALERT_KEYS = ["familyInvitationAlerts", "familyReviewAlerts"];
 
 export function RealSettingsPage({ initial = "account" }) {
   const t = useTranslations("RealSettings");
   const locale = useLocale();
+  const router = useRouter();
   const { data: session } = authClient.useSession();
   const [section, setSection] = useState(initial);
   const [profile, setProfile] = useState(null);
   const [draft, setDraft] = useState(null);
   const [sessions, setSessions] = useState(null);
+  const [accountSettings, setAccountSettings] = useState(null);
+  const [alertDraft, setAlertDraft] = useState(null);
+  const [deleteEmail, setDeleteEmail] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,6 +51,14 @@ export function RealSettingsPage({ initial = "account" }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    profileRequest("/api/settings").then((data) => {
+      if (active) { setAccountSettings(data); setAlertDraft(Object.fromEntries(ALERT_KEYS.map((key) => [key, data[key]]))); }
+    }).catch((failure) => { if (active) setError(failure.message); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (section !== "security") return;
     let active = true;
     authClient.listSessions().then(({ data, error: failure }) => {
@@ -54,7 +68,11 @@ export function RealSettingsPage({ initial = "account" }) {
   }, [section]);
 
   const changed = profile && draft && PRIVACY_KEYS.some((key) => profile[key] !== draft[key]);
-  const errorMessage = error ? (t.has(`errors.${error}`) ? t(`errors.${error}`) : t("errors.generic")) : "";
+  const alertsChanged = accountSettings && alertDraft && ALERT_KEYS.some((key) => accountSettings[key] !== alertDraft[key]);
+  const errorMessage = error ? (["OWNERSHIP_REQUIRED", "ownershipRequired"].includes(error)
+    ? t("ownershipRequired", { count: accountSettings?.ownedSpaces.length || 1 })
+    : error === "deleteConfirmationMismatch" ? t("deleteConfirmationError")
+      : t.has(`errors.${error}`) ? t(`errors.${error}`) : t("errors.generic")) : "";
 
   function select(key) { setSection(key); setError(""); setNotice(""); }
 
@@ -98,6 +116,47 @@ export function RealSettingsPage({ initial = "account" }) {
     finally { setBusy(false); }
   }
 
+  async function saveAlerts() {
+    if (!alertsChanged || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const updated = await profileRequest("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...alertDraft, revision: accountSettings.revision }) });
+      setAccountSettings(updated);
+      setAlertDraft(Object.fromEntries(ALERT_KEYS.map((key) => [key, updated[key]])));
+      setNotice(t("alertsSaved"));
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(false); }
+  }
+
+  async function downloadAccountData() {
+    if (busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const data = await profileRequest("/api/settings/export");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `familytree-account-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice(t("downloadStarted"));
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteAccount(event) {
+    event.preventDefault();
+    if (busy || !profile || !accountSettings) return;
+    if (accountSettings.ownedSpaces.length) { setError("ownershipRequired"); return; }
+    if (deleteEmail.trim() !== profile.email || !deletePassword) { setError("deleteConfirmationMismatch"); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await authClient.deleteUser({ password: deletePassword });
+      if (result.error) throw new Error(result.error.code || "generic");
+      setDeletePassword(""); router.replace("/"); router.refresh();
+    } catch (failure) { setError(failure.message); setBusy(false); }
+  }
+
   return <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-12">
     <header className="rounded-2xl border bg-card p-5 sm:p-7">
       <p className="text-caption font-semibold text-brand-accent-foreground">{t("eyebrow")}</p>
@@ -120,7 +179,16 @@ export function RealSettingsPage({ initial = "account" }) {
         {section === "security" && <><SettingsCard title={t("passwordTitle")} description={t("passwordIntro")}><form onSubmit={changePassword} className="max-w-md space-y-4"><div><Label htmlFor="current-password">{t("currentPassword")}</Label><Input id="current-password" className="mt-1" type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></div><div><Label htmlFor="new-password">{t("newPassword")}</Label><Input id="new-password" className="mt-1" type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /><p className="mt-1 text-caption text-muted-foreground">{t("passwordHint")}</p></div><Button type="submit" disabled={busy}>{busy ? t("saving") : t("changePassword")}</Button></form></SettingsCard>
           <SettingsCard title={t("sessionsTitle")} description={t("sessionsIntro")}><p className="text-caption text-muted-foreground">{sessions === null ? t("loading") : t("sessionCount", { count: sessions.length })}</p>{sessions?.map((item) => <div key={item.id} className="mt-3 rounded-lg border bg-muted p-3"><p className="text-caption font-medium">{item.token === session?.session?.token ? t("thisDevice") : t("otherDevice")}</p><p className="mt-1 text-caption text-muted-foreground">{item.userAgent || t("unknownDevice")}</p></div>)}<Button variant="outline" className="mt-4" disabled={busy || !sessions || sessions.length < 2} onClick={endOtherSessions}>{t("endOtherSessions")}</Button></SettingsCard></>}
         {section === "preferences" && <><SettingsCard title={t("appearanceTitle")} description={t("appearanceIntro")}><ThemeSwitcher /></SettingsCard><SettingsCard title={t("languageTitle")} description={t("languageIntro")}><div className="flex items-center gap-3"><Globe2 aria-hidden="true" className="size-5 text-muted-foreground" /><span className="text-caption">{locale === "bn" ? "বাংলা" : "English"}</span><LanguageSwitcher /></div></SettingsCard></>}
-        {section === "more" && <SettingsCard title={t("sections.more")} description={t("moreIntro")}><div className="space-y-3"><InfoRow label={t("notificationsTitle")} value={t("planned")} /><InfoRow label={t("downloadTitle")} value={t("planned")} /><InfoRow label={t("deleteTitle")} value={t("planned")} /></div><p className="pt-3 text-caption text-muted-foreground">{t("plannedNote")}</p></SettingsCard>}
+        {section === "more" && <>
+          <SettingsCard title={t("notificationsTitle")} description={t("alertsIntro")}>
+            {alertDraft ? <><div className="divide-y">{ALERT_KEYS.map((key) => <div key={key} className="flex min-h-20 items-center justify-between gap-5 py-3"><div><Label htmlFor={`alert-${key}`} className="text-nav font-medium">{t(`alerts.${key}.title`)}</Label><p id={`alert-${key}-description`} className="mt-1 text-caption text-muted-foreground">{t(`alerts.${key}.description`)}</p></div><Switch id={`alert-${key}`} aria-describedby={`alert-${key}-description`} checked={alertDraft[key]} disabled={busy} onCheckedChange={(value) => setAlertDraft((current) => ({ ...current, [key]: value }))} /></div>)}</div><Button className="mt-4" disabled={!alertsChanged || busy} onClick={saveAlerts}>{busy ? t("saving") : t("saveChanges")}</Button></> : <p role="status" className="text-caption text-muted-foreground">{t("loading")}</p>}
+          </SettingsCard>
+          <SettingsCard title={t("downloadTitle")} description={t("downloadIntro")}><Button type="button" variant="outline" disabled={busy} onClick={downloadAccountData}>{t("downloadButton")}</Button></SettingsCard>
+          <SettingsCard title={t("deleteTitle")} description={t("deleteIntro")}>
+            {accountSettings?.ownedSpaces?.length > 0 && <div role="status" className="mb-4 rounded-lg border border-warning bg-warning-soft p-3 text-caption text-warning"><p>{t("ownershipRequired", { count: accountSettings.ownedSpaces.length })}</p><ul className="mt-2 list-inside list-disc">{accountSettings.ownedSpaces.map((item) => <li key={item.id} lang={item.lang}>{item.name}</li>)}</ul><Link href="/family-tree" className="mt-2 inline-block font-semibold underline underline-offset-4">{t("openFamilyTree")}</Link></div>}
+            <form onSubmit={deleteAccount} className="max-w-md space-y-4"><div><Label htmlFor="delete-email">{t("confirmDeleteEmail", { email: profile?.email || "" })}</Label><Input id="delete-email" className="mt-1" type="email" autoComplete="off" value={deleteEmail} onChange={(event) => setDeleteEmail(event.target.value)} required /></div><div><Label htmlFor="delete-password">{t("confirmDeletePassword")}</Label><Input id="delete-password" className="mt-1" type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} required /></div><Button type="submit" variant="destructive" disabled={busy || !profile || !accountSettings || Boolean(accountSettings.ownedSpaces.length) || deleteEmail.trim() !== profile.email || !deletePassword}>{t("deleteButton")}</Button></form>
+          </SettingsCard>
+        </>}
       </div>
     </div>
   </main>;
