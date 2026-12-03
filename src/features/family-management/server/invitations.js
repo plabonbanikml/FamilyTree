@@ -3,6 +3,7 @@ import { createHmac, randomInt } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { assertSpaceAccess, FamilyAccessError } from "./spaces";
 import { consumeJoinAttempt } from "./joinAttempts";
+import { createFamilyNotifications, resolveFamilyNotifications } from "@/features/notifications/server";
 
 function codeHash(code) {
   if (!process.env.INVITATION_CODE_SECRET || process.env.INVITATION_CODE_SECRET.length < 32) {
@@ -31,6 +32,8 @@ export async function createInvitation(actorId, spaceId, input) {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     }, select: { id: true, expiresAt: true } });
     await tx.auditEvent.create({ data: { spaceId, actorId, action: "invitationCreated", detail: { invitationId: invitation.id, targetUserId } } });
+    await createFamilyNotifications(tx, { recipientIds: [targetUserId], spaceId, kind: "FAMILY_INVITATION",
+      subjectId: invitation.id, actionRequired: true, expiresAt: invitation.expiresAt });
     return { ...invitation, code };
   });
 }
@@ -65,6 +68,9 @@ export async function revokeInvitation(actorId, spaceId, invitationId) {
     const changed = await tx.invitation.updateMany({ where: { id: invitationId, spaceId, status: "OPEN" },
       data: { status: "REVOKED" } });
     if (changed.count !== 1) throw new FamilyAccessError("invalidTransition", 409);
+    const invitation = await tx.invitation.findUnique({ where: { id: invitationId }, select: { targetUserId: true } });
+    await resolveFamilyNotifications(tx, { spaceId, kind: "FAMILY_INVITATION", subjectId: invitationId });
+    await createFamilyNotifications(tx, { recipientIds: [invitation.targetUserId], spaceId, kind: "INVITATION_REVOKED", subjectId: invitationId });
     await tx.auditEvent.create({ data: { spaceId, actorId, action: "invitationRevoked", detail: { invitationId } } });
     return { invitationId, status: "REVOKED" };
   });
@@ -82,9 +88,13 @@ export async function requestMembership(userId, input) {
     if (membership && ["PENDING", "APPROVED", "ACTIVE"].includes(membership.status)) throw new FamilyAccessError("duplicateRequest", 409);
     const used = await tx.invitation.updateMany({ where: { id: invitation.id, status: "OPEN", expiresAt: { gt: new Date() } }, data: { status: "USED", usedAt: new Date() } });
     if (used.count !== 1) throw new FamilyAccessError("invalidCode");
-    await tx.membership.upsert({ where: { spaceId_userId: { spaceId: invitation.spaceId, userId } },
+    const requested = await tx.membership.upsert({ where: { spaceId_userId: { spaceId: invitation.spaceId, userId } },
       create: { spaceId: invitation.spaceId, userId, status: "PENDING" },
       update: { status: "PENDING", role: "MEMBER" } });
+    await resolveFamilyNotifications(tx, { spaceId: invitation.spaceId, kind: "FAMILY_INVITATION", subjectId: invitation.id });
+    const reviewers = await tx.membership.findMany({ where: { spaceId: invitation.spaceId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] } }, select: { userId: true } });
+    await createFamilyNotifications(tx, { recipientIds: reviewers.map((item) => item.userId).filter((id) => id !== userId),
+      spaceId: invitation.spaceId, kind: "JOIN_REQUEST", subjectId: requested.id, actionRequired: true });
     await tx.auditEvent.create({ data: { spaceId: invitation.spaceId, actorId: userId, action: "membershipRequested" } });
     return { spaceId: invitation.spaceId, status: "PENDING" };
   });
@@ -101,6 +111,10 @@ export async function reviewMembership(actorId, spaceId, userId, decision) {
     if (membership.role === "ADMIN" && actor.role !== "OWNER") throw new FamilyAccessError("forbidden", 403);
     const changed = await tx.membership.updateMany({ where: { id: membership.id, status: membership.status }, data: { status: decision } });
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
+    if (decision !== "REVOKED") await resolveFamilyNotifications(tx, { spaceId, kind: "JOIN_REQUEST", subjectId: membership.id });
+    await createFamilyNotifications(tx, { recipientIds: [userId], spaceId,
+      kind: decision === "APPROVED" ? "JOIN_APPROVED" : decision === "DECLINED" ? "JOIN_DECLINED" : "MEMBERSHIP_REVOKED",
+      subjectId: membership.id, actionRequired: decision === "APPROVED" });
     await tx.auditEvent.create({ data: { spaceId, actorId, action: "membershipReviewed", detail: { userId, decision } } });
     return { userId, status: decision };
   });
@@ -111,6 +125,8 @@ export async function activateMembership(userId, spaceId) {
   return db.$transaction(async (tx) => {
     const changed = await tx.membership.updateMany({ where: { spaceId, userId, status: "APPROVED" }, data: { status: "ACTIVE" } });
     if (changed.count !== 1) throw new FamilyAccessError("invalidTransition", 409);
+    const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId } }, select: { id: true } });
+    await resolveFamilyNotifications(tx, { spaceId, kind: "JOIN_APPROVED", subjectId: membership.id });
     await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "membershipActivated" } });
     return { spaceId, status: "ACTIVE" };
   });

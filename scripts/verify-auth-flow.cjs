@@ -29,7 +29,12 @@ async function api(path, body, cookie, method = body ? "POST" : "GET") {
 async function waitForServer(child) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     if (child.exitCode !== null) throw new Error(`Next.js exited: ${child.exitCode}`);
-    try { if ((await fetch(`${BASE}/api/auth/get-session`)).ok) return; } catch {}
+    try {
+      const [authReady, treeReady, notificationsReady] = await Promise.all([
+        fetch(`${BASE}/api/auth/get-session`), fetch(`${BASE}/family-tree`), fetch(`${BASE}/notifications`),
+      ]);
+      if (authReady.ok && treeReady.ok && notificationsReady.ok) return;
+    } catch {}
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   throw new Error("Next.js did not become ready");
@@ -53,6 +58,8 @@ async function main() {
     catch (error) { throw new Error(`${error.message}\n${serverOutput}`); }
     assert.equal((await api("/api/family-spaces")).status, 401);
     assert.equal((await api("/api/family-invitations")).status, 401);
+    assert.equal((await api("/api/notifications")).status, 401);
+    assert.equal((await api("/api/notifications/read-all", {}, null)).status, 401);
     assert.equal((await api("/api/profile")).status, 401);
     const missingRecovery = await api("/api/auth/email-otp/request-password-reset", { email: `missing-${randomUUID()}@example.invalid` });
     assert.equal(missingRecovery.status, 200, "unknown email recovery should not reveal account existence");
@@ -72,6 +79,8 @@ async function main() {
     assert.equal(login.status, 200, `login failed: ${login.status} ${login.data?.code || ""}`);
     const cookie = login.cookie?.split(";")[0];
     assert.ok(cookie, "login must set a session cookie");
+    assert.deepEqual((await api("/api/notifications", null, cookie)).data.items, []);
+    assert.equal((await api("/api/notifications?offset=-1", null, cookie)).status, 400);
     assert.equal((await api("/api/family-spaces", null, cookie)).status, 200);
     assert.equal((await api("/api/settings", null)).status, 401);
     assert.equal((await api("/api/settings/export", null)).status, 401);
@@ -178,6 +187,17 @@ async function main() {
       assert.equal(recipientSuggestions.data.length, 1);
       assert.equal(recipientSuggestions.data[0].space.name, "Test family");
       assert.equal(JSON.stringify(recipientSuggestions.data).includes(invitationCode), false, "suggestions must not leak invitation codes");
+      const recipientInbox = await api("/api/notifications", null, secondCookie);
+      assert.equal(recipientInbox.status, 200);
+      const invitationNotice = recipientInbox.data.items.find((item) => item.kind === "FAMILY_INVITATION");
+      assert.ok(invitationNotice?.needsAction, "only the invited account gets an actionable inbox item");
+      assert.equal(invitationNotice.space.name, "Test family");
+      assert.equal(JSON.stringify(recipientInbox.data).includes(invitationCode), false, "notification must not reveal the private code");
+      assert.equal((await api(`/api/notifications/${invitationNotice.id}`, {}, cookie, "PATCH")).status, 404, "another account cannot mark the recipient's notification read");
+      assert.equal((await api(`/api/notifications/${invitationNotice.id}`, {}, secondCookie, "PATCH")).status, 200);
+      const readInvitation = (await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.id === invitationNotice.id);
+      assert.ok(readInvitation.readAt && readInvitation.needsAction, "reading an invitation does not complete its action");
+      assert.equal((await api("/api/notifications/read-all", {}, secondCookie)).status, 200);
       assert.deepEqual((await api("/api/family-invitations", null, cookie)).data, [], "sender cannot see recipient suggestions");
       const expiredInvitation = await db.invitation.create({ data: {
         spaceId: createdSpaceId, sentById: session.data.user.id, targetUserId: secondUser.id,
@@ -193,6 +213,16 @@ async function main() {
       await joining.goto(`${BASE}/settings`);
       await joining.getByText(secondUser.id).waitFor();
       await joining.getByRole("button", { name: "Copy account ID" }).waitFor();
+      await joining.goto(`${BASE}/notifications`);
+      await joining.getByRole("heading", { name: "Invitation to a family space" }).waitFor();
+      assert.equal(await joining.getByRole("heading", { name: "Emergency assistance requested" }).count(), 0, "real inbox must not show fictional emergency alerts");
+      if (process.env.NOTIFICATION_SCREENSHOT_PATH) await joining.screenshot({ path: process.env.NOTIFICATION_SCREENSHOT_PATH, fullPage: true });
+      if (process.env.NOTIFICATION_PANEL_SCREENSHOT_PATH) {
+        await joining.getByRole("button", { name: /unread notifications/i }).click();
+        await joining.getByRole("dialog", { name: "Notifications" }).waitFor();
+        await joining.getByRole("dialog", { name: "Notifications" }).evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
+        await joining.screenshot({ path: process.env.NOTIFICATION_PANEL_SCREENSHOT_PATH });
+      }
       await joining.goto(`${BASE}/family-tree`);
       await joining.getByRole("heading", { name: "Start your family tree" }).waitFor();
       await joining.getByText("You have an invitation to").waitFor();
@@ -201,15 +231,21 @@ async function main() {
       await joining.getByRole("dialog").getByRole("button", { name: "Request to join" }).click();
       await joining.getByText("Waiting for family approval").waitFor();
       assert.deepEqual((await api("/api/family-invitations", null, secondCookie)).data, [], "used invitations must disappear");
+      assert.equal((await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.kind === "FAMILY_INVITATION").needsAction, false);
+      const joinReviewNotice = (await api("/api/notifications", null, cookie)).data.items.find((item) => item.kind === "JOIN_REQUEST");
+      assert.ok(joinReviewNotice?.needsAction, "family administrator should receive the join request");
       await joining.reload();
       await joining.getByText("Waiting for family approval").waitFor();
       await admin.reload();
       await admin.getByRole("tab", { name: /Family access/ }).click();
       await admin.getByRole("button", { name: "Approve" }).click();
       await admin.getByText("Join request approved. The person can now activate access.").waitFor();
+      assert.equal((await api("/api/notifications", null, cookie)).data.items.find((item) => item.id === joinReviewNotice.id).needsAction, false);
+      assert.ok((await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.kind === "JOIN_APPROVED")?.needsAction);
       await joining.reload();
       await joining.getByRole("button", { name: "Activate access" }).click();
       await joining.getByRole("heading", { name: "Test family" }).waitFor();
+      assert.equal((await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.kind === "JOIN_APPROVED").needsAction, false);
       assert.equal(await joining.getByRole("button", { name: "Edit member" }).count(), 0, "members must not see edit controls for someone else's person");
     } finally { await joiningBrowser.close(); }
     assert.equal((await api(base, null, secondCookie)).status, 200);
@@ -257,6 +293,8 @@ async function main() {
     assert.equal(pendingClaims.status, 200);
     const claim = pendingClaims.data.find((item) => item.personId === added.data.id && item.userId === secondUser.id);
     assert.ok(claim);
+    const claimNotice = (await api("/api/notifications", null, cookie)).data.items.find((item) => item.kind === "CLAIM_REQUEST" && item.subjectId === claim.id);
+    assert.ok(claimNotice?.needsAction);
     assert.equal((await api(`${base}/claims/${claim.id}`, { decision: "confirmed" }, secondCookie, "PATCH")).status, 403);
     const reviewBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
     try {
@@ -269,6 +307,14 @@ async function main() {
       await reviewer.getByText("Person claim approved.").waitFor();
     } finally { await reviewBrowser.close(); }
     assert.equal((await api(base, null, cookie)).data.persons.find((person) => person.id === added.data.id).accountId, secondUser.id);
+    assert.equal((await api("/api/notifications", null, cookie)).data.items.find((item) => item.id === claimNotice.id).needsAction, false);
+    assert.ok((await api("/api/notifications", null, secondCookie)).data.items.some((item) => item.kind === "CLAIM_CONFIRMED"));
+    const quietSettings = await api("/api/settings", { familyInvitationAlerts: false, familyReviewAlerts: false, revision: 1 }, cookie, "PATCH");
+    assert.equal(quietSettings.status, 200);
+    const quietProposal = await api(`${base}/relationship-proposals`, { from: ownerId, to: added.data.id, type: "guardian" }, secondCookie);
+    assert.equal(quietProposal.status, 200);
+    assert.equal((await api("/api/notifications", null, cookie)).data.items.some((item) => item.kind === "RELATIONSHIP_PROPOSAL" && item.subjectId === quietProposal.data.id), false, "disabled review alerts must not appear in the inbox");
+    assert.equal((await api(`${base}/relationship-proposals/${quietProposal.data.id}`, { decision: "declined" }, cookie, "PATCH")).status, 200, "the family review remains available with alerts off");
     const linkedRevision = (await api(base, null, cookie)).data.persons.find((person) => person.id === added.data.id).revision;
     const settingsPassword = `Settings-${randomUUID()}-pass`;
     const browser = await chromium.launch({
@@ -281,6 +327,8 @@ async function main() {
       await visitor.getByRole("heading", { name: "Your family tree is private" }).waitFor();
       await visitor.goto(`${BASE}/settings`);
       await visitor.getByRole("heading", { name: "Your settings are private" }).waitFor();
+      await visitor.goto(`${BASE}/notifications`);
+      await visitor.getByText("These example alerts are fictional.", { exact: false }).waitFor();
       await visitor.close();
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       const separator = cookie.indexOf("=");
@@ -392,6 +440,9 @@ async function main() {
       await page.goto(`${BASE}/bn/settings`);
       await page.getByRole("heading", { name: bnMessages.RealSettings.title }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "bn");
+      await page.goto(`${BASE}/bn/notifications`);
+      await page.getByRole("heading", { name: bnMessages.Notifications.title }).waitFor();
+      assert.equal(await page.locator("html").getAttribute("lang"), "bn");
       await page.goto(`${BASE}/bn/profile`);
       await page.getByRole("heading", { name: "Renamed Profile Tester" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "bn");
@@ -418,12 +469,13 @@ async function main() {
     const transfer = await api(`${base}/ownership`, { targetUserId: secondUser.id }, finalCookie);
     assert.equal(transfer.status, 200, `ownership transfer failed: ${transfer.status} ${transfer.data?.error || ""}`);
     assert.equal((await api(base, null, secondCookie)).data.role, "OWNER");
+    assert.ok((await api("/api/notifications", null, secondCookie)).data.items.some((item) => item.kind === "OWNERSHIP_TRANSFERRED"));
     assert.deepEqual((await api("/api/settings", null, finalCookie)).data.ownedSpaces, []);
     const deleted = await api("/api/auth/delete-user", { password: newPassword }, finalCookie);
     assert.equal(deleted.status, 200, `account deletion failed: ${deleted.status} ${deleted.data?.code || ""}`);
     assert.equal(await db.user.count({ where: { email } }), 0);
     assert.equal((await api(base, null, secondCookie)).data.persons.length > 0, true, "family tree must survive former owner's deletion");
-    console.log("Auth, family tree, profile and settings flow passed: claims, ownership transfer, account deletion, export, alerts, en/bn browser.");
+    console.log("Auth, family tree, profile, settings and notifications flow passed: recipient-only inbox, read state, action resolution, en/bn browser.");
   } finally {
     child?.kill();
     if (createdSpaceId) {

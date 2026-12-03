@@ -41,6 +41,8 @@ export async function exportAccountData(userId) {
     linkedPersons: { select: { id: true, name: true, lang: true, status: true,
       space: { select: { id: true, name: true, lang: true } } } },
     claims: { select: { id: true, personId: true, status: true, createdAt: true } },
+    notifications: { select: { id: true, kind: true, subjectId: true, readAt: true, resolvedAt: true,
+      createdAt: true, space: { select: { id: true, name: true, lang: true } } } },
   } });
   if (!user) throw new HttpError("notFound", 404);
   return {
@@ -55,5 +57,6 @@ export async function exportAccountData(userId) {
     memberships: user.memberships,
     linkedPeople: user.linkedPersons,
     claims: user.claims,
+    notifications: user.notifications,
   };
 }

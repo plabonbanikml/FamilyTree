@@ -154,7 +154,8 @@ Not done / prerequisites
   relationship changes and English/Bengali browser rendering with fictional
   records that are deleted afterward. Production SMTP and proxy behavior are
   not covered by this local test.
-- Other product modules keep their current fictional mock data.
+- Other business modules keep their current fictional mock data. Family Tree
+  and Family Management now emit account-scoped in-app notifications.
 - This is a local development database, not a production database or backup.
 
 Local development workflow

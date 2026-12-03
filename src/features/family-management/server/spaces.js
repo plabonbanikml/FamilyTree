@@ -1,6 +1,7 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
+import { createFamilyNotifications } from "@/features/notifications/server";
 
 export const FamilyAccessError = HttpError;
 
@@ -69,6 +70,7 @@ export async function transferFamilyOwnership(actorId, spaceId, targetUserId) {
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
     await tx.membership.update({ where: { id: target.id }, data: { role: "OWNER" } });
     await tx.membership.update({ where: { spaceId_userId: { spaceId, userId: actorId } }, data: { role: "ADMIN" } });
+    await createFamilyNotifications(tx, { recipientIds: [targetUserId], spaceId, kind: "OWNERSHIP_TRANSFERRED" });
     await tx.auditEvent.create({ data: { spaceId, actorId, action: "ownershipTransferred", detail: { targetUserId } } });
     return { spaceId, ownerId: targetUserId };
   }, { isolationLevel: "Serializable" });

@@ -9,7 +9,7 @@ const db = new PrismaClient({ adapter: new PrismaMariaDb(process.env.DATABASE_UR
 const ROLLBACK = Symbol("verification complete");
 
 async function main() {
-  const models = ["user", "familySpace", "membership", "person", "relationship", "invitation", "joinAttemptBucket", "personClaim", "relationshipProposal", "auditEvent"];
+  const models = ["user", "familySpace", "membership", "person", "relationship", "invitation", "joinAttemptBucket", "personClaim", "relationshipProposal", "auditEvent", "notification"];
   const before = await Promise.all(models.map((model) => db[model].count()));
   try {
     await db.$transaction(async (tx) => {

@@ -36,6 +36,8 @@ export function DashboardPage() {
   const format = useFormatter();
   const { user } = useDemoUser();
   const { notifications } = useNotifications();
+  const notificationTitle = (item) => notices(item.kind ? `kinds.${item.kind}.title` : `items.${item.key}.title`);
+  const notificationDescription = (item) => notices(item.kind ? `kinds.${item.kind}.description` : `items.${item.key}.description`);
   const pending = notifications.filter((item) => item.needsAction);
   const emergency = notifications.find((item) => item.id === "emergency" && item.needsAction);
 
@@ -54,8 +56,8 @@ export function DashboardPage() {
           {pending.length ? <div className="grid gap-3 sm:grid-cols-2">
             {pending.slice(0, 4).map((item) => (
               <div key={item.id} className={`rounded-md border p-4 ${item.important ? "border-emergency bg-emergency-soft" : "bg-secondary-surface"}`}>
-                <p className="text-nav font-semibold">{notices(`items.${item.key}.title`)}</p>
-                <p className="mt-1 text-caption text-muted-foreground">{notices(`items.${item.key}.description`)}</p>
+                <p className="text-nav font-semibold">{notificationTitle(item)}</p>
+                <p className="mt-1 text-caption text-muted-foreground">{notificationDescription(item)}</p>
                 <p className={`mt-2 text-timestamp font-semibold ${item.important ? "text-emergency" : "text-primary"}`}>{item.important ? t("urgent") : t("pending")}</p>
               </div>
             ))}

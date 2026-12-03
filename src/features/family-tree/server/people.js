@@ -1,6 +1,7 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { assertSpaceAccess, FamilyAccessError } from "@/features/family-management/server";
+import { createFamilyNotifications, resolveFamilyNotifications } from "@/features/notifications/server";
 
 export async function listPersonClaims(actorId, spaceId) {
   const db = getPrisma();
@@ -36,6 +37,9 @@ export async function requestPersonClaim(actorId, spaceId, personId) {
     ]);
     if (alreadyLinked || pending) throw new FamilyAccessError("duplicateClaim", 409);
     const claim = await tx.personClaim.create({ data: { spaceId, personId, userId: actorId }, select: { id: true, status: true } });
+    const reviewers = await tx.membership.findMany({ where: { spaceId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] }, userId: { not: actorId } }, select: { userId: true } });
+    await createFamilyNotifications(tx, { recipientIds: reviewers.map((item) => item.userId), spaceId,
+      kind: "CLAIM_REQUEST", subjectId: claim.id, actionRequired: true });
     await tx.auditEvent.create({ data: { spaceId, actorId, action: "claimRequested", detail: { claimId: claim.id } } });
     return claim;
   }, { isolationLevel: "Serializable" });
@@ -61,6 +65,9 @@ export async function reviewPersonClaim(actorId, spaceId, claimId, decision) {
       status: decision.toUpperCase(), reviewedById: actorId, reviewedAt: new Date(),
     } });
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
+    await resolveFamilyNotifications(tx, { spaceId, kind: "CLAIM_REQUEST", subjectId: claimId });
+    await createFamilyNotifications(tx, { recipientIds: [claim.userId], spaceId,
+      kind: decision === "confirmed" ? "CLAIM_CONFIRMED" : "CLAIM_DECLINED", subjectId: claimId });
     await tx.auditEvent.create({ data: { spaceId, actorId, action: "claimReviewed", detail: { claimId, decision } } });
     return { claimId, status: decision };
   }, { isolationLevel: "Serializable" });

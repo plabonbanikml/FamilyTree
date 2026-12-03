@@ -1,0 +1,49 @@
+NOTIFICATIONS BACKEND STATUS
+============================
+
+Schema and migration
+--------------------
+- Notification stores one inbox event per recipient and family space. The row
+  contains a known event kind, an optional subject ID, creation/expiry time,
+  readAt and resolvedAt. It contains no invitation code, message text, medical
+  details or legacy details. Account or family-space deletion cascades the rows.
+- Migration: prisma/migrations/20261203020000_notification_inbox.
+
+Server flow
+-----------
+- GET /api/notifications returns only the verified signed-in recipient's rows,
+  30 at a time, with unread and actionable counts. Invalid offsets are rejected.
+- PATCH /api/notifications/[notificationId] marks only that recipient's row as
+  read. POST /api/notifications/read-all updates only that recipient's rows.
+  Reading never resolves a family action.
+- Family Management and Family Tree write events inside the same transactions
+  as invitations, join reviews, person claims, relationship proposals/reviews,
+  and ownership transfer. Review decisions resolve corresponding action rows.
+  Expired invitations are no longer actionable even if no expiry job has run.
+- UserSettings.familyInvitationAlerts and familyReviewAlerts control optional
+  in-app inbox creation. The underlying Family Tree request and review screens
+  remain available even if a user disables those alerts. Ownership transfer
+  always creates an inbox event.
+- The client polls while visible and shares state across the bell panel,
+  history page and dashboard. Signed-out development visitors see explicitly
+  labeled fictional examples. A failed real inbox request never falls back to
+  fictional account activity.
+
+Limits
+------
+- Only Family Tree and Family Management emit real events. Care, events, social,
+  emergency and legacy modules remain development previews. No email, push or
+  background job delivery is configured.
+- The application UI route group is still development-only. The API already
+  requires verified server identity. Production rollout needs the remaining
+  application route authorization and delivery/retention policy.
+
+Verified locally on 2026-12-03
+-----------------------------
+- Prisma migration applied to the local development database; schema validation
+  and client generation passed.
+- npm run auth:verify passed including recipient-only reads, mark-read access,
+  read/action separation, family request resolution, and EN/BN browser UI.
+- npm run db:verify passed with verification rows cleaned up.
+- npm run lint passed with 0 errors and 15 existing image warnings.
+- npm run build passed.

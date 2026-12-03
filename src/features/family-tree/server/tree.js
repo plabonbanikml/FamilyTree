@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { assertSpaceAccess, FamilyAccessError } from "@/features/family-management/server";
 import { validateRelationship } from "../domain/relationships";
+import { createFamilyNotifications, resolveFamilyNotifications } from "@/features/notifications/server";
 
 const TO_DB_TYPE = {
   parent: "PARENT", partner: "PARTNER", guardian: "GUARDIAN",
@@ -107,6 +108,9 @@ export async function proposeRelationship(userId, spaceId, input) {
       spaceId, fromPersonId: from, toPersonId: to, type: TO_DB_TYPE[type],
       operation: operation.toUpperCase(), replacesId, baseRevision: space.graphRevision, proposedById: userId,
     }, select: { id: true, status: true, baseRevision: true } });
+    const reviewers = await tx.membership.findMany({ where: { spaceId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] }, userId: { not: userId } }, select: { userId: true } });
+    await createFamilyNotifications(tx, { recipientIds: reviewers.map((item) => item.userId), spaceId,
+      kind: "RELATIONSHIP_PROPOSAL", subjectId: proposal.id, actionRequired: true });
     await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "relationshipProposed", detail: { proposalId: proposal.id } } });
     return proposal;
   });
@@ -140,6 +144,9 @@ export async function reviewRelationshipProposal(userId, spaceId, proposalId, de
       status: decision.toUpperCase(), reviewedById: userId, reviewedAt: new Date(),
     } });
     if (reviewed.count !== 1) throw new FamilyAccessError("conflict", 409);
+    await resolveFamilyNotifications(tx, { spaceId, kind: "RELATIONSHIP_PROPOSAL", subjectId: proposalId });
+    await createFamilyNotifications(tx, { recipientIds: [proposal.proposedById], spaceId,
+      kind: decision === "confirmed" ? "RELATIONSHIP_CONFIRMED" : "RELATIONSHIP_DECLINED", subjectId: proposalId });
     await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "relationshipReviewed", detail: { proposalId, decision } } });
     return { id: proposalId, status: decision };
   });

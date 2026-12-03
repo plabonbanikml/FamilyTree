@@ -90,7 +90,15 @@ export function RealFamilyTreePage({ currentUserId }) {
   useEffect(() => {
     let active = true;
     Promise.all([familyRequest("/api/family-spaces"), familyRequest("/api/family-memberships"), familyRequest("/api/family-invitations")])
-      .then(([result, statuses, invites]) => { if (active) { setSpaces(result); setMemberships(statuses); setSuggestions(invites); setSpaceId(result[0]?.id || ""); } })
+      .then(([result, statuses, invites]) => { if (active) {
+        const params = new URLSearchParams(window.location.search);
+        const requestedSpace = params.get("space");
+        const requestedView = params.get("view");
+        setSpaces(result); setMemberships(statuses); setSuggestions(invites);
+        setSpaceId(result.some((item) => item.id === requestedSpace) ? requestedSpace : result[0]?.id || "");
+        if (["tree", "list", "review", "access"].includes(requestedView)) setView(requestedView);
+        if (params.get("action") === "join") setDialog("join");
+      } })
       .catch((failure) => { if (active) { setSpaces([]); setError(failure.message); } });
     return () => { active = false; };
   }, []);
@@ -113,7 +121,7 @@ export function RealFamilyTreePage({ currentUserId }) {
     if (!spaceId) return undefined;
     let active = true;
     familyRequest(`/api/family-spaces/${encodeURIComponent(spaceId)}`)
-      .then((result) => { if (active) { setSpace(result); setSelectedId(result.persons.find((person) => !person.draft)?.id || null); setError(""); } })
+      .then((result) => { if (active) { setSpace(result); setSelectedId(result.persons.find((person) => !person.draft)?.id || null); setView((current) => current === "access" && !["OWNER", "ADMIN"].includes(result.role) ? "tree" : current); setError(""); } })
       .catch((failure) => { if (active) { setSpace(null); setError(failure.message); } });
     return () => { active = false; };
   }, [spaceId]);

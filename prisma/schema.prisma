@@ -79,6 +79,7 @@ model User {
   profile             UserProfile?
   profileImages       ProfileImage[]
   settings            UserSettings?
+  notifications       Notification[]
 }
 
 model UserSettings {
@@ -187,6 +188,7 @@ model FamilySpace {
   claims        PersonClaim[]
   proposals     RelationshipProposal[]
   auditEvents   AuditEvent[]
+  notifications Notification[]
 
   @@index([ownerId])
 }
@@ -325,4 +327,22 @@ model AuditEvent {
   actor     User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([spaceId, createdAt])
+}
+
+model Notification {
+  id             String      @id @default(uuid()) @db.VarChar(36)
+  recipientId    String      @db.VarChar(36)
+  spaceId        String      @db.VarChar(36)
+  kind           String      @db.VarChar(40)
+  subjectId      String?     @db.VarChar(36)
+  actionRequired Boolean     @default(false)
+  readAt         DateTime?
+  resolvedAt     DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime    @default(now())
+  recipient      User        @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  space          FamilySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@index([spaceId, kind, subjectId])
 }
