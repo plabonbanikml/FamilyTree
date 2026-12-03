@@ -39,9 +39,12 @@ export function RealFamilyTreePage({ currentUserId }) {
   const [selfName, setSelfName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [inviteTargetId, setInviteTargetId] = useState("");
+  const [transferTargetId, setTransferTargetId] = useState("");
+  const [transferConfirmation, setTransferConfirmation] = useState("");
   const [issuedCode, setIssuedCode] = useState("");
   const [adminMemberships, setAdminMemberships] = useState([]);
   const [invitations, setInvitations] = useState([]);
+  const [adminClaims, setAdminClaims] = useState([]);
   const [personName, setPersonName] = useState("");
   const [editName, setEditName] = useState("");
   const [fromId, setFromId] = useState("");
@@ -74,12 +77,14 @@ export function RealFamilyTreePage({ currentUserId }) {
   }, []);
 
   const loadAdmin = useCallback(async (id) => {
-    const [members, invites] = await Promise.all([
+    const [members, invites, claims] = await Promise.all([
       familyRequest(`/api/family-spaces/${encodeURIComponent(id)}/memberships`),
       familyRequest(`/api/family-spaces/${encodeURIComponent(id)}/invitations`),
+      familyRequest(`/api/family-spaces/${encodeURIComponent(id)}/claims`),
     ]);
     setAdminMemberships(members);
     setInvitations(invites);
+    setAdminClaims(claims);
   }, []);
 
   useEffect(() => {
@@ -119,7 +124,8 @@ export function RealFamilyTreePage({ currentUserId }) {
     Promise.all([
       familyRequest(`/api/family-spaces/${encodeURIComponent(spaceId)}/memberships`),
       familyRequest(`/api/family-spaces/${encodeURIComponent(spaceId)}/invitations`),
-    ]).then(([members, invites]) => { if (active) { setAdminMemberships(members); setInvitations(invites); } })
+      familyRequest(`/api/family-spaces/${encodeURIComponent(spaceId)}/claims`),
+    ]).then(([members, invites, claims]) => { if (active) { setAdminMemberships(members); setInvitations(invites); setAdminClaims(claims); } })
       .catch((failure) => { if (active) setError(failure.message); });
     return () => { active = false; };
   }, [spaceId, loadedSpaceId, loadedSpaceRole]);
@@ -156,6 +162,13 @@ export function RealFamilyTreePage({ currentUserId }) {
   const drafts = space?.persons.filter((person) => person.draft) || [];
   const proposals = space?.proposals.filter((proposal) => proposal.status === "pending") || [];
   const joinRequests = canReview ? adminMemberships.filter((item) => item.status === "PENDING") : [];
+  const pendingClaims = canReview ? adminClaims.filter((item) => item.status === "PENDING") : [];
+  const transferTargets = space?.role === "OWNER" ? adminMemberships.filter((item) => item.status === "ACTIVE" && item.userId !== currentUserId) : [];
+  const myClaims = space?.myClaims || [];
+  const selectedClaim = myClaims.find((item) => item.personId === selectedId);
+  const canClaimSelected = Boolean(selected && !selected.linked &&
+    !space.persons.some((person) => person.accountId === currentUserId) &&
+    !myClaims.some((item) => item.status === "PENDING"));
   const pendingMemberships = memberships.filter((item) => ["PENDING", "APPROVED"].includes(item.status));
   const base = spaceId ? `/api/family-spaces/${encodeURIComponent(spaceId)}` : "";
 
@@ -182,6 +195,7 @@ export function RealFamilyTreePage({ currentUserId }) {
     if (kind === "invite") setIssuedCode("");
     if (kind === "edit") setEditName(selected?.name || "");
     if (kind === "relationship") setFromId(selected?.id || "");
+    if (kind === "transfer") { setTransferTargetId(""); setTransferConfirmation(""); }
     setDialog(kind);
   }
 
@@ -258,6 +272,28 @@ export function RealFamilyTreePage({ currentUserId }) {
     }
   }
 
+  async function requestClaim(personId) {
+    if (await run(() => familyMutation(`${base}/people/${encodeURIComponent(personId)}/claims`, "POST"))) {
+      setNotice(t("claimRequested"));
+    }
+  }
+
+  async function reviewClaim(claimId, decision) {
+    if (await run(() => familyMutation(`${base}/claims/${encodeURIComponent(claimId)}`, "PATCH", { decision }))) {
+      await loadAdmin(spaceId);
+      setNotice(t(decision === "confirmed" ? "claimApproved" : "claimDeclined"));
+    }
+  }
+
+  async function submitTransfer(event) {
+    event.preventDefault();
+    if (!space || transferConfirmation !== space.name || !transferTargetId) { setError("invalidInput"); return; }
+    if (await run(() => familyMutation(`${base}/ownership`, "POST", { targetUserId: transferTargetId }))) {
+      setDialog(""); setTransferConfirmation(""); setTransferTargetId(""); setNotice(t("ownershipTransferred"));
+      await loadAdmin(spaceId);
+    }
+  }
+
   return <main id="main-content" className="min-w-0 space-y-6">
     <header className="space-y-2"><p className="text-caption font-semibold text-brand-accent-foreground">{treeText("eyebrow")}</p><h1 className="text-page font-bold">{treeText("title")}</h1><p className="text-body text-muted-foreground">{t("intro")}</p></header>
     {error && !dialog && <p role="alert" className="rounded-lg border border-destructive bg-card p-3 text-caption text-destructive">{errorMessage()}</p>}
@@ -268,6 +304,18 @@ export function RealFamilyTreePage({ currentUserId }) {
         : <Card><CardContent className="space-y-4 p-6 text-center sm:p-10"><UsersRound aria-hidden="true" className="mx-auto size-10 text-primary" /><h2 className="text-section font-semibold">{t("emptyTitle")}</h2><p className="mx-auto max-w-lg text-body text-muted-foreground">{t("emptyDescription")}</p><div className="flex flex-wrap justify-center gap-3"><Button onClick={() => openDialog("create")}>{t("newSpace")}</Button><Button variant="outline" onClick={() => openDialog("join")}>{t("joinSpace")}</Button></div></CardContent></Card>}
       {pendingMemberships.length > 0 && <section className="rounded-xl border bg-card p-4" aria-label={t("pendingRequests")}><h2 className="text-card-heading font-semibold">{t("pendingRequests")}</h2><div className="mt-3 space-y-2">{pendingMemberships.map((item) => <div key={item.spaceId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p lang={item.space.lang} className="text-nav font-medium">{item.space.name}</p><p className="text-caption text-muted-foreground">{t(item.status === "APPROVED" ? "approvedRequest" : "pendingRequest")}</p></div>{item.status === "APPROVED" && <Button size="sm" disabled={busy} onClick={async () => { if (await run(() => familyMutation(`/api/family-spaces/${encodeURIComponent(item.spaceId)}/membership/activate`, "POST"), false)) setNotice(t("membershipActivated")); }}>{t("activateMembership")}</Button>}</div>)}</div></section>}
       {space && <>
+        {space.role === "OWNER" && <div className="flex justify-end"><Button type="button" variant="outline" size="sm" onClick={() => openDialog("transfer")}>{t("transferOwnership")}</Button></div>}
+        {selected && (canClaimSelected || selectedClaim) && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4" aria-label={t("claimTitle")}>
+          <div><h3 className="text-nav font-semibold">{t("claimTitle")}</h3><p className="text-caption text-muted-foreground"><span lang={selected.lang}>{selected.name}</span> · {selectedClaim ? t(`claimStatus.${selectedClaim.status}`) : t("claimHint")}</p></div>
+          {canClaimSelected && <Button type="button" variant="outline" disabled={busy} onClick={() => requestClaim(selected.id)}>{t("requestClaim")}</Button>}
+        </section>}
+        {pendingClaims.length > 0 && <section className="rounded-xl border bg-card p-4" aria-label={t("claimsTitle")}>
+          <h3 className="text-card-heading font-semibold">{t("claimsTitle")}</h3><p className="mt-1 text-caption text-muted-foreground">{t("claimsHint")}</p>
+          <div className="mt-3 space-y-2">{pendingClaims.map((claim) => {
+            const person = space.persons.find((item) => item.id === claim.personId);
+            return <div key={claim.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><p className="text-nav"><span lang={/[\u0980-\u09ff]/.test(claim.user.displayName) ? "bn" : locale}>{claim.user.displayName}</span> → <span lang={person?.lang || locale}>{person?.name || t("unknownPerson")}</span></p><div className="flex gap-2"><Button size="sm" disabled={busy || claim.userId === currentUserId} onClick={() => reviewClaim(claim.id, "confirmed")}>{t("approve")}</Button><Button size="sm" variant="outline" disabled={busy || claim.userId === currentUserId} onClick={() => reviewClaim(claim.id, "declined")}>{workspace("decline")}</Button></div></div>;
+          })}</div>
+        </section>}
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 lang={space.lang} className="text-section font-semibold">{space.name}</h2><p className="text-caption text-muted-foreground">{workspace("visiblePeople", { count: format.number(members.length) })}</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={refreshNow} disabled={refreshing}><RefreshCw aria-hidden="true" className={`size-4 ${refreshing ? "animate-spin" : ""}`} />{t("refreshTree")}</Button><Button type="button" size="sm" onClick={() => openDialog("add")}><Plus aria-hidden="true" className="size-4" />{t("addPerson")}</Button></div></div>
         <Tabs value={view} onValueChange={setView}><TabsList aria-label={workspace("viewMode")} className="h-auto max-w-full flex-wrap"><TabsTrigger value="tree">{workspace("treeView")}</TabsTrigger><TabsTrigger value="list">{workspace("listView")}</TabsTrigger><TabsTrigger value="review">{t("reviewTab")}{drafts.length + proposals.length > 0 && <span className="rounded-full bg-primary-soft px-2 text-caption text-primary">{format.number(drafts.length + proposals.length)}</span>}</TabsTrigger>{canReview && <TabsTrigger value="access">{t("accessTab")}{joinRequests.length > 0 && <span className="rounded-full bg-primary-soft px-2 text-caption text-primary">{format.number(joinRequests.length)}</span>}</TabsTrigger>}</TabsList>
           <TabsContent value="tree" className="mt-4"><div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]"><div className="min-w-0 space-y-4"><div className="rounded-xl border bg-card p-3 sm:p-4"><div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]"><div><Label htmlFor="real-tree-search">{t("findPerson")}</Label><div className="relative mt-2"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-2.5 size-5 text-muted-foreground" /><Input id="real-tree-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("findPersonPlaceholder")} className="pl-10" /></div></div><div><Label htmlFor="real-tree-branch">{workspace("branchLabel")}</Label><Select value={branch} onValueChange={setBranch}><SelectTrigger id="real-tree-branch" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{["all", "ancestors", "descendants"].map((value) => <SelectItem key={value} value={value}>{workspace(`branches.${value}`)}</SelectItem>)}</SelectContent></Select></div></div>{query.trim() && <div role="group" aria-label={t("searchResults")} className="mt-2 max-h-52 overflow-y-auto rounded-lg border bg-surface p-1">{searchResults.length ? searchResults.map((person) => <button key={person.id} type="button" onClick={() => { selectPerson(person.id, true); setBranch("all"); }} className="flex min-h-11 w-full items-center rounded-md px-3 text-left text-nav hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"><span lang={person.lang}>{person.name}</span></button>) : <p role="status" className="p-3 text-caption text-muted-foreground">{t("noSearchResults")}</p>}</div>}<p role="status" className="mt-2 text-caption text-muted-foreground">{t("showingPeople", { visible: format.number(visibleMembers.length), total: format.number(members.length) })}</p></div><TreeCanvas members={visibleMembers} selectedId={selectedId} focusId={focusId} hiddenCounts={new Map()} onSelect={selectPerson} /></div><aside aria-label={treeText("detailsTitle")} className="hidden min-w-0 lg:sticky lg:top-4 lg:block lg:self-start"><MemberDetails members={members} memberId={selectedId} showProfileLink canEdit={canEditSelected} onEdit={() => openDialog("edit")} onManageRelationships={() => openDialog("relationship")} /></aside></div></TabsContent>
@@ -278,13 +326,14 @@ export function RealFamilyTreePage({ currentUserId }) {
       </>}
     </>}
     <Sheet open={mobileDetailsOpen} onOpenChange={setMobileDetailsOpen}><SheetContent side="bottom" showCloseButton={false} className="max-h-[85dvh] overflow-y-auto rounded-t-xl p-4 lg:hidden"><SheetHeader className="p-0"><SheetTitle>{treeText("detailsTitle")}</SheetTitle><SheetDescription className="sr-only">{workspace("personDetailsDescription")}</SheetDescription></SheetHeader><MemberDetails members={members} memberId={selectedId} showProfileLink hideHeading canEdit={canEditSelected} onEdit={() => { setMobileDetailsOpen(false); openDialog("edit"); }} onManageRelationships={() => { setMobileDetailsOpen(false); openDialog("relationship"); }} /><SheetClose asChild><Button type="button" variant="outline">{workspace("closeDetails")}</Button></SheetClose></SheetContent></Sheet>
-    <Dialog open={Boolean(dialog)} onOpenChange={(open) => { if (!open && !busy) { setDialog(""); setError(""); setIssuedCode(""); } }}><DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>{t(`dialogs.${dialog || "create"}.title`)}</DialogTitle><DialogDescription>{t(`dialogs.${dialog || "create"}.description`)}</DialogDescription></DialogHeader>{error && <p role="alert" className="rounded-lg border border-destructive p-3 text-caption text-destructive">{errorMessage()}</p>}
+    <Dialog open={Boolean(dialog)} onOpenChange={(open) => { if (!open && !busy) { setDialog(""); setError(""); setIssuedCode(""); } }}><DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>{dialog === "transfer" ? t("transferDialogTitle") : t(`dialogs.${dialog || "create"}.title`)}</DialogTitle><DialogDescription>{dialog === "transfer" ? t("transferDialogDescription") : t(`dialogs.${dialog || "create"}.description`)}</DialogDescription></DialogHeader>{error && <p role="alert" className="rounded-lg border border-destructive p-3 text-caption text-destructive">{errorMessage()}</p>}
       {dialog === "create" && <form onSubmit={submitCreate} className="space-y-4"><div><Label htmlFor="real-family-name">{workspace("familyName")}</Label><Input id="real-family-name" className="mt-1" required maxLength={80} value={familyName} onChange={(event) => setFamilyName(event.target.value)} /></div><div><Label htmlFor="real-self-name">{t("yourName")}</Label><Input id="real-self-name" className="mt-1" required maxLength={120} value={selfName} onChange={(event) => setSelfName(event.target.value)} /></div><DialogActions busy={busy} cancel={() => setDialog("")} cancelText={t("cancel")} submitText={workspace("createFamily")} /></form>}
       {dialog === "join" && <form onSubmit={submitJoin} className="space-y-4"><div><Label htmlFor="real-join-code">{t("invitationCode")}</Label><Input id="real-join-code" className="mt-1" inputMode="numeric" autoComplete="off" maxLength={24} required value={joinCode} onChange={(event) => setJoinCode(event.target.value)} placeholder={t("codePlaceholder")} /></div><DialogActions busy={busy} cancel={() => setDialog("")} cancelText={t("cancel")} submitText={t("requestJoin")} /></form>}
       {dialog === "add" && <form onSubmit={submitAdd} className="space-y-4"><div><Label htmlFor="real-person-name">{workspace("personName")}</Label><Input id="real-person-name" className="mt-1" required maxLength={120} value={personName} onChange={(event) => setPersonName(event.target.value)} /></div><DialogActions busy={busy} cancel={() => setDialog("")} cancelText={t("cancel")} submitText={workspace("addDraft")} /></form>}
       {dialog === "edit" && selected && <form onSubmit={submitEdit} className="space-y-4"><div><Label htmlFor="real-edit-name">{t("editSelected", { name: selected.name })}</Label><Input id="real-edit-name" className="mt-1" required maxLength={120} value={editName} onChange={(event) => setEditName(event.target.value)} /></div><DialogActions busy={busy} cancel={() => setDialog("")} cancelText={t("cancel")} submitText={workspace("save")} /></form>}
       {dialog === "relationship" && <form onSubmit={submitRelationship} className="space-y-4"><div className="grid gap-3 sm:grid-cols-2"><PersonSelect id="real-from" label={workspace("fromPerson")} value={fromId} onChange={setFromId} members={members} /><PersonSelect id="real-to" label={workspace("toPerson")} value={toId} onChange={setToId} members={members} /></div><div className="space-y-2"><Label htmlFor="real-type">{workspace("relationshipType")}</Label><Select value={relationType} onValueChange={setRelationType}><SelectTrigger id="real-type"><SelectValue /></SelectTrigger><SelectContent>{RELATIONSHIP_TYPES.map((type) => <SelectItem key={type} value={type}>{workspace(`types.${type}`)}</SelectItem>)}</SelectContent></Select></div><DialogActions busy={busy} disabled={!fromId || !toId || fromId === toId} cancel={() => setDialog("")} cancelText={t("cancel")} submitText={workspace("proposeLink")} /></form>}
       {dialog === "invite" && (issuedCode ? <div className="space-y-4"><p className="text-caption text-muted-foreground">{t("shareCodeNote")}</p><div><Label htmlFor="issued-code">{t("invitationCode")}</Label><Input id="issued-code" className="mt-1 font-mono" value={issuedCode} readOnly onFocus={(event) => event.target.select()} /></div><div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(issuedCode); setNotice(t("codeCopied")); } catch { setError("copyFailed"); } }}>{t("copyCode")}</Button><Button onClick={() => { setDialog(""); setIssuedCode(""); }}>{t("done")}</Button></div></div> : <form onSubmit={submitInvitation} className="space-y-4"><div><Label htmlFor="invite-target-id">{t("targetAccountId")}</Label><Input id="invite-target-id" className="mt-1" autoComplete="off" required maxLength={36} value={inviteTargetId} onChange={(event) => setInviteTargetId(event.target.value)} /><p className="mt-2 text-caption text-muted-foreground">{t("targetAccountHint")} <Link href="/settings" className="font-medium text-primary underline-offset-4 hover:underline">{t("accountIdLocation")}</Link></p></div><DialogActions busy={busy} cancel={() => setDialog("")} cancelText={t("cancel")} submitText={t("createInvitation")} /></form>)}
+      {dialog === "transfer" && <form onSubmit={submitTransfer} className="space-y-4"><p className="text-caption text-muted-foreground">{t("transferWarning")}</p>{transferTargets.length ? <><div><Label htmlFor="new-owner">{t("newOwner")}</Label><Select value={transferTargetId} onValueChange={setTransferTargetId}><SelectTrigger id="new-owner" className="mt-1 w-full"><SelectValue placeholder={t("chooseOwner")} /></SelectTrigger><SelectContent>{transferTargets.map((item) => <SelectItem key={item.userId} value={item.userId}><span lang={/[\u0980-\u09ff]/.test(item.user.displayName) ? "bn" : locale}>{item.user.displayName}</span></SelectItem>)}</SelectContent></Select></div><div><Label htmlFor="transfer-confirmation">{t("confirmSpaceName", { name: space?.name || "" })}</Label><Input id="transfer-confirmation" className="mt-1" value={transferConfirmation} onChange={(event) => setTransferConfirmation(event.target.value)} autoComplete="off" required /></div><DialogActions busy={busy} disabled={!transferTargetId || transferConfirmation !== space?.name} cancel={() => setDialog("")} cancelText={t("cancel")} submitText={t("confirmTransfer")} /></> : <><p role="status" className="text-caption text-muted-foreground">{t("noTransferTargets")}</p><Button type="button" variant="outline" onClick={() => setDialog("")}>{t("done")}</Button></>}</form>}
     </DialogContent></Dialog>
   </main>;
 }

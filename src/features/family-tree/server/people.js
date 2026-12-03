@@ -48,6 +48,7 @@ export async function reviewPersonClaim(actorId, spaceId, claimId, decision) {
     await assertSpaceAccess(tx, spaceId, actorId, ["OWNER", "ADMIN"]);
     const claim = await tx.personClaim.findFirst({ where: { id: claimId, spaceId, status: "PENDING" } });
     if (!claim) throw new FamilyAccessError("notFound", 404);
+    if (claim.userId === actorId) throw new FamilyAccessError("forbidden", 403);
     if (decision === "confirmed") {
       await assertSpaceAccess(tx, spaceId, claim.userId);
       const alreadyLinked = await tx.person.findFirst({ where: { spaceId, linkedUserId: claim.userId }, select: { id: true } });

@@ -57,3 +57,19 @@ export async function createFamilySpace(userId, input) {
     return space;
   });
 }
+
+export async function transferFamilyOwnership(actorId, spaceId, targetUserId) {
+  if (typeof targetUserId !== "string" || targetUserId.length > 36 || targetUserId === actorId) throw new FamilyAccessError("invalidInput");
+  const db = getPrisma();
+  return db.$transaction(async (tx) => {
+    await assertSpaceAccess(tx, spaceId, actorId, ["OWNER"]);
+    const target = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId: targetUserId } } });
+    if (!target || target.status !== "ACTIVE") throw new FamilyAccessError("invalidTransition", 409);
+    const changed = await tx.familySpace.updateMany({ where: { id: spaceId, ownerId: actorId }, data: { ownerId: targetUserId } });
+    if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
+    await tx.membership.update({ where: { id: target.id }, data: { role: "OWNER" } });
+    await tx.membership.update({ where: { spaceId_userId: { spaceId, userId: actorId } }, data: { role: "ADMIN" } });
+    await tx.auditEvent.create({ data: { spaceId, actorId, action: "ownershipTransferred", detail: { targetUserId } } });
+    return { spaceId, ownerId: targetUserId };
+  }, { isolationLevel: "Serializable" });
+}

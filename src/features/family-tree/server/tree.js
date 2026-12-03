@@ -11,7 +11,7 @@ const FROM_DB_TYPE = Object.fromEntries(Object.entries(TO_DB_TYPE).map(([key, va
 
 function safePerson(person) {
   return { id: person.id, uid: person.uid || "", name: person.name, lang: person.lang,
-    accountId: person.linkedUserId, draft: person.status === "DRAFT", revision: person.revision };
+    accountId: person.linkedUserId, linked: Boolean(person.linkedUserId), draft: person.status === "DRAFT", revision: person.revision };
 }
 
 function safeEdge(edge) {
@@ -37,6 +37,8 @@ export async function getFamilyTree(userId, spaceId) {
       relationships: { select: { id: true, fromPersonId: true, toPersonId: true, type: true } },
       proposals: { where: canReview ? undefined : { proposedById: userId }, orderBy: { createdAt: "desc" }, take: 100,
         select: { id: true, fromPersonId: true, toPersonId: true, type: true, operation: true, replacesId: true, status: true, baseRevision: true } },
+      claims: { where: { userId }, orderBy: { createdAt: "desc" }, take: 100,
+        select: { id: true, personId: true, status: true, createdAt: true } },
     } });
   if (!space) throw new FamilyAccessError("notFound", 404);
   return { id: space.id, name: space.name, lang: space.lang, ownerId: space.ownerId,
@@ -44,6 +46,7 @@ export async function getFamilyTree(userId, spaceId) {
     persons: space.persons.map((person) => ({ ...safePerson(person),
       accountId: canReview || person.linkedUserId === userId ? person.linkedUserId : null })),
     relationships: space.relationships.map(safeEdge),
+    myClaims: space.claims,
     proposals: space.proposals.map((item) => ({ id: item.id,
       edge: { from: item.fromPersonId, to: item.toPersonId, type: FROM_DB_TYPE[item.type] },
       operation: item.operation.toLowerCase(), replacesId: item.replacesId,

@@ -119,6 +119,18 @@ Implemented in this backend phase
   membership/invitation/claim decisions against MySQL. Fictional rows are
   deleted after the checks; any pre-existing local rows remain unchanged.
 
+Latest development completion
+-----------------------------
+- A member can request a claim for an unlinked published person from the real
+  Family Tree page. Administrators can approve or decline pending claims; a
+  claimant cannot review their own request. Claims remain server-authorized.
+- The owner can transfer a family space to another active member. The former
+  owner becomes an administrator. Account deletion is blocked while the account
+  still owns a family space, so other members' family data is not deleted.
+- Migration 20261203010000 was applied to local familytree_dev. The full
+  auth:verify flow covered claims, ownership transfer and deletion; db:verify
+  passed and left pre-existing application rows unchanged.
+
 Not done / prerequisites
 ------------------------
 - Local SMTP settings are not configured in the ignored .env. Production
@@ -132,8 +144,6 @@ Not done / prerequisites
 - Invitation codes are shown once to the administrator and must currently be
   shared privately by hand. Automatic invitation email delivery is not set up.
   A real SMTP account and delivery/error policy are required before adding it.
-- Person-claim request and review are protected backend operations, but the
-  real Family Tree page does not yet expose the claim workflow.
 - The invitation line lists only explicit invitations to this account. A
   general family-pattern discovery system is not implemented; it needs an
   opt-in matching policy, consent and privacy review before building.
