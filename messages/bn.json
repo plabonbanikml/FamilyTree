@@ -1050,7 +1050,58 @@
     "delete": "মুছুন",
     "unreadTotal": "{count}টি না-পড়া বার্তা",
     "draftLabel": "স্থানীয় ডেমো",
-    "sentBy": "পাঠিয়েছেন {name}"
+    "sentBy": "পাঠিয়েছেন {name}",
+    "living": {
+      "dockHint": "উপর থেকে পরিবারের সদস্য বা ঘর বেছে নিন",
+      "justNow": "এইমাত্র",
+      "keepsakesCount": "স্মৃতি সংগ্রহ ({count})",
+      "sealLetterButton": "খামে চিঠি পাঠান",
+      "noKeepsakes": "এই কথোপকথনে এখনো কোনো মেসেজ স্মৃতি হিসেবে সংরক্ষিত হয়নি।",
+      "sealedHint": "সিল করা খামে বিশেষ চিঠি এসেছে",
+      "openSeal": "খাম খুলুন",
+      "saveKeepsake": "স্মৃতিতে রাখুন",
+      "savedKeepsake": "স্মৃতিতে সংরক্ষিত",
+      "keepsakeUpdated": "স্মৃতি সংগ্রহ আপডেট হয়েছে।",
+      "letterSealedToast": "সিল করা চিঠি পাঠানো হয়েছে।",
+      "inputPlaceholder": "{name}-কে আন্তরিকভাবে কিছু লিখুন...",
+      "send": "বার্তা পাঠান",
+      "dialogTitle": "{name}-এর জন্য খামে চিঠি লিখুন",
+      "dialogDesc": "বিশেষ কোনো কথা বা দোয়া সিল করা খামে পাঠান—যা স্বয়ংক্রিয়ভাবে স্মৃতি হিসেবে সংরক্ষিত থাকবে।",
+      "occasionLabel": "উপলক্ষ",
+      "letterTitleLabel": "খামের শিরোনাম",
+      "letterTitlePlaceholder": "যেমন: তোমার পরীক্ষার জন্য দোয়া",
+      "letterBodyLabel": "আপনার চিঠি",
+      "letterBodyPlaceholder": "এমন কিছু লিখুন যা তিনি সারা জীবন মনে রাখবেন...",
+      "cancel": "বাতিল",
+      "sealAndSend": "সিল করে পাঠান",
+      "groups": {
+        "all": "সবাই",
+        "family": "পরিবার",
+        "rooms": "পারিবারিক ঘর",
+        "friends": "ভেরিফাইড বন্ধু"
+      },
+      "relations": {
+        "grandmother": "দাদি",
+        "sister": "বোন",
+        "father": "বাবা",
+        "familyRoom": "পারিবারিক ঘর",
+        "verifiedFriend": "ভেরিফাইড বন্ধু"
+      },
+      "occasions": {
+        "blessing": "আন্তরিক দোয়া",
+        "birthday": "জন্মদিনের চিঠি",
+        "eid": "ঈদ ও উৎসব",
+        "gratitude": "কৃতজ্ঞতা"
+      },
+      "gestures": {
+        "sendBlessing": "দোয়া পাঠান",
+        "sendThinking": "মনে পড়ছে",
+        "blessingSent": "{name}-এর জন্য দোয়া পাঠানো হয়েছে।",
+        "thinkingSent": "{name}-কে আন্তরিক খোঁজ পাঠানো হয়েছে।",
+        "blessingLine": "{sender} আন্তরিক দোয়া ও শুভকামনা পাঠিয়েছেন",
+        "thinkingLine": "{sender} আজ আপনার কথা মনে করছেন"
+      }
+    }
   },
   "MessagingReal": {
     "metaDescription": "আপনার পরিবারের সদস্যদের জন্য ব্যক্তিগত বার্তা।",

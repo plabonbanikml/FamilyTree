@@ -1050,7 +1050,58 @@
     "delete": "Delete",
     "unreadTotal": "{count} unread messages",
     "draftLabel": "Local demo",
-    "sentBy": "Sent by {name}"
+    "sentBy": "Sent by {name}",
+    "living": {
+      "dockHint": "Pick a family member or room above",
+      "justNow": "Just now",
+      "keepsakesCount": "Keepsakes ({count})",
+      "sealLetterButton": "Seal a Letter",
+      "noKeepsakes": "No messages saved as keepsakes in this conversation yet.",
+      "sealedHint": "Wrapped in a sealed heirloom envelope",
+      "openSeal": "Open Letter",
+      "saveKeepsake": "Save Keepsake",
+      "savedKeepsake": "Saved Keepsake",
+      "keepsakeUpdated": "Keepsake collection updated.",
+      "letterSealedToast": "Sealed heirloom letter delivered.",
+      "inputPlaceholder": "Write gently to {name}...",
+      "send": "Send message",
+      "dialogTitle": "Seal a Living Letter for {name}",
+      "dialogDesc": "Send a special note wrapped in a wax-sealed envelope—automatically saved as a keepsake.",
+      "occasionLabel": "Occasion",
+      "letterTitleLabel": "Envelope Title",
+      "letterTitlePlaceholder": "e.g., A quiet blessing for your week",
+      "letterBodyLabel": "Your Letter",
+      "letterBodyPlaceholder": "Write something they will treasure...",
+      "cancel": "Cancel",
+      "sealAndSend": "Seal & Send",
+      "groups": {
+        "all": "Everyone",
+        "family": "Family",
+        "rooms": "Family Rooms",
+        "friends": "Verified Friends"
+      },
+      "relations": {
+        "grandmother": "Grandmother",
+        "sister": "Sister",
+        "father": "Father",
+        "familyRoom": "Family Room",
+        "verifiedFriend": "Verified Friend"
+      },
+      "occasions": {
+        "blessing": "Quiet Blessing",
+        "birthday": "Birthday Letter",
+        "eid": "Eid & Festival",
+        "gratitude": "Gratitude Note"
+      },
+      "gestures": {
+        "sendBlessing": "Send Blessing",
+        "sendThinking": "Thinking of you",
+        "blessingSent": "Quiet blessing sent to {name}.",
+        "thinkingSent": "Warm thought sent to {name}.",
+        "blessingLine": "{sender} sent a quiet prayer & blessing",
+        "thinkingLine": "{sender} is thinking of you today"
+      }
+    }
   },
   "MessagingReal": {
     "metaDescription": "Private messages for members of your family spaces.",
