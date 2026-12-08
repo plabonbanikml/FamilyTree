@@ -350,9 +350,10 @@ export function SocialFeedPage() {
                           <VerifiedBadge tier={person.badge} />
                         </div>
                         <p className="truncate text-[0.7rem] text-muted-foreground">
-                          {person.via
-                            ? t("trust.viaVerifiedFamily", { name: person.via })
-                            : `${person.familyLabel} · ${person.points} pts`}
+                          {t("trust.mutualWith", {
+                            name: person.mutualName,
+                            count: person.mutualCount,
+                          })}
                         </p>
 
                         <Button

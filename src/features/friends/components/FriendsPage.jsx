@@ -28,7 +28,9 @@ const INITIAL_INCOMING_REQUESTS = [
     avatar: "/images/family/sufia_hayder_gen3.jpg",
     badge: "golden",
     points: 100,
-    familyLabel: "Chowdhury Family",
+    mutualName: "Amina Rahman",
+    mutualCount: 3,
+    mutualAvatar: "/images/family/Aysha_foyez_gen2.jpg",
   },
   {
     id: "req-2",
@@ -36,7 +38,9 @@ const INITIAL_INCOMING_REQUESTS = [
     avatar: "/images/family/Abul_hossain_1stgen.jpg",
     badge: "blue",
     points: 70,
-    familyLabel: "Hossain Family",
+    mutualName: "Tariq Mahmud",
+    mutualCount: 2,
+    mutualAvatar: "/images/family/Humayun_ahmed_gen3.jpg",
   },
 ];
 
@@ -47,7 +51,9 @@ const INITIAL_FRIENDS = [
     avatar: "/images/family/Humayun_ahmed_gen3.jpg",
     badge: "golden",
     points: 100,
-    familyLabel: "Mahmud Family",
+    mutualName: "Amina Rahman",
+    mutualCount: 5,
+    mutualAvatar: "/images/family/Aysha_foyez_gen2.jpg",
   },
   {
     id: "fr-2",
@@ -55,7 +61,9 @@ const INITIAL_FRIENDS = [
     avatar: "/images/family/Mamtaz_shahid_gen3.jpg",
     badge: "blue",
     points: 70,
-    familyLabel: "Karim Family",
+    mutualName: "Tariq Mahmud",
+    mutualCount: 2,
+    mutualAvatar: "/images/family/Humayun_ahmed_gen3.jpg",
   },
   {
     id: "fr-3",
@@ -63,7 +71,9 @@ const INITIAL_FRIENDS = [
     avatar: "/images/family/Aysha_foyez_gen2.jpg",
     badge: "golden",
     points: 100,
-    familyLabel: "Rahman Family",
+    mutualName: "Tariq Mahmud",
+    mutualCount: 6,
+    mutualAvatar: "/images/family/Humayun_ahmed_gen3.jpg",
   },
 ];
 
@@ -74,7 +84,9 @@ const EXTRA_SUGGESTIONS = [
     avatar: "/images/family/Shawon gen3.png",
     badge: "golden",
     points: 100,
-    familyLabel: "Sultana Family",
+    mutualName: "Amina Rahman",
+    mutualCount: 2,
+    mutualAvatar: "/images/family/Aysha_foyez_gen2.jpg",
     verifiedFamilyMembers: [],
   },
   {
@@ -83,7 +95,9 @@ const EXTRA_SUGGESTIONS = [
     avatar: "/images/family/Ajimuddin_ahmed_1stgen.jpg",
     badge: "blue",
     points: 70,
-    familyLabel: "Uddin Family",
+    mutualName: "Sadia Karim",
+    mutualCount: 1,
+    mutualAvatar: "/images/family/Mamtaz_shahid_gen3.jpg",
     verifiedFamilyMembers: [],
   },
 ];
@@ -120,7 +134,7 @@ export function FriendsPage() {
       if (dismissedIds.includes(person.id)) return false;
       if (badgeFilter !== "all" && person.badge !== badgeFilter) return false;
       if (!q) return true;
-      return `${person.name} ${person.familyLabel}`.toLowerCase().includes(q);
+      return `${person.name} ${person.mutualName || ""}`.toLowerCase().includes(q);
     });
   }, [connectedIds, dismissedIds, badgeFilter, query]);
 
@@ -129,7 +143,7 @@ export function FriendsPage() {
     return friends.filter((f) => {
       if (badgeFilter !== "all" && f.badge !== badgeFilter) return false;
       if (!q) return true;
-      return `${f.name} ${f.familyLabel}`.toLowerCase().includes(q);
+      return `${f.name} ${f.mutualName || ""}`.toLowerCase().includes(q);
     });
   }, [friends, badgeFilter, query]);
 
@@ -255,8 +269,15 @@ export function FriendsPage() {
                     <h3 className="truncate text-nav font-semibold text-foreground">
                       {req.name}
                     </h3>
-                    <p className="truncate text-timestamp text-muted-foreground">
-                      {req.familyLabel} · {req.points} pts
+                    <p className="mt-1 flex items-center gap-1.5 text-[0.72rem] text-muted-foreground">
+                      {req.mutualAvatar && (
+                        <span className="relative size-4 shrink-0 overflow-hidden rounded-full">
+                          <Image src={req.mutualAvatar} alt="" fill sizes="16px" className="object-cover" />
+                        </span>
+                      )}
+                      <span className="truncate">
+                        {t("mutualWith", { name: req.mutualName, count: req.mutualCount })}
+                      </span>
                     </p>
                   </div>
 
@@ -324,10 +345,15 @@ export function FriendsPage() {
                       <h3 className="truncate text-nav font-semibold text-foreground">
                         {person.name}
                       </h3>
-                      <p className="truncate text-timestamp text-muted-foreground">
-                        {person.via
-                          ? sf("trust.viaVerifiedFamily", { name: person.via })
-                          : `${person.familyLabel} · ${person.points} pts`}
+                      <p className="mt-1 flex items-center gap-1.5 text-[0.72rem] text-muted-foreground">
+                        {person.mutualAvatar && (
+                          <span className="relative size-4 shrink-0 overflow-hidden rounded-full">
+                            <Image src={person.mutualAvatar} alt="" fill sizes="16px" className="object-cover" />
+                          </span>
+                        )}
+                        <span className="truncate">
+                          {t("mutualWith", { name: person.mutualName, count: person.mutualCount })}
+                        </span>
                       </p>
                     </div>
 
@@ -407,8 +433,15 @@ export function FriendsPage() {
                       <h3 className="truncate text-nav font-semibold text-foreground">
                         {friend.name}
                       </h3>
-                      <p className="truncate text-timestamp text-muted-foreground">
-                        {friend.familyLabel} · {t("feedOnlyTag")}
+                      <p className="mt-1 flex items-center gap-1.5 text-[0.72rem] text-muted-foreground">
+                        {friend.mutualAvatar && (
+                          <span className="relative size-4 shrink-0 overflow-hidden rounded-full">
+                            <Image src={friend.mutualAvatar} alt="" fill sizes="16px" className="object-cover" />
+                          </span>
+                        )}
+                        <span className="truncate">
+                          {t("mutualWith", { name: friend.mutualName, count: friend.mutualCount })}
+                        </span>
                       </p>
                     </div>
 

@@ -1622,7 +1622,8 @@
       "connectedInFeed": "Connected (Feed Only)",
       "connectedToast": "Connected with {name} in Social Feed only. Their verified family members are now mutually discoverable.",
       "mutualDiscoveryActive": "Mutual discovery active: connected verified families can also see your verified profile in Social Feed.",
-      "openFriends": "See all"
+      "openFriends": "See all",
+      "mutualWith": "Connected with {name} · {count} mutual"
     },
     "igStories": {
       "sectionLabel": "Family & Friends Stories",
@@ -2942,6 +2943,7 @@
     "feedOnlyTag": "Social Feed only",
     "removeFriend": "Remove {name} from Social Feed circle",
     "friendRemoved": "Removed from your Social Feed circle.",
-    "noFriends": "No verified friends connected yet."
+    "noFriends": "No verified friends connected yet.",
+    "mutualWith": "Connected with {name} · {count} mutual"
   }
 }
