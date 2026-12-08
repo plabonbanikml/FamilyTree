@@ -13,7 +13,6 @@ import {
   UserPlus,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useDemoUser } from "@/features/auth/hooks/useDemoUser";
 import { useSocialFeed } from "@/features/social-feed/context/SocialFeedContext";
@@ -138,12 +137,8 @@ export function SocialFeedPage() {
   }
 
   return (
-    <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-10">
-      <PageHeader
-        eyebrow={t("eyebrow")}
-        title={t("title")}
-        description={t("description")}
-      />
+    <main id="main-content" className="mx-auto max-w-6xl space-y-5 pb-10">
+      <h1 className="sr-only">{t("title")}</h1>
 
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20.5rem]">
         {/* MAIN FEED COLUMN */}
