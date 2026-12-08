@@ -1,6 +1,6 @@
 ﻿import {
   House, Network, Newspaper, MessagesSquare, CalendarDays,
-  ShieldAlert, HeartHandshake, Archive, Settings,
+  ShieldAlert, HeartHandshake, Archive, BookHeart, Settings,
 } from "lucide-react";
 
 export const APP_NAVIGATION_GROUPS = [
@@ -19,6 +19,7 @@ export const APP_NAVIGATION_GROUPS = [
   ] },
   { key: "legacy", items: [
     { key: "deathVault", href: "/death-vault", icon: Archive },
+    { key: "memorial", href: "/memorial", icon: BookHeart },
   ] },
 ];
 

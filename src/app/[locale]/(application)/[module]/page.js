@@ -9,6 +9,7 @@ import { EventsPage } from "@/features/events/components/EventsPage";
 import { FamilyCarePage } from "@/features/family-care/components/FamilyCarePage";
 import { EmergencyFeedPage } from "@/features/emergency/components/EmergencyFeedPage";
 import { DeathVaultPage } from "@/features/death-vault/components/DeathVaultPage";
+import { MemorialPage } from "@/features/memorial/components/MemorialPage";
 import { ProfilePage } from "@/features/profile/components/ProfilePage";
 import { RealProfilePage } from "@/features/profile/components/RealProfilePage";
 import { ProfileSignIn } from "@/features/profile/components/ProfileSignIn";
@@ -43,6 +44,10 @@ export async function generateMetadata({ params }) {
     const t = await getTranslations({ locale, namespace: "EmergencyFeed" });
     return { title: t("metaTitle"), description: t("metaDescription"), robots: { index: false, follow: false } };
   }
+  if (module === "memorial") {
+    const t = await getTranslations({ locale, namespace: "Memorial" });
+    return { title: t("metaTitle"), description: t("metaDescription"), robots: { index: false, follow: false } };
+  }
   const item = [...APP_NAVIGATION, ...EXTRA_MODULES].find((entry) => entry.href === `/${module}`);
   if (!item) return {};
   const t = await getTranslations({ locale, namespace: "AppNav" });
@@ -61,6 +66,7 @@ export default async function Page({ params, searchParams }) {
   if (module === "family-care") return <FamilyCarePage />;
   if (module === "emergency") return <EmergencyFeedPage />;
   if (module === "death-vault") return <DeathVaultPage />;
+  if (module === "memorial") return <MemorialPage />;
   if (module === "profile") {
     const query = await searchParams;
     if (query.demo === "1") return <ProfilePage initialMember={query.member} />;

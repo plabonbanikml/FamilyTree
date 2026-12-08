@@ -592,7 +592,8 @@
     "emergencyShort": "Emergency",
     "profile": "My Profile",
     "privacySecurity": "Privacy & Security",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "memorial": "Digital Memorial"
   },
   "Shell": {
     "sidebarNav": "Application navigation",
@@ -2486,5 +2487,157 @@
       "inviteRevoked": "Invitation revoked"
     },
     "jumpToManagement": "Review changes"
+  },
+  "Memorial": {
+    "metaTitle": "Digital Memorial | FamilyTree",
+    "metaDescription": "Build a consent-first life archive of notes, photos, videos, achievements, and stories to honor loved ones.",
+    "eyebrow": "LEGACY & REMEMBRANCE",
+    "title": "Digital Memorial",
+    "description": "Curate your life's notes, photos, videos, achievements, and stories while living—so when the system verifies passing, your consented dataset becomes a lasting memorial for your family.",
+    "consentBanner": "Consent-first legacy: Nothing in your personal archive is shared with family until verified passing and your explicit consent rules are met. You can edit or revoke consent anytime.",
+    "tabs": {
+      "archive": "My Life Archive",
+      "consent": "Consent & Auto-Publish",
+      "family": "Family Memorials"
+    },
+    "categories": {
+      "notes": "Notes & Letters",
+      "photos": "Photos",
+      "videos": "Videos",
+      "achievements": "Achievements",
+      "chapters": "Life Chapters"
+    },
+    "relations": {
+      "sister": "Sister",
+      "brother": "Brother",
+      "daughter": "Daughter",
+      "grandfather": "Grandfather"
+    },
+    "actions": {
+      "addMemory": "Add to Life Archive",
+      "editItem": "Edit {title}",
+      "deleteItem": "Delete {title}",
+      "cancel": "Cancel",
+      "saveItem": "Save to Archive"
+    },
+    "notices": {
+      "itemAdded": "Saved to your personal life archive.",
+      "itemUpdated": "Archive entry updated.",
+      "itemDeleted": "Entry removed from your archive.",
+      "tributePosted": "Your tribute has been added to the memorial wall."
+    },
+    "archive": {
+      "readinessTitle": "Personal Memorial Dataset Readiness",
+      "readinessSubtitle": "{memorialCount} items marked for Memorial · {aiCount} items opted into AI Life Story",
+      "readinessScore": "{percent}% Ready",
+      "promptsTitle": "Guided Prompts to Grow Your Dataset",
+      "searchPlaceholder": "Search notes, achievements, photos, or chapters...",
+      "filterLabel": "Filter by category",
+      "allCategories": "All dataset categories",
+      "videoAttached": "Video clip attached",
+      "includedInMemorial": "Included in Memorial",
+      "privateDraft": "Private Draft Only",
+      "aiEnabled": "AI Story Allowed",
+      "aiOff": "AI Excluded",
+      "emptyTitle": "No archive entries match this filter",
+      "emptyDescription": "Add a note, photo, video, achievement, or life chapter to build your personal dataset."
+    },
+    "prompts": {
+      "childhood": {
+        "title": "A favorite memory from childhood",
+        "question": "What childhood place or memory shaped who you are?"
+      },
+      "milestone": {
+        "title": "My proudest life achievement",
+        "question": "Which milestone or achievement are you proudest of?"
+      },
+      "advice": {
+        "title": "Advice I want my family to remember",
+        "question": "What life lesson do you want future generations to keep?"
+      },
+      "videoMessage": {
+        "title": "A short video message for loved ones",
+        "question": "Record a short greeting or blessing for your family"
+      }
+    },
+    "dialog": {
+      "addTitle": "Add to Personal Life Archive",
+      "editTitle": "Edit Archive Entry",
+      "description": "Every entry stays private while you are living. Choose below whether it joins your consented Memorial dataset.",
+      "category": "Dataset Category",
+      "year": "Year",
+      "itemTitle": "Title",
+      "titlePlaceholder": "e.g., First day at university or Advice for my grandchildren",
+      "story": "Story, Note, or Description",
+      "storyPlaceholder": "Write the memory, context, or message you want preserved...",
+      "attachment": "Attach Photo or Video (optional, local preview)",
+      "consentHeading": "Per-Item Consent Controls",
+      "includeInMemorial": "Include this entry in my Memorial dataset after verified passing",
+      "allowAiItem": "Allow AI to use this entry for my Life Story & Family Memory Companion"
+    },
+    "consent": {
+      "title": "Explicit Consent & Release Rules",
+      "subtitle": "Control exactly how the system publishes your dataset if verified passing occurs.",
+      "publishLabel": "Publish my Digital Memorial page",
+      "publishDesc": "Allow the system to activate my memorial page using only items marked 'Included in Memorial'.",
+      "autoPostLabel": "System auto-post to family",
+      "autoPostDesc": "Post a respectful memorial announcement to my family feed using my consented dataset.",
+      "aiLabel": "Enable AI Life Story & Memory Companion",
+      "aiDesc": "Allow AI to generate a grounded biography and answer family questions strictly from my AI-consented entries.",
+      "audienceLabel": "Who can view the memorial",
+      "audiences": {
+        "immediate": "Immediate family only",
+        "family": "Entire Family Tree",
+        "invite": "Family Tree + invite-only link"
+      },
+      "farewellHeadlineLabel": "Farewell headline for the auto-post",
+      "verifiersTitle": "Trusted Family Verifiers (2-Person Quorum)",
+      "verifiersDesc": "At least 2 trusted family members must confirm before the system can ever activate and post your memorial.",
+      "quorumCount": "{count} of 2+ selected"
+    },
+    "preview": {
+      "title": "System Auto-Post Preview",
+      "subtitle": "See exactly what the system will publish to your family from your consented dataset.",
+      "simulateButton": "Preview Verified State",
+      "hideSimulation": "Exit Preview",
+      "requirementsNotMet": "Enable Memorial publishing, auto-post, select at least 2 trusted verifiers, and mark at least 1 archive item for Memorial to preview the system post.",
+      "simulatedLiveBadge": "Simulated Verified Passing · Auto-Published",
+      "scheduledBadge": "Sealed Draft · Waiting on Verified Passing",
+      "autoPostHeading": "In Loving Memory — Preserved in Their Own Words",
+      "datasetSummary": "Built strictly from {count} consented dataset entries."
+    },
+    "ai": {
+      "previewHeading": "AI Life Story Preview (Grounded in Your Dataset)",
+      "biographyTitle": "AI-Woven Life Story",
+      "groundedSources": "Grounded strictly in {count} consented dataset items",
+      "disabledByConsent": "AI generation is turned off by your consent settings. Only your raw notes and media will be shown.",
+      "companionTitle": "Ask About Their Life (AI Companion)",
+      "companionDescription": "Answers strictly from their consented notes, achievements, and chapters—with source citations.",
+      "sampleQuestions": {
+        "school": "Tell me about the school library",
+        "achievement": "What was his proudest achievement?",
+        "advice": "What advice did he leave the family?"
+      },
+      "askPlaceholder": "Ask a question about their life or memories...",
+      "askButton": "Ask AI Companion",
+      "citedFrom": "Grounded from"
+    },
+    "family": {
+      "systemPublishedBadge": "System-Published from Consented Dataset",
+      "aiConsentedBadge": "AI Companion Consented",
+      "publishedOn": "Published {date}",
+      "lightCandle": "Light a Candle & Pray ({count})",
+      "candleLit": "Candle Lit ({count})",
+      "datasetCount": "{count} preserved dataset entries",
+      "preservedDatasetHeading": "Life Chapters, Achievements & Notes",
+      "tributeWallTitle": "Family Tribute Wall",
+      "tributeWallSubtitle": "Leave a prayer, memory, or note of remembrance.",
+      "yourName": "Your name",
+      "yourRelation": "Your relation",
+      "tributePlaceholder": "Share a memory or prayer...",
+      "postTribute": "Post Tribute",
+      "defaultAuthor": "Family Member",
+      "defaultRelation": "Loved One"
+    }
   }
 }
