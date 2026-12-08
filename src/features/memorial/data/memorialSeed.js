@@ -56,7 +56,7 @@ export const INITIAL_ARCHIVE_ITEMS = [
     visibility: "memorial",
     allowAi: true,
     mediaType: "image",
-    mediaUrl: "/images/editorial/hero-family.jpg",
+    mediaUrl: "/images/editorial/festival-lights.jpg",
     mediaName: "eid-rooftop-2023.jpg",
   },
   {
@@ -102,7 +102,7 @@ export const INITIAL_FAMILY_MEMORIALS = [
     name: "Abdul Karim Chowdhury",
     years: "1942 – 2021",
     relationKey: "relations.grandfather",
-    portrait: "/images/family/ajimuddin.jpg",
+    portrait: "/images/family/Ajimuddin_ahmed_1stgen.jpg",
     epitaph: "A quiet teacher whose kindness shaped three generations.",
     publishedBySystem: true,
     publishedDate: "2021-11-14",
@@ -147,7 +147,7 @@ export const INITIAL_FAMILY_MEMORIALS = [
         summary:
           "Tending his favorite jasmine plants with his grandchildren beside him.",
         mediaType: "image",
-        mediaUrl: "/images/editorial/memories.jpg",
+        mediaUrl: "/images/editorial/multigen-garden.avif",
         allowAi: true,
         visibility: "memorial",
       },
