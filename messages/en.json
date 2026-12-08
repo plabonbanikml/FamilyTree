@@ -1581,7 +1581,47 @@
     "noComments": "No comments yet. Start the conversation.",
     "editComment": "Edit comment",
     "writeComment": "Write a comment",
-    "commentPlaceholder": "Write a comment…"
+    "commentPlaceholder": "Write a comment…",
+    "composerAudienceNote": "Choose whether this post stays inside your private family space or also reaches your verified Social Feed circle.",
+    "audienceLabel": "Post audience",
+    "postPublished": "Shared with your family feed.",
+    "postShared": "Post shared to your feed.",
+    "searchPlaceholder": "Search family posts...",
+    "scopes": {
+      "verifiedCircle": "Family + Verified Circle"
+    },
+    "filters": {
+      "all": "All",
+      "family": "My Family",
+      "verified": "Verified Circle",
+      "photos": "Photos"
+    },
+    "reactions": {
+      "love": "Love",
+      "celebrate": "Celebrate",
+      "bless": "Bless"
+    },
+    "trust": {
+      "yourStatusTitle": "Trust & Verification",
+      "blueBadge": "Blue Verified",
+      "goldenBadge": "Golden Verified",
+      "unverifiedBadge": "Not Verified",
+      "blueHint": "Profile complete + KYC verified (70+ pts). Eligible for Social Feed discovery.",
+      "goldenHint": "Profile + KYC + Digital Vault active (100 pts). Highest trust priority.",
+      "pointsLabel": "{points} trust points",
+      "stepProfile": "Profile completed",
+      "stepKyc": "KYC identity verified",
+      "stepVault": "Digital Vault active",
+      "eligibleNote": "You are verified and discoverable in Social Feed suggestions (never added to others' Family Trees).",
+      "notEligibleNote": "Complete Profile + KYC verification to earn a Blue Verified badge and appear in Social Feed suggestions.",
+      "suggestionsTitle": "Verified Suggestions",
+      "socialFeedOnlyNotice": "Only Blue & Golden verified members appear here. Connecting adds them to Social Feed only — never to your Family Tree.",
+      "viaVerifiedFamily": "Via {name}'s verified family",
+      "connectFeedOnly": "Connect in Feed",
+      "connectedInFeed": "Connected (Feed Only)",
+      "connectedToast": "Connected with {name} in Social Feed only. Their verified family members are now mutually discoverable.",
+      "mutualDiscoveryActive": "Mutual discovery active: connected verified families can also see your verified profile in Social Feed."
+    }
   },
   "EmergencyFeed": {
     "metaTitle": "Family Emergency Feed | FamilyTree",

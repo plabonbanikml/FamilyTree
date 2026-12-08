@@ -7,11 +7,11 @@ export const APP_NAVIGATION_GROUPS = [
   { key: "familySpace", items: [
     { key: "home", href: "/dashboard", icon: House },
     { key: "familyTree", href: "/family-tree", icon: Network },
+    { key: "events", href: "/events", icon: CalendarDays },
   ] },
   { key: "connections", items: [
     { key: "socialFeed", href: "/social-feed", icon: Newspaper },
     { key: "messages", href: "/messages", icon: MessagesSquare },
-    { key: "events", href: "/events", icon: CalendarDays },
   ] },
   { key: "careSupport", items: [
     { key: "emergency", href: "/emergency", icon: ShieldAlert },
