@@ -1966,7 +1966,18 @@
     "editSlotPrompt": "Update shift title",
     "cancelSlot": "Cancel shift",
     "editTaskPrompt": "Update request title",
-    "invalidTask": "Enter a title and a participant count from 1 to 20."
+    "invalidTask": "Enter a title and a participant count from 1 to 20.",
+    "cardUi": {
+      "iCanHelp": "I Can Help",
+      "helping": "Helping",
+      "iCanDonate": "I Can Donate",
+      "callNow": "Call Now",
+      "viewDetails": "View Details",
+      "responsesCount": "{count} Responses",
+      "boostUrgency": "Boost urgency",
+      "lowerUrgency": "Lower urgency",
+      "helpingToast": "You offered to help — the family coordinator has been notified."
+    }
   },
   "DeathVault": {
     "eyebrow": "Legacy planning · simulated demo",
