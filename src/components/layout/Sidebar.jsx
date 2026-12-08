@@ -9,6 +9,20 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const NAV_ICON_STYLES = {
+  home: "bg-primary-soft text-primary",
+  familyTree: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  socialFeed: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
+  messages: "bg-violet-500/12 text-violet-700 dark:text-violet-400",
+  events: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  emergency: "bg-red-500/12 text-red-600 dark:text-red-400",
+  emergencyBridge: "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+  familyCare: "bg-teal-500/12 text-teal-700 dark:text-teal-400",
+  deathVault: "bg-amber-700/12 text-amber-800 dark:text-amber-300",
+  memorial: "bg-fuchsia-500/12 text-fuchsia-700 dark:text-fuchsia-400",
+  settings: "bg-muted text-muted-foreground",
+};
+
 export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAttention = false, className }) {
   const pathname = usePathname();
   const t = useTranslations("AppNav");
@@ -17,9 +31,12 @@ export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAtte
   function navItem(item) {
     const Icon = item.icon;
     const active = pathname === item.href;
+    const iconTone = NAV_ICON_STYLES[item.key] || "bg-muted text-muted-foreground";
     const content = (
       <LinkItem href={item.href} onNavigate={onNavigate} active={active} collapsed={collapsed} label={t(item.key)}>
-        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <span className={cn("flex size-7.5 shrink-0 items-center justify-center rounded-lg transition-transform duration-150", active ? "bg-primary text-primary-foreground shadow-xs" : iconTone)}>
+          <Icon aria-hidden="true" className="size-4" />
+        </span>
         {!collapsed && <span className="min-w-0 flex-1 text-left">{t(item.key)}</span>}
         {item.key === "emergency" && emergencyAttention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-emergency" />}
       </LinkItem>

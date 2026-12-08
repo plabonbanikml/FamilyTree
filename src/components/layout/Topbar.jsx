@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { usePathname, Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { Menu, MessagesSquare, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { BookHeart, HeartHandshake, House, Menu, MessagesSquare, Network, Newspaper, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { APP_NAVIGATION } from "@/config/navigation";
 import { useUnreadMessages } from "@/features/messaging/useUnreadMessages";
 import { Brand } from "@/components/shared/Brand";
@@ -15,6 +15,14 @@ import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+
+const TOPBAR_QUICK_TABS = [
+  { key: "home", href: "/dashboard", icon: House },
+  { key: "familyTree", href: "/family-tree", icon: Network },
+  { key: "socialFeed", href: "/social-feed", icon: Newspaper },
+  { key: "familyCare", href: "/family-care", icon: HeartHandshake },
+  { key: "memorial", href: "/memorial", icon: BookHeart },
+];
 
 export function Topbar({ title, preview = false, collapsed = false, onSidebarToggle }) {
   const [open, setOpen] = useState(false);
@@ -54,6 +62,33 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
           </>
         )}
       </div>
+      {!preview && (
+        <nav aria-label={t("sidebarNav")} className="hidden items-center gap-1 xl:flex">
+          {TOPBAR_QUICK_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = pathname === tab.href;
+            return (
+              <Link
+                key={tab.key}
+                href={tab.href}
+                title={nav(tab.key)}
+                aria-label={nav(tab.key)}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex h-12 w-16 items-center justify-center rounded-xl transition-colors ${
+                  active
+                    ? "text-primary"
+                    : "text-muted-foreground hover:bg-secondary-surface hover:text-foreground"
+                }`}
+              >
+                <Icon aria-hidden="true" className="size-5" />
+                {active && (
+                  <span aria-hidden="true" className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-primary" />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
       {preview ? <div className="flex shrink-0 items-center gap-2"><ThemeSwitcher compact /><LanguageSwitcher /></div> : (
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <SearchDialog />
