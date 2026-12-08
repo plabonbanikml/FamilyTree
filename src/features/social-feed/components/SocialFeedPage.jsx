@@ -324,60 +324,62 @@ export function SocialFeedPage() {
               {t("trust.socialFeedOnlyNotice")}
             </p>
 
-            <div className="space-y-3">
-              {visibleSuggestions.map((person) => {
-                const connected = connectedIds.includes(person.id);
-                return (
-                  <div
-                    key={person.id}
-                    className="flex items-start gap-3 rounded-xl border border-border/70 bg-background/60 p-2.5"
-                  >
-                    <div className="relative size-10 shrink-0 overflow-hidden rounded-full">
-                      <Image
-                        src={person.avatar}
-                        alt={person.name}
-                        fill
-                        sizes="40px"
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1">
-                        <p className="truncate text-caption font-semibold text-foreground">
-                          {person.name}
-                        </p>
-                        <VerifiedBadge tier={person.badge} />
+            <div className="relative h-[19.5rem] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_8%,black_92%,transparent)]">
+              <div className="verified-vertical-scroll flex flex-col gap-3 will-change-transform">
+                {[...visibleSuggestions, ...visibleSuggestions].map((person, idx) => {
+                  const connected = connectedIds.includes(person.id);
+                  return (
+                    <div
+                      key={`${person.id}-${idx}`}
+                      className="flex items-start gap-3 rounded-xl border border-border/70 bg-background/60 p-2.5"
+                    >
+                      <div className="relative size-10 shrink-0 overflow-hidden rounded-full">
+                        <Image
+                          src={person.avatar}
+                          alt={person.name}
+                          fill
+                          sizes="40px"
+                          className="object-cover"
+                        />
                       </div>
-                      <p className="truncate text-[0.7rem] text-muted-foreground">
-                        {person.via
-                          ? t("trust.viaVerifiedFamily", { name: person.via })
-                          : `${person.familyLabel} · ${person.points} pts`}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <p className="truncate text-caption font-semibold text-foreground">
+                            {person.name}
+                          </p>
+                          <VerifiedBadge tier={person.badge} />
+                        </div>
+                        <p className="truncate text-[0.7rem] text-muted-foreground">
+                          {person.via
+                            ? t("trust.viaVerifiedFamily", { name: person.via })
+                            : `${person.familyLabel} · ${person.points} pts`}
+                        </p>
 
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={connected ? "secondary" : "outline"}
-                        onClick={() => toggleConnect(person)}
-                        className={`mt-2 h-7 w-full rounded-lg text-[0.72rem] ${
-                          connected
-                            ? "bg-success-soft text-success hover:bg-success-soft"
-                            : ""
-                        }`}
-                      >
-                        {connected ? (
-                          <Check aria-hidden="true" className="size-3" />
-                        ) : (
-                          <UserPlus aria-hidden="true" className="size-3" />
-                        )}
-                        {connected
-                          ? t("trust.connectedInFeed")
-                          : t("trust.connectFeedOnly")}
-                      </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={connected ? "secondary" : "outline"}
+                          onClick={() => toggleConnect(person)}
+                          className={`mt-2 h-7 w-full rounded-lg text-[0.72rem] ${
+                            connected
+                              ? "bg-success-soft text-success hover:bg-success-soft"
+                              : ""
+                          }`}
+                        >
+                          {connected ? (
+                            <Check aria-hidden="true" className="size-3" />
+                          ) : (
+                            <UserPlus aria-hidden="true" className="size-3" />
+                          )}
+                          {connected
+                            ? t("trust.connectedInFeed")
+                            : t("trust.connectFeedOnly")}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
 
             {connectedIds.length > 0 && (

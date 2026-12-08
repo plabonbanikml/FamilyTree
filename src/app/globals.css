@@ -440,6 +440,21 @@ body:has([role="dialog"], [role="alertdialog"])
     transform: translateY(0);
   }
 }
+@keyframes verified-scroll-up {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+.verified-vertical-scroll {
+  animation: verified-scroll-up 18s linear infinite;
+}
+.verified-vertical-scroll:hover,
+.verified-vertical-scroll:focus-within {
+  animation-play-state: paused;
+}
 
 @media (min-width: 48rem) {
   :root {
