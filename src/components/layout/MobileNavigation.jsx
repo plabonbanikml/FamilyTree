@@ -22,11 +22,11 @@ export function MobileNavigation({ preview = false, emergencyAttention = false }
     )}>
       {MOBILE_NAVIGATION.map(({ key, href, icon: Icon }) => (
         <Link key={key} href={href} aria-current={pathname === href ? "page" : undefined}
-          className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 text-center",
-            pathname === href ? "bg-primary-soft text-primary" : "text-muted-foreground")}>
+          className={cn("relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-center transition-colors",
+            pathname === href ? "bg-primary-soft font-semibold text-primary" : "text-muted-foreground hover:text-foreground")}>
           <Icon aria-hidden="true" className="size-5" />
           <span className="text-timestamp">{t(key)}</span>
-          {key === "emergencyShort" && emergencyAttention && <span aria-hidden="true" className="absolute right-2 top-0 size-2 rounded-full bg-emergency" />}
+          {key === "emergencyShort" && emergencyAttention && <span aria-hidden="true" className="absolute right-2 top-1 size-2 animate-pulse rounded-full bg-emergency" />}
         </Link>
       ))}
       <DropdownMenu>

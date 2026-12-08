@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { toast } from "sonner";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -27,13 +28,14 @@ import {
 } from "@/mocks/application";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const FAMILY_CIRCLE = [
-  { id: "c1", name: "Amina", avatar: "/images/family/Aysha_foyez_gen2.jpg" },
-  { id: "c2", name: "Tariq", avatar: "/images/family/Humayun_ahmed_gen3.jpg" },
-  { id: "c3", name: "Mariam", avatar: "/images/family/Fatemabegum_1stgen.jpg" },
-  { id: "c4", name: "Nuhash", avatar: "/images/family/Nuhash_humayun_gen4.png" },
-  { id: "c5", name: "Jalal", avatar: "/images/family/Muhammed_Zafar_Iqbal_gen3.jpg" },
+  { id: "c1", name: "Amina", roleKey: "contacts.sister", online: true, avatar: "/images/family/Aysha_foyez_gen2.jpg" },
+  { id: "c2", name: "Tariq", roleKey: "contacts.father", online: true, avatar: "/images/family/Humayun_ahmed_gen3.jpg" },
+  { id: "c3", name: "Mariam", roleKey: "contacts.grandmother", online: false, avatar: "/images/family/Fatemabegum_1stgen.jpg" },
+  { id: "c4", name: "Nuhash", roleKey: "contacts.cousin", online: true, avatar: "/images/family/Nuhash_humayun_gen4.png" },
+  { id: "c5", name: "Jalal", roleKey: "contacts.uncle", online: false, avatar: "/images/family/Muhammed_Zafar_Iqbal_gen3.jpg" },
 ];
 
 const POST_AVATARS = {
@@ -126,7 +128,11 @@ export function DashboardPage() {
           <Button
             type="button"
             variant={checkedIn ? "secondary" : "outline"}
-            onClick={() => setCheckedIn((value) => !value)}
+            onClick={() => {
+              const next = !checkedIn;
+              setCheckedIn(next);
+              if (next) toast.success(t("checkIn.done"));
+            }}
             className={`min-h-10 shrink-0 rounded-xl px-4 font-medium ${
               checkedIn
                 ? "border border-success/35 bg-success-soft text-success hover:bg-success-soft"
@@ -239,12 +245,14 @@ export function DashboardPage() {
                       type="button"
                       size="sm"
                       variant={done ? "secondary" : "outline"}
-                      onClick={() =>
+                      onClick={() => {
+                        const nextDone = !done;
                         setCompletedCare((c) => ({
                           ...c,
-                          [item.key]: !c[item.key],
-                        }))
-                      }
+                          [item.key]: nextDone,
+                        }));
+                        if (nextDone) toast.success(t("handoffConfirmed"));
+                      }}
                       className={`h-8 shrink-0 rounded-lg px-2.5 text-timestamp ${
                         done
                           ? "bg-success-soft text-success hover:bg-success-soft"
@@ -328,24 +336,38 @@ export function DashboardPage() {
 
             <div className="mt-3.5 flex items-center gap-3 overflow-x-auto pb-1">
               {FAMILY_CIRCLE.map((person) => (
-                <Link
-                  key={person.id}
-                  href="/messages"
-                  className="group flex shrink-0 flex-col items-center gap-1"
-                >
-                  <div className="relative size-11 overflow-hidden rounded-full border-2 border-primary/20 transition-colors group-hover:border-primary">
-                    <Image
-                      src={person.avatar}
-                      alt={person.name}
-                      fill
-                      sizes="44px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <span className="text-timestamp font-medium text-muted-foreground group-hover:text-foreground">
-                    {person.name}
-                  </span>
-                </Link>
+                <Tooltip key={person.id}>
+                  <TooltipTrigger asChild>
+                    <Link
+                      href="/messages"
+                      className="group flex shrink-0 flex-col items-center gap-1"
+                    >
+                      <div className="relative size-11">
+                        <div className="relative size-11 overflow-hidden rounded-full border-2 border-primary/20 transition-colors group-hover:border-primary">
+                          <Image
+                            src={person.avatar}
+                            alt={person.name}
+                            fill
+                            sizes="44px"
+                            className="object-cover"
+                          />
+                        </div>
+                        {person.online && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute bottom-0 right-0 size-3 rounded-full border-2 border-surface bg-success"
+                          />
+                        )}
+                      </div>
+                      <span className="text-timestamp font-medium text-muted-foreground group-hover:text-foreground">
+                        {person.name}
+                      </span>
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {person.name} · {t(person.roleKey)}
+                  </TooltipContent>
+                </Tooltip>
               ))}
             </div>
           </div>

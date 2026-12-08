@@ -23,7 +23,7 @@ const NAV_ICON_STYLES = {
   settings: "bg-muted text-muted-foreground",
 };
 
-export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAttention = false, className }) {
+export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAttention = false, unreadMessages = 0, className }) {
   const pathname = usePathname();
   const t = useTranslations("AppNav");
   const shell = useTranslations("Shell");
@@ -38,7 +38,12 @@ export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAtte
           <Icon aria-hidden="true" className="size-4" />
         </span>
         {!collapsed && <span className="min-w-0 flex-1 text-left">{t(item.key)}</span>}
-        {item.key === "emergency" && emergencyAttention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-emergency" />}
+        {item.key === "messages" && unreadMessages > 0 && !collapsed && (
+          <span className="flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.68rem] font-semibold text-primary-foreground">
+            {unreadMessages}
+          </span>
+        )}
+        {item.key === "emergency" && emergencyAttention && <span aria-hidden="true" className="size-2 shrink-0 animate-pulse rounded-full bg-emergency" />}
       </LinkItem>
     );
     return collapsed ? (

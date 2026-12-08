@@ -16,6 +16,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { notificationHref } from "@/features/notifications/client";
 import { useNotifications } from "@/features/notifications/context/NotificationContext";
 import { useUnreadMessages } from "@/features/messaging/useUnreadMessages";
@@ -255,12 +256,26 @@ export function RealDashboardPage() {
       )}
 
       {!summary && !error && (
-        <p
-          role="status"
-          className="rounded-xl border bg-card p-6 text-caption text-muted-foreground"
-        >
-          {t("loading")}
-        </p>
+        <div role="status" aria-label={t("loading")} className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="space-y-4">
+            <div className="rounded-2xl border bg-card p-6 space-y-3">
+              <Skeleton className="size-11 rounded-xl" />
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-4 w-full max-w-md" />
+              <Skeleton className="h-9 w-36 rounded-lg" />
+            </div>
+            <div className="rounded-2xl border bg-card p-6 space-y-3">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+            </div>
+          </div>
+          <div className="rounded-2xl border bg-card p-6 space-y-3">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+          </div>
+        </div>
       )}
 
       {/* ZONE 2: Live Family Spaces & Next Steps */}

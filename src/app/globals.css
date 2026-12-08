@@ -233,6 +233,10 @@
   }
   html {
     scroll-padding-top: 5rem;
+    transition: font-size var(--duration-fast) ease;
+  }
+  html[data-comfort="large"] {
+    font-size: 112.5%;
   }
   body {
     background: var(--background);
@@ -455,5 +459,16 @@ body:has([role="dialog"], [role="alertdialog"])
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+@media print {
+  .app-sidebar,
+  .mobile-navigation,
+  header[data-app-topbar="true"] {
+    display: none !important;
+  }
+  .app-content {
+    padding: 0 !important;
+    max-width: none !important;
   }
 }

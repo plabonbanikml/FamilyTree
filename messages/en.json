@@ -624,7 +624,15 @@
     "preview": "Planned module",
     "openPreview": "Open preview",
     "account": "Account",
-    "noSession": "Development demo · no real session"
+    "noSession": "Development demo · no real session",
+    "comfortMode": "Comfort reading text size (A / A+)",
+    "quickCreate": {
+      "label": "Quick create",
+      "sharePost": "Share family moment",
+      "addCare": "Add care reminder",
+      "addMemory": "Add to Life Archive",
+      "openQr": "Emergency QR Card"
+    }
   },
   "FamilyCare": {
     "metaTitle": "Family Care | FamilyTree",
