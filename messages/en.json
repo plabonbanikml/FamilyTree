@@ -1286,7 +1286,8 @@
     "unavailable": "Your family overview could not be loaded. Please try again.",
     "signedOut": "Your session ended. Sign in to see your private family overview.",
     "signIn": "Sign in",
-    "retry": "Try again"
+    "retry": "Try again",
+    "livePulseAttention": "{count} family updates are waiting for your review."
   },
   "Dashboard": {
     "metaTitle": "Today & Family Overview | FamilyTree",
@@ -1335,6 +1336,37 @@
     "activityItems": {
       "photo": "{name} shared a memory.",
       "tree": "{name} suggested a family connection."
+    },
+    "warmSubtitle": "Your loved ones are close by — here is what matters at home today.",
+    "timeGreeting": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}",
+      "night": "Good night, {name}"
+    },
+    "checkIn": {
+      "cta": "Let family know I'm okay",
+      "done": "Checked in · Family can rest easy"
+    },
+    "pulse": {
+      "emergency": "A family member has asked for urgent support right now.",
+      "openEmergency": "Open emergency",
+      "carePending": "{count} gentle care moments are scheduled for today.",
+      "openCare": "Open Family Care",
+      "allCalm": "Everyone is cared for today. Everything is calm at home."
+    },
+    "markDone": "Mark done",
+    "doneLabel": "Done",
+    "handoffConfirmed": "Confirmed by you · visible to family",
+    "remembrance": {
+      "title": "Honoring Grandfather Abdul Karim",
+      "subtitle": "Visit his Digital Memorial to leave a prayer or read his stories"
+    },
+    "trustStrip": {
+      "bridgeTitle": "Protecting Loved Ones · Emergency Bridge",
+      "bridgeSubtitle": "3 family Emergency QR cards active — view, update, or print anytime",
+      "legacyTitle": "Stories & Legacy · Digital Memorial & Vault",
+      "legacySubtitle": "Preserve life chapters, notes, and heirloom wishes with consent"
     }
   },
   "Placeholder": {
