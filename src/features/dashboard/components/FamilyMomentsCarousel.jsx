@@ -73,8 +73,8 @@ export function FamilyMomentsCarousel({ posts }) {
   const count = items.length;
   const doubled = useMemo(() => [...items, ...items], [items]);
 
-  // Start at `count` so decrementing `index` glides one card at a time to the RIGHT seamlessly.
-  const [index, setIndex] = useState(count);
+  // Start at 0 so incrementing `index` glides one card at a time to the LEFT seamlessly.
+  const [index, setIndex] = useState(0);
   const [animate, setAnimate] = useState(true);
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -89,18 +89,18 @@ export function FamilyMomentsCarousel({ posts }) {
 
     const timer = window.setInterval(() => {
       setAnimate(true);
-      setIndex((current) => (current <= 0 ? count - 1 : current - 1));
+      setIndex((current) => (current >= count ? 1 : current + 1));
     }, 3400);
     return () => window.clearInterval(timer);
   }, [paused, hovered, count]);
 
   function handleTransitionEnd() {
-    if (index === 0) {
-      setAnimate(false);
-      setIndex(count);
-    } else if (index >= count * 2 - 3) {
+    if (index >= count) {
       setAnimate(false);
       setIndex(index - count);
+    } else if (index < 0) {
+      setAnimate(false);
+      setIndex(count - 1);
     }
   }
 
@@ -111,7 +111,7 @@ export function FamilyMomentsCarousel({ posts }) {
 
   function stepLeft() {
     setAnimate(true);
-    setIndex((current) => (current >= count ? current + 1 : current + 1));
+    setIndex((current) => (current >= count ? 1 : current + 1));
   }
 
   // On desktop (md+): 3 cards visible, each card = 1/3 of viewport width (with gap-4 = 16px).
