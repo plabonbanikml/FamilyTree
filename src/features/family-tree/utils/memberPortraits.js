@@ -1,0 +1,48 @@
+const MEMBER_PORTRAITS = {
+  mariam: "/images/family/Fatemabegum_1stgen.jpg",
+  jalal: "/images/family/Ajimuddin_ahmed_1stgen.jpg",
+  amina: "/images/family/Aysha_foyez_gen2.jpg",
+  rafiq: "/images/family/Faizur_Rahman_Ahmed_gen2.jpg",
+  nila: "/images/family/Rukhsana_ahmed_gen3.jpg",
+  sami: "/images/family/Ahsan_Habib_gen3.jpg",
+  tara: "/images/family/sufia_hayder_gen3.jpg",
+  "demo-person": "/images/family/Nuhash_humayun_gen4.png",
+  "hasan-grandmother": "/images/family/khairunnesa_1stgen.jpg",
+  "hasan-grandfather": "/images/family/Abul_hossain_1stgen.jpg",
+};
+
+export function getMemberPortrait(memberId) {
+  return MEMBER_PORTRAITS[memberId] || null;
+}
+
+const GENERATION_THEMES = [
+  {
+    ring: "ring-amber-300/80",
+    accent: "bg-amber-400/85",
+    badge: "bg-amber-50 text-amber-800 border-amber-200/80",
+    avatarBg: "bg-amber-50 text-amber-800",
+  },
+  {
+    ring: "ring-primary/35",
+    accent: "bg-primary/80",
+    badge: "bg-primary-soft text-primary border-primary/20",
+    avatarBg: "bg-primary-soft text-primary",
+  },
+  {
+    ring: "ring-teal-300/80",
+    accent: "bg-teal-500/80",
+    badge: "bg-teal-50 text-teal-800 border-teal-200/80",
+    avatarBg: "bg-teal-50 text-teal-800",
+  },
+  {
+    ring: "ring-rose-300/80",
+    accent: "bg-rose-400/80",
+    badge: "bg-rose-50 text-rose-800 border-rose-200/80",
+    avatarBg: "bg-rose-50 text-rose-800",
+  },
+];
+
+export function getGenerationTheme(levelIndex) {
+  const safeIndex = Math.max(0, levelIndex) % GENERATION_THEMES.length;
+  return GENERATION_THEMES[safeIndex];
+}
