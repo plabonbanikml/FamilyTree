@@ -34,23 +34,225 @@
       "eyebrow": "A PRIVATE SPACE FOR FAMILY",
       "headlineFirst": "Every family has a story.",
       "headlineSecond": "Bring yours together.",
-      "description": "Connect generations, preserve memories, and stay close to the people who matter most — all in one private family space.",
+      "description": "Before grandparents' stories fade and busy cities pull us apart — keep your family's roots, shared laughter, everyday care, urgent help, and lifelong memories safe in one private home.",
       "exploreFeatures": "Explore Features",
-      "note": "A university project in development. Account features are coming later."
+      "note": "Private family platform · English & Bengali · Consent-first privacy for every generation.",
+      "pillars": {
+        "tree": "Interactive Family Tree",
+        "memories": "Memories & Events",
+        "care": "Health & Everyday Care",
+        "legacy": "Digital Legacy Vault"
+      },
+      "pillarHints": {
+        "tree": "Map relationships across generations",
+        "memories": "Private photos, chat & gatherings",
+        "care": "Shared routines & elder support",
+        "legacy": "Preserve heirloom letters & stories"
+      }
+    },
+    "treeSection": {
+      "eyebrow": "INTERACTIVE FAMILY TREE",
+      "title": "Four generations, one living map.",
+      "description": "See how every branch connects across lifetimes — click any portrait or filter by generation to explore Humayun Ahmed's family."
     },
     "tree": {
-      "ariaLabel": "Illustrative family tree with seven fictional people across three generations",
-      "eyebrow": "A FAMILY STORY",
-      "generations": "Three generations",
+      "ariaLabel": "Interactive four-generation family tree of Humayun Ahmed's family with 15 members",
+      "eyebrow": "Humayun Family",
+      "generations": "Four generations",
       "connections": "Connections begin with people",
-      "caption": "An illustrative family tree using fictional names",
-      "roles": {
-        "grandmother": "Grandmother",
-        "grandfather": "Grandfather",
-        "mother": "Mother",
-        "father": "Father",
-        "daughter": "Daughter",
-        "son": "Son"
+      "caption": "Family tree of Humayun Ahmed's family",
+      "interactiveHint": "Click any portrait or filter by generation",
+      "filterLabel": "Filter generations",
+      "filterAll": "All",
+      "filterGen": "Gen {count}",
+      "connectedTo": "Connected:",
+      "tryTree": "Open tree",
+      "members": {
+        "ajimuddin": {
+          "name": "Ajimuddin Ahmed",
+          "shortName": "Ajimuddin",
+          "role": "Paternal Grandfather",
+          "bio": "Paternal grandfather of Humayun Ahmed and father of Faizur Rahman Ahmed."
+        },
+        "fatema": {
+          "name": "Fatema Begum",
+          "shortName": "Fatema",
+          "role": "Paternal Grandmother",
+          "bio": "Paternal grandmother of Humayun Ahmed and mother of Faizur Rahman Ahmed."
+        },
+        "abul": {
+          "name": "Abul Hossain",
+          "shortName": "Abul Hossain",
+          "role": "Maternal Grandfather",
+          "bio": "Maternal grandfather of Humayun Ahmed and father of Aysha Foyez."
+        },
+        "khairunnesa": {
+          "name": "Khairun Nesa",
+          "shortName": "Khairun Nesa",
+          "role": "Maternal Grandmother",
+          "bio": "Maternal grandmother of Humayun Ahmed and mother of Aysha Foyez."
+        },
+        "faizur": {
+          "name": "Faizur Rahman Ahmed",
+          "shortName": "Faizur Rahman",
+          "role": "Father",
+          "bio": "Martyred police officer of the 1971 Liberation War, literature enthusiast, and father of Humayun Ahmed."
+        },
+        "aysha": {
+          "name": "Aysha Foyez",
+          "shortName": "Aysha Foyez",
+          "role": "Mother",
+          "bio": "Author of the memoir 'Jibon Je Rokom' and mother of Humayun Ahmed."
+        },
+        "humayun": {
+          "name": "Humayun Ahmed",
+          "shortName": "Humayun",
+          "role": "Central Member",
+          "bio": "One of Bangladesh's most beloved novelists, dramatists, and filmmakers."
+        },
+        "gultekin": {
+          "name": "Gultekin Khan",
+          "shortName": "Gultekin",
+          "role": "1st Wife (Former)",
+          "bio": "Poet and educator; former wife of Humayun Ahmed (1973–2003) and mother of Nuhash Humayun."
+        },
+        "shawon": {
+          "name": "Meher Afroz Shawon",
+          "shortName": "Shawon",
+          "role": "2nd Wife",
+          "bio": "Acclaimed actress, singer, architect, and filmmaker; wife of Humayun Ahmed (2004–2012)."
+        },
+        "zafar": {
+          "name": "Muhammed Zafar Iqbal",
+          "shortName": "Zafar Iqbal",
+          "role": "Younger Brother",
+          "bio": "Renowned science fiction author, educator, and professor."
+        },
+        "ahsan": {
+          "name": "Ahsan Habib",
+          "shortName": "Ahsan Habib",
+          "role": "Younger Brother",
+          "bio": "Celebrated cartoonist, humor writer, and editor of 'Unmad' magazine."
+        },
+        "sufia": {
+          "name": "Sufia Hayder",
+          "shortName": "Sufia",
+          "role": "Sister",
+          "bio": "Daughter of Faizur Rahman Ahmed and Aysha Foyez, and sister of Humayun Ahmed."
+        },
+        "mamtaz": {
+          "name": "Mamtaz Shahid",
+          "shortName": "Mamtaz",
+          "role": "Sister",
+          "bio": "Daughter of Faizur Rahman Ahmed and Aysha Foyez, and sister of Humayun Ahmed."
+        },
+        "rukhsana": {
+          "name": "Rukhsana Ahmed",
+          "shortName": "Rukhsana",
+          "role": "Sister",
+          "bio": "Daughter of Faizur Rahman Ahmed and Aysha Foyez, and sister of Humayun Ahmed."
+        },
+        "nuhash": {
+          "name": "Nuhash Humayun",
+          "shortName": "Nuhash",
+          "role": "Son",
+          "bio": "Internationally acclaimed filmmaker ('Moshari', 'Pett Kata Shaw')."
+        }
+      }
+    },
+    "emotion": {
+      "eyebrow": "WHY FAMILYTREE MATTERS",
+      "title": "Years pass quietly. Love and roots should never fade.",
+      "description": "We grow up, move to different cities, and get caught in busy days — until one day we realize we forgot to ask Grandfather his childhood stories or save the family photographs.",
+      "cards": {
+        "roots": {
+          "tag": "Roots & Heritage",
+          "imageAlt": "Vintage black-and-white multi-generational Bengali family portrait",
+          "title": "Before the old photographs fade",
+          "body": "Every wrinkle, every handwritten letter, and every ancestor's name carries a piece of who we are. Preserve your grandparents' stories for grandchildren who will treasure them.",
+          "promise": "Interactive Family Tree · Digital Legacy"
+        },
+        "evenings": {
+          "tag": "Warmth & Belonging",
+          "imageAlt": "Nostalgic 1980 photograph of a family gathered together in one room watching television",
+          "title": "Remember when everyone sat in one room?",
+          "body": "Even when work, study, and oceans separate siblings and cousins, your family deserves a quiet home that still feels like a Sunday evening together — free from noisy public feeds.",
+          "promise": "Private Circle · Gatherings & Events"
+        },
+        "presence": {
+          "tag": "Care & Showing Up",
+          "imageAlt": "Father carrying his child on his shoulders at golden sunset",
+          "title": "Love is also showing up when it matters most",
+          "body": "Those who once carried us on their shoulders deserve our calm, steady presence today — from daily medicine reminders to instant family support in an emergency.",
+          "promise": "Everyday Care · Emergency Feed & Bridge"
+        }
+      },
+      "quote": "A family is not just names on paper — it is the warmth of hands that held us, the laughter around one table, and the memories we refuse to let time erase.",
+      "quoteNote": "Built for every generation — from grandparents' stories to tomorrow's memories."
+    },
+    "moments": {
+      "eyebrow": "INSIDE YOUR FAMILY SPACE",
+      "title": "Emergency support, gatherings, and care in one warm home.",
+      "description": "Switch between family capabilities to see how urgent help, events, everyday care, and digital legacy work together.",
+      "tabsLabel": "Family capabilities showcase",
+      "openPreview": "Try preview",
+      "emergencyFeed": {
+        "tabTitle": "Emergency Feed",
+        "tabDescription": "Coordinate urgent family help requests, assign support tasks, and track live updates.",
+        "imageAlt": "Warm hands holding an elderly loved one's hand during family support",
+        "badge": "Active incident · Family circle",
+        "tag": "Urgent feed",
+        "cardTitle": "Hospital transport & support coordination",
+        "cardBody": "Relatives can claim clear support tasks, post status updates, and stay coordinated without panic or duplicate calls.",
+        "respond": "Claim support slot",
+        "responded": "Support slot claimed"
+      },
+      "emergencyBridge": {
+        "tabTitle": "Emergency Bridge",
+        "tabDescription": "Instantly bridge trusted relatives and essential emergency details when every minute counts.",
+        "imageAlt": "Three generations of a family connected closely in one trusted circle",
+        "badge": "Trusted responders · Instant bridge",
+        "tag": "Rapid alert",
+        "cardTitle": "One-tap bridge to trusted family contacts",
+        "cardBody": "Reach designated emergency contacts quickly with consented critical information and clear next steps.",
+        "trigger": "Preview bridge alert",
+        "alerted": "Trusted contacts alerted (preview)"
+      },
+      "gathering": {
+        "tabTitle": "Gatherings & RSVP",
+        "tabDescription": "Plan Sunday lunches, birthdays, and anniversaries without noisy group chats.",
+        "imageAlt": "Three generations sharing tea and sweets at a sunlit garden table",
+        "badge": "Sunday Garden Lunch · 12:30 PM",
+        "tag": "5 going",
+        "cardTitle": "A Sunday with the whole family",
+        "cardBody": "Everyone can confirm attendance, check what dishes to bring, and save photos in one shared event.",
+        "rsvpLabel": "Preview RSVP response",
+        "rsvp": {
+          "going": "Going (5)",
+          "maybe": "Maybe (1)"
+        }
+      },
+      "care": {
+        "tabTitle": "Gentle Everyday Care",
+        "tabDescription": "Coordinate doctor visits, prescriptions, and daily check-ins with consent.",
+        "imageAlt": "Warm hands holding an elderly family member's hand in reassurance",
+        "badge": "Daily check-in · Consented circle",
+        "tag": "Care circle",
+        "cardTitle": "Morning check-in for Mariam",
+        "cardBody": "Trusted relatives see approved care reminders so everyone stays calm and informed.",
+        "markChecked": "Mark morning check-in",
+        "checked": "Morning check-in recorded"
+      },
+      "legacy": {
+        "tabTitle": "Digital Legacy & Memorial",
+        "tabDescription": "Safeguard heirloom letters, family documents, and life stories for future generations.",
+        "imageAlt": "Family hands turning pages of a vintage heirloom photo album together",
+        "badge": "Heirloom Vault · Quorum protected",
+        "tag": "Consent & trust",
+        "cardTitle": "Letters & memories preserved with care",
+        "cardBody": "Keep cherished recipes, personal letters, and memorials protected by family verification and consent rules.",
+        "locked": "Quorum & consent verified",
+        "unlocked": "Owner vault preview active"
       }
     },
     "intro": {
@@ -67,59 +269,174 @@
     "features": {
       "eyebrow": "PLANNED CAPABILITIES",
       "title": "More ways to stay close.",
-      "description": "FamilyTree is being planned as a connected set of family tools. These are intended capabilities and are not yet available in this project.",
+      "description": "Select any capability below to preview how FamilyTree connects relationships, stories, and care.",
       "planned": "Planned feature",
+      "selected": "Selected preview",
+      "clickToPreview": "Click to preview",
+      "spotlightLabel": "Interactive module preview",
+      "openModule": "Open module preview",
       "treeTitle": "Interactive Family Tree",
       "treeDescription": "A visual way to discover relationships and see how generations connect.",
+      "treeSpotlight": "Explore branches across generations, add family profiles with privacy controls, and invite relatives safely.",
       "feedTitle": "Family Social Feed",
-      "feedDescription": "A shared place for everyday updates, photos, and family stories.",
-      "emergencyTitle": "Emergency Assistance",
-      "emergencyDescription": "A way to reach relatives when support matters most.",
-      "messagesTitle": "Private Messaging",
-      "messagesDescription": "Conversations intended for your family circle.",
-      "eventsTitle": "Family Events",
-      "eventsDescription": "Keep important dates and gatherings in one place.",
+      "feedDescription": "Share photos, milestones, and everyday stories inside your family — or selectively with connected families.",
+      "feedSpotlight": "Post family photos, recipes, and celebrations in your private home circle, and choose when to share special moments with other connected families too.",
+      "emergencyTitle": "Emergency Feed & Emergency Bridge",
+      "emergencyDescription": "If a loved one faces an accident, scanning their QR code, face photo, or identity instantly connects responders to their family.",
+      "emergencySpotlight": "In an accident or medical crisis, Emergency Bridge lets helpers scan a QR code or verify a person's photo and name to reach their family immediately — while Emergency Feed coordinates live family response.",
+      "messagesTitle": "Private & Secure Messaging",
+      "messagesDescription": "Wallet-grade private conversations built strictly for your trusted family circle.",
+      "messagesSpotlight": "Keep sensitive family chats, voice notes, and household threads deeply private and secure — away from noisy public messaging apps.",
+      "eventsTitle": "Family Event Management",
+      "eventsDescription": "Manage birthdays, weddings, anniversaries, RSVPs, budgets, tasks, and family polls in one place.",
+      "eventsSpotlight": "Plan every family gathering effortlessly — track who is coming, assign responsibilities, split shared expenses, and preserve event photos together.",
       "legacyTitle": "Death Vault / Digital Legacy",
-      "legacyDescription": "Thoughtful tools for remembering lives and preserving family history.",
-      "careTitle": "Family Care",
-      "careDescription": "With consent, share prescriptions, plan medication and everyday care, and follow reminders and caregiver confirmations."
+      "legacyDescription": "Assign beneficiaries, decide who receives which asset or document, and set exact credential access limits.",
+      "legacySpotlight": "A dedicated Legacy Vault where you choose each beneficiary, define exactly which letters, documents, or assets they receive, and control credential access under strict quorum verification.",
+      "careTitle": "Elder & Family Care",
+      "careDescription": "Help care for aging parents — track medicine schedules, what to take and when, prescriptions, and caregiver confirmations.",
+      "careSpotlight": "Stay calm and coordinated for aging parents: manage daily medication timing, prescriptions, doctor visits, and confirmed check-ins with consented family caregivers."
     },
     "steps": {
       "eyebrow": "A SIMPLE PATH FORWARD",
       "title": "Start with your family. Grow from there.",
-      "description": "This is the intended journey once account and family features are developed.",
+      "description": "Watch how FamilyTree brings generations, care, emergency help, and legacy together in minutes.",
       "createTitle": "Create your account",
-      "createDescription": "Begin with a personal space that can become your family’s home.",
+      "createDescription": "Begin with a secure private home protected like a personal digital vault.",
       "connectTitle": "Connect your family",
-      "connectDescription": "Invite relatives and build a picture of the relationships you share.",
-      "stayTitle": "Stay connected across generations",
-      "stayDescription": "Make room for stories, practical support, and the moments ahead."
+      "connectDescription": "Invite relatives, build your multi-generation tree, and set clear privacy roles.",
+      "stayTitle": "Stay close across generations",
+      "stayDescription": "Share moments, care for aging parents, plan events, and safeguard your family legacy.",
+      "videoBadge": "Video walkthrough",
+      "videoTitle": "See FamilyTree in action",
+      "videoSubtitle": "Watch the video directly here to see how families stay connected across generations.",
+      "videoReadyNote": "Video walkthrough embedded."
     },
     "privacy": {
-      "eyebrow": "A MORE PERSONAL SPACE",
-      "title": "Family stories deserve thoughtful boundaries.",
-      "description": "Privacy, consent, and family-controlled sharing guide the planned experience. We want families to understand what they share, with whom, and why.",
-      "note": "FamilyTree is a university working draft. Account security and data access controls have not yet been implemented.",
-      "consentTitle": "Consent first",
-      "consentDescription": "Family members should have a say in how their information is shared.",
-      "controlTitle": "Family control",
-      "controlDescription": "Sharing choices should be understandable and centered on the people involved.",
+      "eyebrow": "WALLET-GRADE SECURITY & PRIVACY",
+      "title": "Protected with wallet-grade security and thoughtful boundaries.",
+      "description": "Your family's memories, medical routines, emergency QR identity, and legacy credentials deserve the same strict protection as a digital wallet.",
+      "note": "Consent-first sharing, strict beneficiary rules, and server-verified access controls.",
+      "consentTitle": "Beneficiary & consent control",
+      "consentDescription": "Choose exactly who sees what — from everyday photo sharing to which legacy beneficiary receives specific documents or credentials.",
+      "controlTitle": "Wallet-grade protection",
+      "controlDescription": "Designed around strict authentication, vault locking, quorum verification, and zero public exposure of private family data.",
       "boundariesTitle": "Thoughtful boundaries",
-      "boundariesDescription": "Sensitive family and health details call for careful access decisions."
+      "boundariesDescription": "Medical records, private messages, emergency QR profiles, and legacy assets stay separated by clear, family-controlled permissions.",
+      "matrix": {
+        "title": "WHO SEES WHAT · ACCESS BOUNDARIES AT A GLANCE",
+        "rows": {
+          "public": {
+            "who": "Public internet & advertisers",
+            "access": "Cannot see your family tree, photos, messages, health logs, or vault.",
+            "level": "0% Access"
+          },
+          "qr": {
+            "who": "Emergency QR / accident responder",
+            "access": "Sees only emergency family contacts, blood group, and allergy note.",
+            "level": "Emergency Only"
+          },
+          "connected": {
+            "who": "Connected other families",
+            "access": "Sees only the specific posts or events you explicitly choose to share.",
+            "level": "Shared Posts Only"
+          },
+          "beneficiary": {
+            "who": "Legacy Vault beneficiary",
+            "access": "Receives only assigned letters, documents, or credential limits after quorum verification.",
+            "level": "Verified Scope"
+          }
+        }
+      }
+    },
+    "simulators": {
+      "eyebrow": "TRY IT LIVE ON THIS PAGE",
+      "title": "See how Emergency Bridge and Legacy Vault actually protect your family.",
+      "description": "Test both interactive previews below — no account needed.",
+      "qr": {
+        "badge": "Emergency Bridge",
+        "scanButton": "Simulate QR Scan",
+        "resetButton": "Reset Card",
+        "title": "Accident & crisis QR response",
+        "description": "If a loved one faces an accident, scanning their Emergency QR code or matching their photo connects responders straight to family.",
+        "cardEyebrow": "EMERGENCY BRIDGE ID",
+        "cardName": "Jalal Rahman · Dhaka",
+        "cardHint": "Tap “Simulate QR Scan” to see what a doctor or helper sees.",
+        "verifiedStatus": "Emergency contacts unlocked",
+        "bloodGroup": "Blood Group: O+",
+        "contact1Name": "Amina Rahman",
+        "contact1Role": "Primary · Daughter",
+        "contact2Name": "Rafiq Hasan",
+        "contact2Role": "Backup · Son-in-law",
+        "blockedNote": "Private chats, family photos, medical history, and Legacy Vault remain 100% locked."
+      },
+      "vault": {
+        "badge": "Legacy Vault",
+        "stepsLabel": "Legacy Vault simulation steps",
+        "stepButtons": {
+          "locked": "Locked",
+          "quorum": "Quorum",
+          "split": "Beneficiaries"
+        },
+        "title": "Granular beneficiary & credential control",
+        "description": "Decide exactly which beneficiary receives which asset or document — and keep everything sealed until verified.",
+        "lockedTitle": "Vault sealed while owner is alive",
+        "lockedBody": "Even assigned beneficiaries see zero items. Only the vault owner can unlock or edit rules with re-authentication.",
+        "lockedBadge": "Status: Encrypted & Locked · 0 beneficiary access",
+        "quorumTitle": "Trusted family quorum verification",
+        "quorumBody": "Before anything releases, designated family verifiers must confirm and the mandatory safety waiting window must pass.",
+        "quorumCheck1": "2 / 2 Family Verifiers Confirmed",
+        "quorumCheck2": "Safety Waiting Window Passed",
+        "splitTitle": "Each beneficiary gets only their assigned scope",
+        "beneficiary1Name": "Beneficiary A · Daughter",
+        "beneficiary1Access": "Personal Letters & Family Recipes",
+        "beneficiary1Scope": "Read-only heirloom access · No financial credentials",
+        "beneficiary2Name": "Beneficiary B · Son",
+        "beneficiary2Access": "Property Deeds & Account Guide",
+        "beneficiary2Scope": "Assigned credential limits only · Full audit trail"
+      }
+    },
+    "faq": {
+      "eyebrow": "COMMON QUESTIONS",
+      "title": "Clear answers before you invite your family.",
+      "description": "Privacy, safety, and ease of use for every generation — answered plainly.",
+      "items": {
+        "privacy": {
+          "q": "Will my family's photos, chats, or medical notes ever be public or sold?",
+          "a": "Never. FamilyTree is built as a private family home, not a public social network. Your content is never indexed for search engines, never shown to strangers, and never sold to advertisers."
+        },
+        "emergencyQr": {
+          "q": "If someone scans my Emergency QR during an accident, can they see my private data?",
+          "a": "No. The Emergency Bridge QR reveals strictly the emergency contacts, blood group, and critical care notes you explicitly approved. Private chats, photos, family tree branches, and vault records remain completely locked."
+        },
+        "legacyAlive": {
+          "q": "Can a beneficiary open my Legacy Vault while I am alive?",
+          "a": "No. Your Legacy Vault stays locked to you alone. Release requires multi-person family quorum verification, a safety waiting period, and your dispute/\"I am alive\" override can freeze any release immediately."
+        },
+        "elderly": {
+          "q": "Can my elderly parents use FamilyTree easily in Bengali?",
+          "a": "Yes. Every screen supports full Bengali and English with clear readable typography, spacious tap targets, and calm layouts designed for both grandparents and younger relatives."
+        },
+        "free": {
+          "q": "How do we start building our family space?",
+          "a": "Create an account, start your family space, and invite relatives using a private invitation code. You can build your tree, track care routines, and organize events right away."
+        }
+      }
     },
     "closing": {
-      "title": "A place for every branch of your story.",
-      "description": "Bring your family closer, one connection at a time. Explore the project and see what FamilyTree is becoming.",
-      "note": "This registration flow is a demonstration; real accounts are planned for later."
+      "title": "Some stories are only told once. Keep yours forever.",
+      "description": "Don't wait until old albums turn yellow or moments slip away. Start your private family home today and keep every generation close — in joy, in care, and in memory.",
+      "note": "Private, consent-first family space · English & Bengali."
     },
     "footer": {
       "description": "A thoughtful home for family connections, memories, and care.",
       "explore": "Explore",
       "account": "Account",
       "course": "FamilyTree · CSE3422 Software Engineering Lab",
-      "draft": "University project working draft",
+      "draft": "Private family platform · Built with care & consent",
       "sections": "Footer sections",
-      "accountNavigation": "Footer account"
+      "accountNavigation": "Footer account",
+      "backToTop": "Back to top"
     }
   },
   "Auth": {
@@ -824,19 +1141,58 @@
     "reviewRelationship": "Review relationship",
     "openFamilyTree": "Open Family Tree",
     "kinds": {
-      "FAMILY_INVITATION": { "title": "Invitation to a family space", "description": "A family administrator invited your account. Ask them for your private code to join." },
-      "INVITATION_REVOKED": { "title": "Family invitation withdrawn", "description": "An invitation to this family space was withdrawn." },
-      "JOIN_REQUEST": { "title": "New request to join", "description": "An account requested access to this family space. Review the request before granting access." },
-      "JOIN_APPROVED": { "title": "Family access approved", "description": "An administrator approved your request. Activate access to enter this family space." },
-      "JOIN_DECLINED": { "title": "Family access declined", "description": "Your request to join this family space was declined." },
-      "MEMBERSHIP_REVOKED": { "title": "Family access removed", "description": "Your access to this family space was removed by an administrator." },
-      "CLAIM_REQUEST": { "title": "Person identity request", "description": "A member requested to link their account to a person in this tree." },
-      "CLAIM_CONFIRMED": { "title": "Identity request approved", "description": "Your account is now linked to the person you requested in this tree." },
-      "CLAIM_DECLINED": { "title": "Identity request declined", "description": "Your request to link an account to a person in this tree was declined." },
-      "RELATIONSHIP_PROPOSAL": { "title": "Relationship awaiting review", "description": "A member proposed a relationship in this tree." },
-      "RELATIONSHIP_CONFIRMED": { "title": "Relationship approved", "description": "Your proposed relationship was approved and is visible in the tree." },
-      "RELATIONSHIP_DECLINED": { "title": "Relationship declined", "description": "Your proposed relationship was declined." },
-      "OWNERSHIP_TRANSFERRED": { "title": "You're now the family owner", "description": "Ownership of this family space was transferred to your account." }
+      "FAMILY_INVITATION": {
+        "title": "Invitation to a family space",
+        "description": "A family administrator invited your account. Ask them for your private code to join."
+      },
+      "INVITATION_REVOKED": {
+        "title": "Family invitation withdrawn",
+        "description": "An invitation to this family space was withdrawn."
+      },
+      "JOIN_REQUEST": {
+        "title": "New request to join",
+        "description": "An account requested access to this family space. Review the request before granting access."
+      },
+      "JOIN_APPROVED": {
+        "title": "Family access approved",
+        "description": "An administrator approved your request. Activate access to enter this family space."
+      },
+      "JOIN_DECLINED": {
+        "title": "Family access declined",
+        "description": "Your request to join this family space was declined."
+      },
+      "MEMBERSHIP_REVOKED": {
+        "title": "Family access removed",
+        "description": "Your access to this family space was removed by an administrator."
+      },
+      "CLAIM_REQUEST": {
+        "title": "Person identity request",
+        "description": "A member requested to link their account to a person in this tree."
+      },
+      "CLAIM_CONFIRMED": {
+        "title": "Identity request approved",
+        "description": "Your account is now linked to the person you requested in this tree."
+      },
+      "CLAIM_DECLINED": {
+        "title": "Identity request declined",
+        "description": "Your request to link an account to a person in this tree was declined."
+      },
+      "RELATIONSHIP_PROPOSAL": {
+        "title": "Relationship awaiting review",
+        "description": "A member proposed a relationship in this tree."
+      },
+      "RELATIONSHIP_CONFIRMED": {
+        "title": "Relationship approved",
+        "description": "Your proposed relationship was approved and is visible in the tree."
+      },
+      "RELATIONSHIP_DECLINED": {
+        "title": "Relationship declined",
+        "description": "Your proposed relationship was declined."
+      },
+      "OWNERSHIP_TRANSFERRED": {
+        "title": "You're now the family owner",
+        "description": "Ownership of this family space was transferred to your account."
+      }
     },
     "metaTitle": "Notifications | FamilyTree",
     "metaDescription": "Fictional notification history for the FamilyTree development demo.",
@@ -1522,8 +1878,14 @@
   "RealSettings": {
     "alertsIntro": "Choose which family updates appear in your private inbox. Requests remain available in Family Tree even when alerts are off.",
     "alerts": {
-      "familyInvitationAlerts": { "title": "Family invitations", "description": "Alerts when another family invites your account." },
-      "familyReviewAlerts": { "title": "Family review updates", "description": "Alerts about join requests and person identity reviews." }
+      "familyInvitationAlerts": {
+        "title": "Family invitations",
+        "description": "Alerts when another family invites your account."
+      },
+      "familyReviewAlerts": {
+        "title": "Family review updates",
+        "description": "Alerts about join requests and person identity reviews."
+      }
     },
     "alertsSaved": "Notification preferences saved.",
     "downloadIntro": "Download your account, profile, images, memberships and linked-person records as a JSON file. It does not include other people's full trees.",
@@ -1540,32 +1902,73 @@
     "title": "Settings",
     "description": "Manage your account, privacy, security and display preferences in one place.",
     "navigation": "Settings sections",
-    "sections": { "account": "Account", "privacy": "Privacy", "security": "Security", "preferences": "Preferences", "more": "More options" },
+    "sections": {
+      "account": "Account",
+      "privacy": "Privacy",
+      "security": "Security",
+      "preferences": "Preferences",
+      "more": "More options"
+    },
     "accountIntro": "Your account details and profile information.",
-    "name": "Name", "email": "Email address", "phone": "Phone number", "notAdded": "Not added",
-    "accountId": "Account ID", "accountIdHint": "Share this ID only with a family administrator who is inviting you.", "copyAccountId": "Copy account ID", "accountIdCopied": "Account ID copied.",
+    "name": "Name",
+    "email": "Email address",
+    "phone": "Phone number",
+    "notAdded": "Not added",
+    "accountId": "Account ID",
+    "accountIdHint": "Share this ID only with a family administrator who is inviting you.",
+    "copyAccountId": "Copy account ID",
+    "accountIdCopied": "Account ID copied.",
     "emailNote": "Your sign-in email is managed separately from your public profile.",
-    "editProfile": "Edit profile", "loading": "Loading settings…",
-    "signInTitle": "Your settings are private", "signInDescription": "Sign in to manage your account settings, or view the development demo.", "signIn": "Sign in", "demo": "View demo",
+    "editProfile": "Edit profile",
+    "loading": "Loading settings…",
+    "signInTitle": "Your settings are private",
+    "signInDescription": "Sign in to manage your account settings, or view the development demo.",
+    "signIn": "Sign in",
+    "demo": "View demo",
     "privacyIntro": "Choose what family members can see on your profile.",
     "privacy": {
-      "visibleToFamily": { "title": "Show profile to family", "description": "Family members with a shared tree can view your profile details." },
-      "showBirthday": { "title": "Show birthday", "description": "Show your birth date to family members who can view your profile." },
-      "showContact": { "title": "Show phone number", "description": "Show your phone number to family members who can view your profile." }
+      "visibleToFamily": {
+        "title": "Show profile to family",
+        "description": "Family members with a shared tree can view your profile details."
+      },
+      "showBirthday": {
+        "title": "Show birthday",
+        "description": "Show your birth date to family members who can view your profile."
+      },
+      "showContact": {
+        "title": "Show phone number",
+        "description": "Show your phone number to family members who can view your profile."
+      }
     },
-    "privacyNote": "Changes are saved to your account.", "saveChanges": "Save changes", "saving": "Saving…", "privacySaved": "Privacy settings saved.",
-    "passwordTitle": "Password", "passwordIntro": "Keep your account secure with a strong password.",
-    "currentPassword": "Current password", "newPassword": "New password", "passwordHint": "Use 8 to 128 characters.",
-    "changePassword": "Change password", "passwordSaved": "Password changed. Other sessions were signed out.",
-    "sessionsTitle": "Where you're signed in", "sessionsIntro": "Review active sessions and sign out other devices.",
+    "privacyNote": "Changes are saved to your account.",
+    "saveChanges": "Save changes",
+    "saving": "Saving…",
+    "privacySaved": "Privacy settings saved.",
+    "passwordTitle": "Password",
+    "passwordIntro": "Keep your account secure with a strong password.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "passwordHint": "Use 8 to 128 characters.",
+    "changePassword": "Change password",
+    "passwordSaved": "Password changed. Other sessions were signed out.",
+    "sessionsTitle": "Where you're signed in",
+    "sessionsIntro": "Review active sessions and sign out other devices.",
     "sessionCount": "{count, plural, =0 {No active sessions found} one {# active session} other {# active sessions}}",
-    "thisDevice": "This device", "otherDevice": "Another device", "unknownDevice": "Device details unavailable",
-    "endOtherSessions": "Sign out other devices", "sessionsEnded": "Other devices signed out.",
-    "appearanceTitle": "Appearance", "appearanceIntro": "Choose light, dark or system mode for this device.",
-    "languageTitle": "Language", "languageIntro": "Choose the language used across the site.",
+    "thisDevice": "This device",
+    "otherDevice": "Another device",
+    "unknownDevice": "Device details unavailable",
+    "endOtherSessions": "Sign out other devices",
+    "sessionsEnded": "Other devices signed out.",
+    "appearanceTitle": "Appearance",
+    "appearanceIntro": "Choose light, dark or system mode for this device.",
+    "languageTitle": "Language",
+    "languageIntro": "Choose the language used across the site.",
     "moreIntro": "Additional account controls are being built.",
-    "notificationsTitle": "Notification preferences", "downloadTitle": "Download your information", "deleteTitle": "Account deletion",
-    "planned": "Coming later", "plannedNote": "These options are not active yet. No account change is made here.",
+    "notificationsTitle": "Notification preferences",
+    "downloadTitle": "Download your information",
+    "deleteTitle": "Account deletion",
+    "planned": "Coming later",
+    "plannedNote": "These options are not active yet. No account change is made here.",
     "errors": {
       "generic": "We couldn't complete that action. Please try again.",
       "serverError": "The server is unavailable. Please try again.",
@@ -1773,7 +2176,11 @@
     "claimRequested": "Your request was sent for family review.",
     "claimApproved": "Person claim approved.",
     "claimDeclined": "Person claim declined.",
-    "claimStatus": { "PENDING": "Waiting for family review", "CONFIRMED": "Connected to your account", "DECLINED": "Previous request declined. You may request again." },
+    "claimStatus": {
+      "PENDING": "Waiting for family review",
+      "CONFIRMED": "Connected to your account",
+      "DECLINED": "Previous request declined. You may request again."
+    },
     "claimsTitle": "Person identity requests",
     "claimsHint": "Review who may connect an account to a person in this tree.",
     "unknownPerson": "Person unavailable",
@@ -1810,7 +2217,12 @@
     "copyCode": "Copy code",
     "codeCopied": "Invitation code copied.",
     "done": "Done",
-    "invitationStatus": { "OPEN": "Waiting to be used", "USED": "Used", "REVOKED": "Revoked", "EXPIRED": "Expired" },
+    "invitationStatus": {
+      "OPEN": "Waiting to be used",
+      "USED": "Used",
+      "REVOKED": "Revoked",
+      "EXPIRED": "Expired"
+    },
     "draftsTitle": "People awaiting publication",
     "proposalsTitle": "Relationship proposals",
     "awaitingReview": "Awaiting review",
@@ -1824,14 +2236,38 @@
     "memberSaved": "Member updated.",
     "relationshipProposed": "Relationship submitted for review.",
     "dialogs": {
-      "undo": { "title": "Undo person merge", "description": "Review this restoration before continuing." },
-      "duplicates": { "title": "Possible duplicate people", "description": "Compare matching records before merging. Only a family administrator can do this." },
-      "create": { "title": "Create a family space", "description": "Choose a family name and how your name appears in this tree." },
-      "join": { "title": "Join an existing family", "description": "Enter a code sent specifically to your account. Access begins after family approval." },
-      "add": { "title": "Add a person", "description": "The person starts as a draft and appears in the tree after publication." },
-      "edit": { "title": "Edit member", "description": "Update this member's name. Existing relationships stay in place." },
-      "relationship": { "title": "Propose a relationship", "description": "Choose two published people. The line appears after approval." },
-      "invite": { "title": "Invite an account", "description": "Only the selected account can use this 16-digit code. Share it privately." }
+      "undo": {
+        "title": "Undo person merge",
+        "description": "Review this restoration before continuing."
+      },
+      "duplicates": {
+        "title": "Possible duplicate people",
+        "description": "Compare matching records before merging. Only a family administrator can do this."
+      },
+      "create": {
+        "title": "Create a family space",
+        "description": "Choose a family name and how your name appears in this tree."
+      },
+      "join": {
+        "title": "Join an existing family",
+        "description": "Enter a code sent specifically to your account. Access begins after family approval."
+      },
+      "add": {
+        "title": "Add a person",
+        "description": "The person starts as a draft and appears in the tree after publication."
+      },
+      "edit": {
+        "title": "Edit member",
+        "description": "Update this member's name. Existing relationships stay in place."
+      },
+      "relationship": {
+        "title": "Propose a relationship",
+        "description": "Choose two published people. The line appears after approval."
+      },
+      "invite": {
+        "title": "Invite an account",
+        "description": "Only the selected account can use this 16-digit code. Share it privately."
+      }
     },
     "loading": "Loading your family tree…",
     "spacesTitle": "Your family spaces",
