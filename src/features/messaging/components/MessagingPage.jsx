@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { toast } from "sonner";
 import {
   Bookmark,
@@ -425,16 +426,24 @@ export function MessagingPage() {
               <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
               {t("living.actions.rooms")}
             </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 rounded-full border-emerald-600/30 bg-emerald-500/10 px-2.5 text-timestamp font-semibold text-emerald-700 hover:bg-emerald-600 hover:text-white dark:text-emerald-400"
-              onClick={() => setRoomDialogOpen(true)}
-            >
-              <Plus aria-hidden="true" className="size-3" />
-              {t("living.actions.rooms")}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/rooms"
+                className="text-timestamp font-semibold text-primary hover:underline"
+              >
+                {t("living.seeAll")}
+              </Link>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 rounded-full border-emerald-600/30 bg-emerald-500/10 px-2.5 text-timestamp font-semibold text-emerald-700 hover:bg-emerald-600 hover:text-white dark:text-emerald-400"
+                onClick={() => setRoomDialogOpen(true)}
+              >
+                <Plus aria-hidden="true" className="size-3" />
+                {t("living.actions.rooms")}
+              </Button>
+            </div>
           </div>
 
           <div className="flex gap-2.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -482,16 +491,24 @@ export function MessagingPage() {
               <Users aria-hidden="true" className="size-3.5 text-primary" />
               {t("living.actions.groups")}
             </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 rounded-full px-2.5 text-timestamp font-semibold"
-              onClick={() => setGroupDialogOpen(true)}
-            >
-              <Plus aria-hidden="true" className="size-3" />
-              {t("living.actions.groups")}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/groups"
+                className="text-timestamp font-semibold text-primary hover:underline"
+              >
+                {t("living.seeAll")}
+              </Link>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 rounded-full px-2.5 text-timestamp font-semibold"
+                onClick={() => setGroupDialogOpen(true)}
+              >
+                <Plus aria-hidden="true" className="size-3" />
+                {t("living.actions.groups")}
+              </Button>
+            </div>
           </div>
 
           <div className="flex gap-2.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

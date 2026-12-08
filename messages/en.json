@@ -1148,6 +1148,25 @@
         "createButton": "Create Group",
         "createdMessage": "Group chat created — say hello to everyone!",
         "createdToast": "Group chat created."
+      },
+      "seeAll": "See all",
+      "directory": {
+        "backToMessages": "Back to Messages",
+        "roomsTitle": "Live Rooms",
+        "roomsSubtitle": "Join a family Cinema Watch Party or live voice lounge.",
+        "allRoomsBack": "Back to all rooms",
+        "searchRooms": "Search rooms...",
+        "enterRoom": "Enter Live Room",
+        "roomFilters": {
+          "all": "All Rooms",
+          "cinema": "Cinema",
+          "voice": "Voice"
+        },
+        "groupsTitle": "Family & Friends Groups",
+        "groupsSubtitle": "All your shared family planning and friends group chats.",
+        "searchGroups": "Search groups...",
+        "membersCount": "{count} members",
+        "openGroup": "Open Group Chat"
       }
     }
   },
