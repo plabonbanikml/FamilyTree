@@ -7,12 +7,31 @@ import { toast } from "sonner";
 import {
   Bookmark,
   BookmarkCheck,
+  Film,
   Heart,
+  Plus,
+  Radio,
   SendHorizontal,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { LiveRoomStage } from "@/features/messaging/components/LiveRoomStage";
 
 const makeId = (prefix) =>
   `${prefix}-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2, 9)}`;
@@ -96,30 +115,75 @@ const INITIAL_THREADS = [
     ],
   },
   {
-    id: "dock-lounge",
+    id: "dock-cinema",
     group: "rooms",
-    name: "Rahman Family Lounge",
-    shortName: "Lounge",
-    relationKey: "living.relations.familyRoom",
+    isRoom: true,
+    roomMode: "cinema",
+    videoId: "PM79Epw_cp8",
+    name: "Sunday Cinema Room",
+    shortName: "Cinema",
+    relationKey: "living.relations.cinemaRoom",
     avatar: "/images/editorial/festival-lights.jpg",
     unread: 2,
     messages: [
       {
-        id: "m-6",
+        id: "rm-1",
+        type: "text",
+        from: "them",
+        sender: "Amina",
+        time: "8:00 PM",
+        body: "Popcorn ready! Starting the family video now.",
+        keepsake: false,
+      },
+      {
+        id: "rm-2",
+        type: "text",
+        from: "them",
+        sender: "Nuhash",
+        time: "8:02 PM",
+        body: "Joining voice in 1 minute!",
+        keepsake: false,
+      },
+    ],
+  },
+  {
+    id: "dock-voice",
+    group: "rooms",
+    isRoom: true,
+    roomMode: "voice",
+    name: "Evening Tea Voice",
+    shortName: "Tea Talk",
+    relationKey: "living.relations.voiceRoom",
+    avatar: "/images/editorial/multigen-garden.avif",
+    unread: 0,
+    messages: [
+      {
+        id: "rm-3",
+        type: "text",
+        from: "them",
+        sender: "Tariq",
+        time: "6:15 PM",
+        body: "Hop into voice whenever everyone is free after tea.",
+        keepsake: false,
+      },
+    ],
+  },
+  {
+    id: "dock-group-dinner",
+    group: "groups",
+    name: "Friday Dinner Group",
+    shortName: "Dinner",
+    relationKey: "living.relations.groupChat",
+    avatar: "/images/editorial/birthday-candles.jpg",
+    unread: 1,
+    messages: [
+      {
+        id: "grp-1",
         type: "text",
         from: "them",
         sender: "Amina Rahman",
         time: "10:05 AM",
         body: "Who is bringing sweets for Friday's dinner at Dadi's house?",
-        keepsake: false,
-      },
-      {
-        id: "m-7",
-        type: "text",
-        from: "them",
-        sender: "Tariq Rahman",
-        time: "10:12 AM",
-        body: "Let's all gather by 7 PM on Friday evening on the rooftop for tea and dinner together.",
         keepsake: false,
       },
     ],
@@ -154,6 +218,13 @@ export function MessagingPage() {
   const [activeId, setActiveId] = useState(INITIAL_THREADS[0].id);
   const [draft, setDraft] = useState("");
   const [showKeepsakesOnly, setShowKeepsakesOnly] = useState(false);
+
+  const [roomDialogOpen, setRoomDialogOpen] = useState(false);
+  const [roomName, setRoomName] = useState("");
+  const [roomMode, setRoomMode] = useState("cinema");
+
+  const [groupDialogOpen, setGroupDialogOpen] = useState(false);
+  const [groupName, setGroupName] = useState("");
 
   const visibleThreads = useMemo(
     () =>
@@ -212,6 +283,18 @@ export function MessagingPage() {
     setDraft("");
   }
 
+  function handleSendRoomMessage(body) {
+    appendMessage({
+      id: makeId("rmsg"),
+      type: "text",
+      from: "me",
+      sender: "Demo",
+      time: t("living.justNow"),
+      body,
+      keepsake: false,
+    });
+  }
+
   function handleSendQuickGesture(kind) {
     appendMessage({
       id: makeId("bless"),
@@ -242,32 +325,129 @@ export function MessagingPage() {
     toast.success(t("living.keepsakeUpdated"));
   }
 
+  function handleCreateRoom(event) {
+    event.preventDefault();
+    if (!roomName.trim()) return;
+    const id = makeId("room");
+    const newRoom = {
+      id,
+      group: "rooms",
+      isRoom: true,
+      roomMode,
+      videoId: "PM79Epw_cp8",
+      name: roomName.trim(),
+      shortName: roomName.trim().split(" ")[0],
+      relationKey:
+        roomMode === "cinema"
+          ? "living.relations.cinemaRoom"
+          : "living.relations.voiceRoom",
+      avatar:
+        roomMode === "cinema"
+          ? "/images/editorial/festival-lights.jpg"
+          : "/images/editorial/multigen-garden.avif",
+      unread: 0,
+      messages: [
+        {
+          id: makeId("init"),
+          type: "text",
+          from: "me",
+          sender: "Demo",
+          time: t("living.justNow"),
+          body: t("living.rooms.roomStartedMessage"),
+          keepsake: false,
+        },
+      ],
+    };
+    setThreads((all) => [newRoom, ...all]);
+    setGroupFilter("all");
+    setActiveId(id);
+    setRoomName("");
+    setRoomDialogOpen(false);
+    toast.success(t("living.rooms.createdToast"));
+  }
+
+  function handleCreateGroup(event) {
+    event.preventDefault();
+    if (!groupName.trim()) return;
+    const id = makeId("group");
+    const newGroup = {
+      id,
+      group: "groups",
+      name: groupName.trim(),
+      shortName: groupName.trim().split(" ")[0],
+      relationKey: "living.relations.groupChat",
+      avatar: "/images/editorial/birthday-candles.jpg",
+      unread: 0,
+      messages: [
+        {
+          id: makeId("init"),
+          type: "text",
+          from: "me",
+          sender: "Demo",
+          time: t("living.justNow"),
+          body: t("living.groupsCreate.createdMessage"),
+          keepsake: false,
+        },
+      ],
+    };
+    setThreads((all) => [newGroup, ...all]);
+    setGroupFilter("all");
+    setActiveId(id);
+    setGroupName("");
+    setGroupDialogOpen(false);
+    toast.success(t("living.groupsCreate.createdToast"));
+  }
+
   return (
     <main id="main-content" className="mx-auto max-w-5xl space-y-5 pb-10">
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* 1. TOP FAMILY PORTRAIT DOCK */}
+      {/* 1. TOP PORTRAIT DOCK: Left Filters (Everyone, Family, Friends) — Space — Right (+ Rooms, + Groups) */}
       <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+          {/* Left: Everyone · Family · Friends */}
           <div className="flex flex-wrap items-center gap-1.5">
-            {["all", "family", "rooms", "friends"].map((key) => (
+            {["all", "family", "friends"].map((key) => (
               <Button
                 key={key}
                 type="button"
                 size="sm"
                 variant={groupFilter === key ? "default" : "ghost"}
-                className="h-8 rounded-full px-3 text-timestamp"
+                className="h-8 rounded-full px-3.5 text-caption"
                 onClick={() => setGroupFilter(key)}
               >
                 {t(`living.groups.${key}`)}
               </Button>
             ))}
           </div>
-          <span className="text-timestamp text-muted-foreground">
-            {t("living.dockHint")}
-          </span>
+
+          {/* Right (spaced cleanly): + Rooms (Live Cinema/Voice) & + Groups (Group Chat) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-full border-primary/35 bg-primary-soft/50 px-3 text-caption font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
+              onClick={() => setRoomDialogOpen(true)}
+            >
+              <Plus aria-hidden="true" className="size-3.5" />
+              {t("living.actions.rooms")}
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-full px-3 text-caption font-semibold"
+              onClick={() => setGroupDialogOpen(true)}
+            >
+              <Plus aria-hidden="true" className="size-3.5" />
+              {t("living.actions.groups")}
+            </Button>
+          </div>
         </div>
 
+        {/* Portrait Dock Row */}
         <div className="flex items-start gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {visibleThreads.map((person) => {
             const active = person.id === activeThread.id;
@@ -283,9 +463,11 @@ export function MessagingPage() {
                   className={`relative rounded-full p-[2.5px] transition-transform duration-150 ${
                     active
                       ? "scale-105 bg-primary shadow-sm"
-                      : hasUnread
-                        ? "bg-gradient-to-tr from-[#c49a6c] to-[#67466f]"
-                        : "bg-border group-hover:bg-primary/40"
+                      : person.isRoom
+                        ? "bg-gradient-to-tr from-emerald-500 to-primary"
+                        : hasUnread
+                          ? "bg-gradient-to-tr from-[#c49a6c] to-[#67466f]"
+                          : "bg-border group-hover:bg-primary/40"
                   }`}
                 >
                   <div className="relative size-14 overflow-hidden rounded-full border-2 border-surface bg-muted">
@@ -297,7 +479,16 @@ export function MessagingPage() {
                       className="object-cover"
                     />
                   </div>
-                  {hasUnread && (
+                  {person.isRoom && (
+                    <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-surface bg-emerald-600 text-white">
+                      {person.roomMode === "cinema" ? (
+                        <Film aria-hidden="true" className="size-2.5" />
+                      ) : (
+                        <Radio aria-hidden="true" className="size-2.5" />
+                      )}
+                    </span>
+                  )}
+                  {hasUnread && !person.isRoom && (
                     <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full border-2 border-surface bg-[#c49a6c] text-[0.65rem] font-bold text-white">
                       {person.unread}
                     </span>
@@ -323,172 +514,277 @@ export function MessagingPage() {
         </div>
       </section>
 
-      {/* 2. CLEAN CONVERSATION CANVAS */}
-      <section className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="relative size-10 overflow-hidden rounded-full border border-border">
-              <Image
-                src={activeThread.avatar}
-                alt={activeThread.name}
-                fill
-                sizes="40px"
-                className="object-cover"
-              />
+      {/* 2. ACTIVE VIEW: Discord-style Live Room Stage OR Clean Family/Group Chat */}
+      {activeThread.isRoom ? (
+        <LiveRoomStage
+          key={activeThread.id}
+          room={activeThread}
+          onSendMessage={handleSendRoomMessage}
+        />
+      ) : (
+        <section className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <div className="relative size-10 overflow-hidden rounded-full border border-border">
+                <Image
+                  src={activeThread.avatar}
+                  alt={activeThread.name}
+                  fill
+                  sizes="40px"
+                  className="object-cover"
+                />
+              </div>
+              <div>
+                <h2 className="text-nav font-semibold text-foreground">
+                  {activeThread.name}
+                </h2>
+                <p className="text-timestamp text-muted-foreground">
+                  {t(activeThread.relationKey)}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-nav font-semibold text-foreground">
-                {activeThread.name}
-              </h2>
-              <p className="text-timestamp text-muted-foreground">
-                {t(activeThread.relationKey)}
-              </p>
-            </div>
-          </div>
 
-          <Button
-            type="button"
-            size="sm"
-            variant={showKeepsakesOnly ? "secondary" : "outline"}
-            className="h-9 rounded-xl text-caption"
-            onClick={() => setShowKeepsakesOnly((v) => !v)}
-          >
-            <Bookmark className="size-3.5 text-brand-accent-foreground" />
-            {t("living.keepsakesCount", { count: keepsakeCount })}
-          </Button>
-        </header>
+            <Button
+              type="button"
+              size="sm"
+              variant={showKeepsakesOnly ? "secondary" : "outline"}
+              className="h-9 rounded-xl text-caption"
+              onClick={() => setShowKeepsakesOnly((v) => !v)}
+            >
+              <Bookmark className="size-3.5 text-brand-accent-foreground" />
+              {t("living.keepsakesCount", { count: keepsakeCount })}
+            </Button>
+          </header>
 
-        <div className="flex-1 space-y-4 overflow-y-auto bg-background/45 p-5">
-          {shownMessages.length === 0 ? (
-            <div className="rounded-xl border border-dashed bg-surface p-8 text-center text-caption text-muted-foreground">
-              {t("living.noKeepsakes")}
-            </div>
-          ) : (
-            shownMessages.map((msg) => {
-              if (msg.type === "blessing") {
-                return (
-                  <div key={msg.id} className="flex justify-center">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-brand-accent/35 bg-brand-accent-soft/80 px-4 py-1.5 text-caption font-medium text-foreground">
-                      {msg.kind === "blessing" ? (
-                        <Sparkles
-                          aria-hidden="true"
-                          className="size-3.5 text-brand-accent-foreground"
-                        />
-                      ) : (
-                        <Heart
-                          aria-hidden="true"
-                          className="size-3.5 fill-rose-500 text-rose-500"
-                        />
-                      )}
-                      {t(`living.gestures.${msg.kind}Line`, {
-                        sender: msg.sender,
-                      })}
-                      <span className="text-timestamp text-muted-foreground">
-                        · {msg.time}
+          <div className="flex-1 space-y-4 overflow-y-auto bg-background/45 p-5">
+            {shownMessages.length === 0 ? (
+              <div className="rounded-xl border border-dashed bg-surface p-8 text-center text-caption text-muted-foreground">
+                {t("living.noKeepsakes")}
+              </div>
+            ) : (
+              shownMessages.map((msg) => {
+                if (msg.type === "blessing") {
+                  return (
+                    <div key={msg.id} className="flex justify-center">
+                      <span className="inline-flex items-center gap-2 rounded-full border border-brand-accent/35 bg-brand-accent-soft/80 px-4 py-1.5 text-caption font-medium text-foreground">
+                        {msg.kind === "blessing" ? (
+                          <Sparkles
+                            aria-hidden="true"
+                            className="size-3.5 text-brand-accent-foreground"
+                          />
+                        ) : (
+                          <Heart
+                            aria-hidden="true"
+                            className="size-3.5 fill-rose-500 text-rose-500"
+                          />
+                        )}
+                        {t(`living.gestures.${msg.kind}Line`, {
+                          sender: msg.sender,
+                        })}
+                        <span className="text-timestamp text-muted-foreground">
+                          · {msg.time}
+                        </span>
                       </span>
-                    </span>
+                    </div>
+                  );
+                }
+
+                const mine = msg.from === "me";
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex ${mine ? "justify-end" : "justify-start"}`}
+                  >
+                    <article
+                      className={`group max-w-lg rounded-2xl border px-4 py-3 shadow-[0_1px_2px_rgba(38,33,42,0.04)] ${
+                        mine
+                          ? "border-primary/20 bg-primary-soft/65 text-foreground"
+                          : "border-border bg-surface text-foreground"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-timestamp font-semibold text-foreground/80">
+                          {msg.sender}
+                        </span>
+                        <span className="text-[0.7rem] text-muted-foreground">
+                          {msg.time}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-body leading-relaxed">
+                        {msg.body}
+                      </p>
+                      <div className="mt-2 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => toggleKeepsake(msg.id)}
+                          className={`inline-flex items-center gap-1 text-[0.7rem] font-medium transition-opacity ${
+                            msg.keepsake
+                              ? "text-brand-accent-foreground opacity-100"
+                              : "text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          }`}
+                        >
+                          {msg.keepsake ? (
+                            <BookmarkCheck aria-hidden="true" className="size-3" />
+                          ) : (
+                            <Bookmark aria-hidden="true" className="size-3" />
+                          )}
+                          {msg.keepsake
+                            ? t("living.savedKeepsake")
+                            : t("living.saveKeepsake")}
+                        </button>
+                      </div>
+                    </article>
                   </div>
                 );
-              }
-
-              const mine = msg.from === "me";
-              return (
-                <div
-                  key={msg.id}
-                  className={`flex ${mine ? "justify-end" : "justify-start"}`}
-                >
-                  <article
-                    className={`group max-w-lg rounded-2xl border px-4 py-3 shadow-[0_1px_2px_rgba(38,33,42,0.04)] ${
-                      mine
-                        ? "border-primary/20 bg-primary-soft/65 text-foreground"
-                        : "border-border bg-surface text-foreground"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-timestamp font-semibold text-foreground/80">
-                        {msg.sender}
-                      </span>
-                      <span className="text-[0.7rem] text-muted-foreground">
-                        {msg.time}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-body leading-relaxed">
-                      {msg.body}
-                    </p>
-                    <div className="mt-2 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => toggleKeepsake(msg.id)}
-                        className={`inline-flex items-center gap-1 text-[0.7rem] font-medium transition-opacity ${
-                          msg.keepsake
-                            ? "text-brand-accent-foreground opacity-100"
-                            : "text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        }`}
-                      >
-                        {msg.keepsake ? (
-                          <BookmarkCheck aria-hidden="true" className="size-3" />
-                        ) : (
-                          <Bookmark aria-hidden="true" className="size-3" />
-                        )}
-                        {msg.keepsake
-                          ? t("living.savedKeepsake")
-                          : t("living.saveKeepsake")}
-                      </button>
-                    </div>
-                  </article>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <footer className="border-t border-border/80 bg-surface p-4">
-          <div className="mb-2.5 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8 rounded-full px-3 text-timestamp"
-              onClick={() => handleSendQuickGesture("blessing")}
-            >
-              <Sparkles
-                aria-hidden="true"
-                className="size-3.5 text-brand-accent-foreground"
-              />
-              {t("living.gestures.sendBlessing")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8 rounded-full px-3 text-timestamp"
-              onClick={() => handleSendQuickGesture("thinking")}
-            >
-              <Heart aria-hidden="true" className="size-3.5 text-rose-500" />
-              {t("living.gestures.sendThinking")}
-            </Button>
+              })
+            )}
           </div>
 
-          <form onSubmit={handleSendText} className="flex items-center gap-2">
-            <Input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={t("living.inputPlaceholder", {
-                name: activeThread.shortName,
-              })}
-              className="h-11 flex-1 rounded-xl bg-secondary-surface/70"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              className="size-11 shrink-0 rounded-xl"
-              aria-label={t("living.send")}
-            >
-              <SendHorizontal aria-hidden="true" className="size-4" />
-            </Button>
+          <footer className="border-t border-border/80 bg-surface p-4">
+            <div className="mb-2.5 flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-full px-3 text-timestamp"
+                onClick={() => handleSendQuickGesture("blessing")}
+              >
+                <Sparkles
+                  aria-hidden="true"
+                  className="size-3.5 text-brand-accent-foreground"
+                />
+                {t("living.gestures.sendBlessing")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-full px-3 text-timestamp"
+                onClick={() => handleSendQuickGesture("thinking")}
+              >
+                <Heart aria-hidden="true" className="size-3.5 text-rose-500" />
+                {t("living.gestures.sendThinking")}
+              </Button>
+            </div>
+
+            <form onSubmit={handleSendText} className="flex items-center gap-2">
+              <Input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={t("living.inputPlaceholder", {
+                  name: activeThread.shortName,
+                })}
+                className="h-11 flex-1 rounded-xl bg-secondary-surface/70"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                className="size-11 shrink-0 rounded-xl"
+                aria-label={t("living.send")}
+              >
+                <SendHorizontal aria-hidden="true" className="size-4" />
+              </Button>
+            </form>
+          </footer>
+        </section>
+      )}
+
+      {/* + Rooms Dialog (Live Cinema / Voice Room) */}
+      <Dialog open={roomDialogOpen} onOpenChange={setRoomDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Film aria-hidden="true" className="size-4 text-primary" />
+              {t("living.rooms.createTitle")}
+            </DialogTitle>
+            <DialogDescription>
+              {t("living.rooms.createDesc")}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateRoom} className="space-y-4">
+            <label className="block text-caption font-medium">
+              {t("living.rooms.nameLabel")}
+              <Input
+                className="mt-1.5"
+                value={roomName}
+                onChange={(e) => setRoomName(e.target.value)}
+                placeholder={t("living.rooms.namePlaceholder")}
+                required
+                maxLength={60}
+              />
+            </label>
+
+            <label className="block text-caption font-medium">
+              {t("living.rooms.typeLabel")}
+              <Select value={roomMode} onValueChange={setRoomMode}>
+                <SelectTrigger className="mt-1.5 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cinema">
+                    {t("living.rooms.modeCinema")}
+                  </SelectItem>
+                  <SelectItem value="voice">
+                    {t("living.rooms.modeVoice")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRoomDialogOpen(false)}
+              >
+                {t("living.cancel")}
+              </Button>
+              <Button type="submit">{t("living.rooms.startButton")}</Button>
+            </div>
           </form>
-        </footer>
-      </section>
+        </DialogContent>
+      </Dialog>
+
+      {/* + Groups Dialog (Family/Friends Group Chat) */}
+      <Dialog open={groupDialogOpen} onOpenChange={setGroupDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users aria-hidden="true" className="size-4 text-primary" />
+              {t("living.groupsCreate.title")}
+            </DialogTitle>
+            <DialogDescription>
+              {t("living.groupsCreate.desc")}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateGroup} className="space-y-4">
+            <label className="block text-caption font-medium">
+              {t("living.groupsCreate.nameLabel")}
+              <Input
+                className="mt-1.5"
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder={t("living.groupsCreate.namePlaceholder")}
+                required
+                maxLength={60}
+              />
+            </label>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setGroupDialogOpen(false)}
+              >
+                {t("living.cancel")}
+              </Button>
+              <Button type="submit">
+                {t("living.groupsCreate.createButton")}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

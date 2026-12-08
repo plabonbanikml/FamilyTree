@@ -1085,7 +1085,10 @@
         "sister": "Sister",
         "father": "Father",
         "familyRoom": "Family Room",
-        "verifiedFriend": "Verified Friend"
+        "verifiedFriend": "Verified Friend",
+        "cinemaRoom": "Cinema Room",
+        "voiceRoom": "Voice Room",
+        "groupChat": "Group Chat"
       },
       "occasions": {
         "blessing": "Quiet Blessing",
@@ -1100,6 +1103,51 @@
         "thinkingSent": "Warm thought sent to {name}.",
         "blessingLine": "{sender} sent a quiet prayer & blessing",
         "thinkingLine": "{sender} is thinking of you today"
+      },
+      "actions": {
+        "rooms": "Rooms",
+        "groups": "Groups"
+      },
+      "rooms": {
+        "liveBadge": "LIVE",
+        "cinemaSubtitle": "Watch movies & family videos together with live voice",
+        "voiceSubtitle": "Drop-in live voice room for family & friends",
+        "mute": "Mute",
+        "unmute": "Unmute",
+        "deafen": "Toggle sound",
+        "leave": "Leave",
+        "joinVoice": "Join Voice",
+        "joinedVoice": "You joined the live voice room.",
+        "leftVoice": "You left voice audio.",
+        "youtubePlaceholder": "Paste a YouTube link to watch together...",
+        "watchTogether": "Load Video",
+        "invalidUrl": "Please enter a valid YouTube link.",
+        "videoSynced": "Video synced for everyone in the room.",
+        "voiceStageTitle": "Live Voice Lounge Active",
+        "voiceStageDesc": "Talk freely with family and friends while staying connected.",
+        "inVoiceCount": "In live voice ({count})",
+        "you": "You",
+        "liveChatTitle": "Room Live Chat",
+        "chatPlaceholder": "Message the room...",
+        "createTitle": "Start a Live Room",
+        "createDesc": "Create a Discord-style room to watch movies together or talk live on voice.",
+        "nameLabel": "Room Name",
+        "namePlaceholder": "e.g., Friday Movie Night or Evening Tea Voice",
+        "typeLabel": "Room Mode",
+        "modeCinema": "Cinema Watch Party + Voice",
+        "modeVoice": "Live Voice Lounge",
+        "startButton": "Start Live Room",
+        "roomStartedMessage": "Live room started — everyone can join voice or watch together now.",
+        "createdToast": "Live room is now open!"
+      },
+      "groupsCreate": {
+        "title": "Create a Group Chat",
+        "desc": "Start a dedicated text group for family plans, dinners, or friends.",
+        "nameLabel": "Group Name",
+        "namePlaceholder": "e.g., Eid Planning or Cousins Group",
+        "createButton": "Create Group",
+        "createdMessage": "Group chat created — say hello to everyone!",
+        "createdToast": "Group chat created."
       }
     }
   },
