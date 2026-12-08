@@ -142,7 +142,22 @@ export function SocialFeedPage() {
 
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20.5rem]">
         {/* MAIN FEED COLUMN */}
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-4">
+          {/* Search Bar above Active Now */}
+          <label className="relative block">
+            <Search
+              aria-hidden="true"
+              className="absolute left-3.5 top-3 size-4 text-muted-foreground"
+            />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchPlaceholder")}
+              className="h-10 w-full rounded-xl border-border bg-surface pl-10 text-caption shadow-xs"
+            />
+          </label>
+
           <ActivePresenceBar />
 
           <PostComposer
@@ -151,36 +166,20 @@ export function SocialFeedPage() {
             onPublish={publish}
           />
 
-          {/* Filter Pills + Search */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap gap-1.5">
-              {["all", "family", "verified", "photos"].map((key) => (
-                <Button
-                  key={key}
-                  type="button"
-                  size="sm"
-                  variant={filter === key ? "default" : "outline"}
-                  className="h-8 rounded-full px-3.5 text-caption"
-                  onClick={() => setFilter(key)}
-                >
-                  {t(`filters.${key}`)}
-                </Button>
-              ))}
-            </div>
-
-            <label className="relative sm:w-56">
-              <Search
-                aria-hidden="true"
-                className="absolute left-3 top-2.5 size-4 text-muted-foreground"
-              />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("searchPlaceholder")}
-                aria-label={t("searchPlaceholder")}
-                className="h-9 rounded-full bg-surface pl-9 text-caption"
-              />
-            </label>
+          {/* Filter Pills: All · My Family · Friends */}
+          <div className="flex flex-wrap gap-2">
+            {["all", "family", "verified"].map((key) => (
+              <Button
+                key={key}
+                type="button"
+                size="sm"
+                variant={filter === key ? "default" : "outline"}
+                className="h-8 rounded-full px-4 text-caption"
+                onClick={() => setFilter(key)}
+              >
+                {t(`filters.${key}`)}
+              </Button>
+            ))}
           </div>
 
           <section aria-label={t("feedLabel")} className="space-y-4">
