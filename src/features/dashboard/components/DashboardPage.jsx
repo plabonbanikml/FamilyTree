@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowUpRight, CalendarDays, HeartHandshake, Network, Siren } from "lucide-react";
+import { ArrowUpRight, BookHeart, CalendarDays, HeartHandshake, Network, QrCode, Siren } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useDemoUser } from "@/features/auth/hooks/useDemoUser";
 import { useNotifications } from "@/features/notifications/context/NotificationContext";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 
 function SectionCard({ title, action, className = "", children }) {
   return (
-    <Card className={`min-w-0 border bg-surface shadow-none ${className}`}>
+    <Card className={`min-w-0 rounded-2xl border border-border/80 bg-surface/95 shadow-[var(--elevation-small)] transition-all duration-200 hover:shadow-[var(--elevation-medium)] ${className}`}>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-section font-semibold">{title}</h2>
@@ -43,19 +43,28 @@ export function DashboardPage() {
 
   return (
     <main id="main-content" className="space-y-7">
-      <header className="space-y-2">
-        <p className="text-caption font-semibold text-brand-accent-foreground">{t("eyebrow")}</p>
-        <p className="text-nav text-muted-foreground">{t("greeting", { name: user?.firstName || "Demo" })}</p>
-        <h1 className="text-page font-bold">{t("title")}</h1>
-        <p className="max-w-2xl text-body text-muted-foreground">{t("description")}</p>
-        <p className="text-caption text-muted-foreground">{t("demoNotice")}</p>
+      <header className="heirloom-hero-surface rounded-2xl border border-border/80 p-6 sm:p-7">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-caption font-semibold tracking-wide text-brand-accent-foreground">{t("eyebrow")}</p>
+            <p className="text-nav text-muted-foreground">{t("greeting", { name: user?.firstName || "Demo" })}</p>
+            <h1 className="text-page font-bold">{t("title")}</h1>
+            <p className="max-w-2xl text-body text-muted-foreground">{t("description")}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm"><Link href="/family-tree"><Network aria-hidden="true" className="size-4" />{nav("familyTree")}</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link href="/emergency-bridge"><QrCode aria-hidden="true" className="size-4" />{nav("emergencyBridge")}</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link href="/memorial"><BookHeart aria-hidden="true" className="size-4" />{nav("memorial")}</Link></Button>
+          </div>
+        </div>
+        <p className="mt-3 text-timestamp text-muted-foreground/85">{t("demoNotice")}</p>
       </header>
       <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
         <SectionCard title={t("attention")} className="xl:col-span-2" action={<SmallLink href="/notifications">{t("viewNotifications")}</SmallLink>}>
           <p className="text-caption text-muted-foreground">{t("attentionDescription")}</p>
           {pending.length ? <div className="grid gap-3 sm:grid-cols-2">
             {pending.slice(0, 4).map((item) => (
-              <div key={item.id} className={`rounded-md border p-4 ${item.important ? "border-emergency bg-emergency-soft" : "bg-secondary-surface"}`}>
+              <div key={item.id} className={`rounded-xl border p-4 transition-colors ${item.important ? "border-emergency/50 bg-emergency-soft" : "bg-secondary-surface/75 hover:bg-secondary-surface"}`}>
                 <p className="text-nav font-semibold">{notificationTitle(item)}</p>
                 <p className="mt-1 text-caption text-muted-foreground">{notificationDescription(item)}</p>
                 <p className={`mt-2 text-timestamp font-semibold ${item.important ? "text-emergency" : "text-primary"}`}>{item.important ? t("urgent") : t("pending")}</p>
@@ -123,6 +132,8 @@ export function DashboardPage() {
             <Button asChild variant="secondary"><Link href="/family-tree"><Network aria-hidden="true" className="size-4" />{t("quickTree")}</Link></Button>
             <Button asChild variant="secondary"><Link href="/family-care"><HeartHandshake aria-hidden="true" className="size-4" />{t("quickCare")}</Link></Button>
             <Button asChild variant="secondary"><Link href="/events"><CalendarDays aria-hidden="true" className="size-4" />{t("quickEvent")}</Link></Button>
+            <Button asChild variant="secondary"><Link href="/emergency-bridge"><QrCode aria-hidden="true" className="size-4" />{nav("emergencyBridge")}</Link></Button>
+            <Button asChild variant="secondary"><Link href="/memorial"><BookHeart aria-hidden="true" className="size-4" />{nav("memorial")}</Link></Button>
           </div>
         </SectionCard>
       </div>

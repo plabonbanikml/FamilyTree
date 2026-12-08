@@ -15,8 +15,8 @@ export const APP_NAVIGATION_GROUPS = [
   ] },
   { key: "careSupport", items: [
     { key: "emergency", href: "/emergency", icon: ShieldAlert },
-    { key: "familyCare", href: "/family-care", icon: HeartHandshake },
     { key: "emergencyBridge", href: "/emergency-bridge", icon: QrCode },
+    { key: "familyCare", href: "/family-care", icon: HeartHandshake },
   ] },
   { key: "legacy", items: [
     { key: "deathVault", href: "/death-vault", icon: Archive },

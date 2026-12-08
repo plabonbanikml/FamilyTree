@@ -33,22 +33,22 @@ export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAtte
   }
 
   return (
-    <div className={cn("flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground", className)}>
-      <div className={cn("flex min-h-[var(--topbar-height)] items-center border-b border-sidebar-border px-4", collapsed && "justify-center px-2")}>
+    <div className={cn("flex h-full min-h-0 flex-col bg-sidebar/90 text-sidebar-foreground backdrop-blur-md", className)}>
+      <div className={cn("flex min-h-[var(--topbar-height)] items-center border-b border-sidebar-border/70 px-4", collapsed && "justify-center px-2")}>
         <Brand compact={collapsed} />
       </div>
-      <nav aria-label={shell("sidebarNav")} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3">
+      <nav aria-label={shell("sidebarNav")} className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-3 py-3.5">
         {APP_NAVIGATION_GROUPS.map((group) => (
-          <div key={group.key} className="space-y-1">
-            {!collapsed && <p className="px-3 pb-1 pt-2 text-timestamp font-semibold text-muted-foreground">{t(group.key)}</p>}
+          <div key={group.key} className="space-y-0.5">
+            {!collapsed && <p className="px-3 pb-1 pt-1.5 text-[0.7rem] font-semibold tracking-wider text-muted-foreground/80">{t(group.key)}</p>}
             {group.items.map(navItem)}
           </div>
         ))}
       </nav>
-      <div className="border-t p-3">
+      <div className="border-t border-sidebar-border/70 p-3">
         {navItem(SETTINGS_NAVIGATION)}
         {onToggle && (
-          <Button type="button" variant="ghost" className="mt-2 w-full" onClick={onToggle} aria-label={collapsed ? shell("expand") : shell("collapse")} aria-expanded={!collapsed}>
+          <Button type="button" variant="ghost" className="mt-2 w-full rounded-xl" onClick={onToggle} aria-label={collapsed ? shell("expand") : shell("collapse")} aria-expanded={!collapsed}>
             {collapsed ? <PanelLeftOpen aria-hidden="true" className="size-5" /> : <><PanelLeftClose aria-hidden="true" className="size-5" /><span>{shell("collapse")}</span></>}
           </Button>
         )}
@@ -63,10 +63,15 @@ function LinkItem({ href, onNavigate, active, collapsed, label, children }) {
   return (
     <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} aria-label={collapsed ? label : undefined}
       className={cn(
-        "flex min-h-11 w-full items-center gap-3 rounded-md border-l-2 px-3 text-nav font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-ring",
-        active ? "border-primary bg-sidebar-accent text-sidebar-accent-foreground" : "border-transparent",
+        "relative flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-nav font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-ring",
+        active
+          ? "bg-primary-soft/90 font-semibold text-primary shadow-xs ring-1 ring-primary/15"
+          : "text-sidebar-foreground/85 hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground",
         collapsed && "justify-center gap-1 px-1",
       )}>
+      {active && !collapsed && (
+        <span aria-hidden="true" className="absolute left-1.5 h-5 w-1 rounded-full bg-primary" />
+      )}
       {children}
     </Link>
   );

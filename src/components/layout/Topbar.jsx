@@ -26,7 +26,7 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
   const currentTitle = title || (pathname === "/notifications" ? nav("notifications") : current ? nav(current.key) : nav("home"));
 
   return (
-    <header className={`flex min-h-[var(--topbar-height)] items-center justify-between gap-2 border-b bg-surface px-4 md:px-6 ${preview ? "relative" : "sticky top-0 z-[var(--z-navigation)]"}`}>
+    <header className={`flex min-h-[var(--topbar-height)] items-center justify-between gap-2 border-b border-border/70 bg-surface/80 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-surface/75 md:px-6 ${preview ? "relative" : "sticky top-0 z-[var(--z-navigation)]"}`}>
       <div className="flex min-w-0 items-center gap-2">
         {!preview && (
           <Button type="button" variant="ghost" size="icon" className="hidden lg:inline-flex" onClick={onSidebarToggle} aria-label={collapsed ? t("expand") : t("collapse")} aria-expanded={!collapsed}>

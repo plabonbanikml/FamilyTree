@@ -70,13 +70,13 @@ export function RealDashboardPage() {
   }
 
   return <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-8">
-    <header className="space-y-2"><p className="text-caption font-semibold text-brand-accent-foreground">{t("eyebrow")}</p>
+    <header className="heirloom-hero-surface space-y-2 rounded-2xl border border-border/80 p-6 sm:p-7"><p className="text-caption font-semibold tracking-wide text-brand-accent-foreground">{t("eyebrow")}</p>
       <h1 className="text-page font-bold">{t("title")}</h1><p className="max-w-2xl text-body text-muted-foreground">{t("description")}</p></header>
     {(error || signedOut) && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive bg-card p-4"><p className="text-caption text-destructive">{t(signedOut ? "signedOut" : error)}</p>{signedOut ? <Button asChild size="sm"><Link href="/login">{t("signIn")}</Link></Button> : <Button type="button" size="sm" variant="outline" onClick={() => void refresh()}><RefreshCw aria-hidden="true" className="size-4" />{t("retry")}</Button>}</div>}
     {!summary && !error && <p role="status" className="rounded-xl border bg-card p-6 text-caption text-muted-foreground">{t("loading")}</p>}
     {summary && !signedOut && <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-5">
-        <Card className="border bg-card shadow-none"><CardContent className="space-y-5 p-6 sm:p-8"><div className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary"><Network aria-hidden="true" className="size-6" /></div>
+        <Card className="rounded-2xl border border-border/80 bg-card shadow-[var(--elevation-small)] transition-shadow duration-200 hover:shadow-[var(--elevation-medium)]"><CardContent className="space-y-5 p-6 sm:p-8"><div className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary"><Network aria-hidden="true" className="size-6" /></div>
           <div><p className="text-caption font-semibold text-brand-accent-foreground">{t("familyEyebrow")}</p><h2 lang={firstSpace?.lang} className="mt-1 text-section font-semibold">{firstSpace?.name || t("noFamilyTitle")}</h2><p className="mt-2 max-w-xl text-body text-muted-foreground">{t(firstSpace ? "familyDescription" : "noFamilyDescription")}</p></div>
           <div className="flex flex-wrap items-center gap-3"><Button asChild><Link href={firstSpace ? `/family-tree?space=${encodeURIComponent(firstSpace.id)}` : "/family-tree"}>{t(firstSpace ? "openTree" : "startAction")}<ArrowRight aria-hidden="true" className="size-4" /></Link></Button>{waiting > 0 && <p className="text-caption text-muted-foreground">{t("waitingApproval", { count: format.number(waiting) })}</p>}</div>
         </CardContent></Card>
