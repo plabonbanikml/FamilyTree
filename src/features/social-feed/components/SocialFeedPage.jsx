@@ -17,7 +17,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useDemoUser } from "@/features/auth/hooks/useDemoUser";
 import { useSocialFeed } from "@/features/social-feed/context/SocialFeedContext";
-import { InstagramStoriesBar } from "@/features/social-feed/components/InstagramStoriesBar";
+import { ActivePresenceBar } from "@/features/social-feed/components/ActivePresenceBar";
 import { PostComposer } from "@/features/social-feed/components/PostComposer";
 import { PostCard } from "@/features/social-feed/components/PostCard";
 import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
@@ -148,7 +148,7 @@ export function SocialFeedPage() {
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20.5rem]">
         {/* MAIN FEED COLUMN */}
         <div className="min-w-0 space-y-5">
-          <InstagramStoriesBar author={author} userTier={trust.tier} />
+          <ActivePresenceBar />
 
           <PostComposer
             author={author}

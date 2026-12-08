@@ -1643,6 +1643,14 @@
         "sunset": "Walking home before dusk — moments we always hold close.",
         "sofa": "Old family photograph found inside grandfather's album."
       }
+    },
+    "presence": {
+      "sectionLabel": "Active family and friends",
+      "title": "Active now ({count})",
+      "youActive": "You're active",
+      "youAway": "Status hidden",
+      "activeNow": "Active now",
+      "recent": "{time} ago"
     }
   },
   "EmergencyFeed": {
