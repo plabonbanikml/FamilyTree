@@ -9,7 +9,6 @@ import {
   MessagesSquare,
   Search,
   ShieldCheck,
-  Sparkles,
   UserCheck,
   UserMinus,
   UserPlus,
@@ -19,13 +18,8 @@ import {
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
-import {
-  VERIFIED_SUGGESTIONS,
-  computeTrustProfile,
-} from "@/features/social-feed/data/verifiedCircle";
+import { VERIFIED_SUGGESTIONS } from "@/features/social-feed/data/verifiedCircle";
 
 const INITIAL_INCOMING_REQUESTS = [
   {
@@ -35,7 +29,14 @@ const INITIAL_INCOMING_REQUESTS = [
     badge: "golden",
     points: 100,
     familyLabel: "Chowdhury Family",
-    mutualNoteKey: "incomingNote",
+  },
+  {
+    id: "req-2",
+    name: "Sajid Hossain",
+    avatar: "/images/family/Abul_hossain_1stgen.jpg",
+    badge: "blue",
+    points: 70,
+    familyLabel: "Hossain Family",
   },
 ];
 
@@ -43,7 +44,7 @@ const INITIAL_FRIENDS = [
   {
     id: "fr-1",
     name: "Tariq Mahmud",
-    avatar: "/images/family/Abul_hossain_1stgen.jpg",
+    avatar: "/images/family/Humayun_ahmed_gen3.jpg",
     badge: "golden",
     points: 100,
     familyLabel: "Mahmud Family",
@@ -56,6 +57,35 @@ const INITIAL_FRIENDS = [
     points: 70,
     familyLabel: "Karim Family",
   },
+  {
+    id: "fr-3",
+    name: "Amina Rahman",
+    avatar: "/images/family/Aysha_foyez_gen2.jpg",
+    badge: "golden",
+    points: 100,
+    familyLabel: "Rahman Family",
+  },
+];
+
+const EXTRA_SUGGESTIONS = [
+  {
+    id: "vs-anika",
+    name: "Anika Sultana",
+    avatar: "/images/family/Shawon gen3.png",
+    badge: "golden",
+    points: 100,
+    familyLabel: "Sultana Family",
+    verifiedFamilyMembers: [],
+  },
+  {
+    id: "vs-nasir",
+    name: "Nasir Uddin",
+    avatar: "/images/family/Ajimuddin_ahmed_1stgen.jpg",
+    badge: "blue",
+    points: 70,
+    familyLabel: "Uddin Family",
+    verifiedFamilyMembers: [],
+  },
 ];
 
 export function FriendsPage() {
@@ -63,23 +93,20 @@ export function FriendsPage() {
   const sf = useTranslations("SocialFeed");
   const nav = useTranslations("AppNav");
 
-  const [tab, setTab] = useState("suggestions");
+  const [section, setSection] = useState("all");
   const [query, setQuery] = useState("");
   const [badgeFilter, setBadgeFilter] = useState("all");
-  const [trustState, setTrustState] = useState({
-    profileComplete: true,
-    kycVerified: true,
-    vaultActive: false,
-  });
 
   const [friends, setFriends] = useState(INITIAL_FRIENDS);
   const [incoming, setIncoming] = useState(INITIAL_INCOMING_REQUESTS);
   const [connectedIds, setConnectedIds] = useState([]);
+  const [dismissedIds, setDismissedIds] = useState([]);
 
-  const trust = useMemo(() => computeTrustProfile(trustState), [trustState]);
-
-  const suggestionPool = useMemo(() => {
-    const base = VERIFIED_SUGGESTIONS.map((p) => ({ ...p, via: null }));
+  const allSuggestions = useMemo(() => {
+    const base = [...VERIFIED_SUGGESTIONS, ...EXTRA_SUGGESTIONS].map((p) => ({
+      ...p,
+      via: null,
+    }));
     const mutual = [];
     for (const p of VERIFIED_SUGGESTIONS) {
       if (connectedIds.includes(p.id)) {
@@ -88,14 +115,23 @@ export function FriendsPage() {
         }
       }
     }
-    const all = [...base, ...mutual];
     const q = query.trim().toLowerCase();
-    return all.filter((person) => {
+    return [...base, ...mutual].filter((person) => {
+      if (dismissedIds.includes(person.id)) return false;
       if (badgeFilter !== "all" && person.badge !== badgeFilter) return false;
       if (!q) return true;
       return `${person.name} ${person.familyLabel}`.toLowerCase().includes(q);
     });
-  }, [connectedIds, badgeFilter, query]);
+  }, [connectedIds, dismissedIds, badgeFilter, query]);
+
+  const filteredFriends = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return friends.filter((f) => {
+      if (badgeFilter !== "all" && f.badge !== badgeFilter) return false;
+      if (!q) return true;
+      return `${f.name} ${f.familyLabel}`.toLowerCase().includes(q);
+    });
+  }, [friends, badgeFilter, query]);
 
   function handleConnect(person) {
     if (connectedIds.includes(person.id)) return;
@@ -125,323 +161,283 @@ export function FriendsPage() {
 
   return (
     <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-10">
-      {/* Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-caption font-semibold text-brand-accent-foreground">
-            {t("eyebrow")}
-          </p>
-          <h1 className="mt-1 text-page font-bold">{t("title")}</h1>
-          <p className="mt-1.5 max-w-2xl text-body text-muted-foreground">
-            {t("description")}
-          </p>
-        </div>
+      <h1 className="sr-only">{t("title")}</h1>
 
-        <Button asChild variant="outline" size="sm" className="rounded-xl">
-          <Link href="/social-feed">{nav("socialFeed")}</Link>
-        </Button>
-      </header>
-
-      {/* Strict Social-Feed-Only Privacy Boundary Banner */}
-      <p className="rounded-2xl border border-primary/20 bg-primary-soft/50 px-4 py-3 text-caption text-foreground">
-        <ShieldCheck
-          aria-hidden="true"
-          className="mr-2 inline size-4 text-primary"
-        />
-        {t("boundaryNotice")}
-      </p>
-
-      {/* Your Verification & Trust Points Strip */}
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-card-heading font-semibold">
-              {sf("trust.yourStatusTitle")}
-              {trust.tier !== "unverified" ? (
-                <VerifiedBadge tier={trust.tier} showLabel />
-              ) : (
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-timestamp font-medium text-muted-foreground">
-                  {sf("trust.unverifiedBadge")}
-                </span>
-              )}
-            </h2>
-            <p className="mt-1 text-caption text-muted-foreground">
-              {trust.discoverableInFeed
-                ? sf("trust.eligibleNote")
-                : sf("trust.notEligibleNote")}
-            </p>
-          </div>
-          <span className="text-nav font-bold text-primary">
-            {trust.points} / 100 pts
-          </span>
-        </div>
-
-        <Progress value={trust.points} className="mt-3 h-2" />
-
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+      {/* Sleek Top Control Strip: Tabs + Badge Filter + Search + Privacy Pill */}
+      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { key: "profileComplete", labelKey: "trust.stepProfile", pts: "+25" },
-            { key: "kycVerified", labelKey: "trust.stepKyc", pts: "+45" },
-            { key: "vaultActive", labelKey: "trust.stepVault", pts: "+30" },
-          ].map((step) => (
-            <label
-              key={step.key}
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/80 bg-background/60 px-3.5 py-2.5 text-caption"
+            { key: "all", label: t("tabs.suggestions") },
+            { key: "requests", label: t("tabs.requests", { count: incoming.length }) },
+            { key: "myFriends", label: t("tabs.myFriends", { count: friends.length }) },
+          ].map((item) => (
+            <Button
+              key={item.key}
+              type="button"
+              size="sm"
+              variant={section === item.key ? "default" : "ghost"}
+              className="h-9 rounded-xl px-3.5 text-caption"
+              onClick={() => setSection(item.key)}
             >
-              <span className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={trustState[step.key]}
-                  onChange={(e) =>
-                    setTrustState((c) => ({ ...c, [step.key]: e.target.checked }))
-                  }
-                />
-                <span className="font-medium text-foreground">
-                  {sf(step.labelKey)}
-                </span>
-              </span>
-              <span className="font-semibold text-primary">{step.pts}</span>
-            </label>
+              {item.label}
+            </Button>
           ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            {["all", "golden", "blue"].map((key) => (
+              <Button
+                key={key}
+                type="button"
+                size="sm"
+                variant={badgeFilter === key ? "secondary" : "ghost"}
+                className="h-8 rounded-full px-3 text-timestamp"
+                onClick={() => setBadgeFilter(key)}
+              >
+                {t(`filters.${key}`)}
+              </Button>
+            ))}
+          </div>
+
+          <label className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
+            <Search
+              aria-hidden="true"
+              className="absolute left-3 top-2.5 size-4 text-muted-foreground"
+            />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchPlaceholder")}
+              className="h-9 rounded-full bg-secondary-surface/80 pl-9 text-caption"
+            />
+          </label>
         </div>
       </section>
 
-      {/* Main 3 Tabs */}
-      <Tabs value={tab} onValueChange={setTab}>
-        <div className="overflow-x-auto">
-          <TabsList className="w-max">
-            <TabsTrigger value="suggestions">
-              <Sparkles aria-hidden="true" className="mr-1.5 size-4" />
-              {t("tabs.suggestions")}
-            </TabsTrigger>
-            <TabsTrigger value="requests">
-              <UserPlus aria-hidden="true" className="mr-1.5 size-4" />
+      {/* Quiet 1-Line Social-Feed-Only Boundary Note */}
+      <p className="flex items-center gap-2 px-1 text-timestamp text-muted-foreground">
+        <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
+        <span>{t("boundaryNotice")}</span>
+      </p>
+
+      {/* SECTION 1: INCOMING VERIFIED REQUESTS (Portrait Photo Grid) */}
+      {(section === "all" || section === "requests") && incoming.length > 0 && (
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-section font-semibold tracking-tight text-foreground">
               {t("tabs.requests", { count: incoming.length })}
-            </TabsTrigger>
-            <TabsTrigger value="myFriends">
-              <Users aria-hidden="true" className="mr-1.5 size-4" />
-              {t("tabs.myFriends", { count: friends.length })}
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
-        {/* TAB 1: VERIFIED SUGGESTIONS */}
-        <TabsContent value="suggestions" className="mt-5 space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap gap-1.5">
-              {["all", "golden", "blue"].map((key) => (
-                <Button
-                  key={key}
-                  type="button"
-                  size="sm"
-                  variant={badgeFilter === key ? "default" : "outline"}
-                  className="h-8 rounded-full px-3.5 text-caption"
-                  onClick={() => setBadgeFilter(key)}
-                >
-                  {t(`filters.${key}`)}
-                </Button>
-              ))}
-            </div>
-
-            <label className="relative sm:w-64">
-              <Search
-                aria-hidden="true"
-                className="absolute left-3 top-2.5 size-4 text-muted-foreground"
-              />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("searchPlaceholder")}
-                aria-label={t("searchPlaceholder")}
-                className="h-9 rounded-full bg-surface pl-9 text-caption"
-              />
-            </label>
+            </h2>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {suggestionPool.map((person) => {
-              const connected = connectedIds.includes(person.id);
-              return (
-                <article
-                  key={person.id}
-                  className="flex flex-col justify-between rounded-2xl border border-border bg-card p-4 shadow-xs"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <div className="relative size-14 shrink-0 overflow-hidden rounded-full border border-border">
-                      <Image
-                        src={person.avatar}
-                        alt={person.name}
-                        fill
-                        sizes="56px"
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="truncate text-nav font-semibold">
-                          {person.name}
-                        </h3>
-                        <VerifiedBadge tier={person.badge} />
-                      </div>
-                      <p className="mt-0.5 text-caption text-muted-foreground">
-                        {person.familyLabel}
-                      </p>
-                      <p className="mt-1 text-timestamp font-medium text-primary">
-                        {person.via
-                          ? sf("trust.viaVerifiedFamily", { name: person.via })
-                          : `${person.points} pts · ${
-                              person.badge === "golden"
-                                ? sf("trust.goldenBadge")
-                                : sf("trust.blueBadge")
-                            }`}
-                      </p>
-                    </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {incoming.map((req) => (
+              <article
+                key={req.id}
+                className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md"
+              >
+                <div className="relative aspect-square w-full overflow-hidden bg-muted">
+                  <Image
+                    src={req.avatar}
+                    alt={req.name}
+                    fill
+                    sizes="(max-width: 640px) 50vw, 240px"
+                    className="object-cover"
+                  />
+                  <div className="absolute right-2 top-2 rounded-full bg-surface/90 p-0.5 shadow-xs backdrop-blur-xs">
+                    <VerifiedBadge tier={req.badge} />
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between p-3">
+                  <div>
+                    <h3 className="truncate text-nav font-semibold text-foreground">
+                      {req.name}
+                    </h3>
+                    <p className="truncate text-timestamp text-muted-foreground">
+                      {req.familyLabel} · {req.points} pts
+                    </p>
                   </div>
 
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={connected ? "secondary" : "default"}
-                    disabled={connected}
-                    onClick={() => handleConnect(person)}
-                    className={`mt-4 w-full rounded-xl ${
-                      connected ? "bg-success-soft text-success" : ""
-                    }`}
-                  >
-                    {connected ? (
-                      <Check aria-hidden="true" className="size-4" />
-                    ) : (
-                      <UserPlus aria-hidden="true" className="size-4" />
-                    )}
-                    {connected
-                      ? sf("trust.connectedInFeed")
-                      : sf("trust.connectFeedOnly")}
-                  </Button>
-                </article>
-              );
-            })}
-          </div>
-        </TabsContent>
-
-        {/* TAB 2: INCOMING REQUESTS */}
-        <TabsContent value="requests" className="mt-5">
-          {incoming.length ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {incoming.map((req) => (
-                <article
-                  key={req.id}
-                  className="rounded-2xl border border-border bg-card p-4 shadow-xs"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <div className="relative size-14 shrink-0 overflow-hidden rounded-full border border-border">
-                      <Image
-                        src={req.avatar}
-                        alt={req.name}
-                        fill
-                        sizes="56px"
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="truncate text-nav font-semibold">
-                          {req.name}
-                        </h3>
-                        <VerifiedBadge tier={req.badge} />
-                      </div>
-                      <p className="text-caption text-muted-foreground">
-                        {req.familyLabel}
-                      </p>
-                      <p className="mt-1 text-timestamp text-muted-foreground">
-                        {t(req.mutualNoteKey)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex gap-2">
+                  <div className="mt-3 space-y-1.5">
                     <Button
                       type="button"
                       size="sm"
-                      className="flex-1 rounded-xl"
+                      className="h-9 w-full rounded-xl text-caption font-semibold"
                       onClick={() => handleAcceptRequest(req)}
                     >
-                      <UserCheck aria-hidden="true" className="size-4" />
+                      <UserCheck aria-hidden="true" className="size-3.5" />
                       {t("accept")}
                     </Button>
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
-                      className="flex-1 rounded-xl"
+                      variant="secondary"
+                      className="h-8 w-full rounded-xl text-caption"
                       onClick={() => handleDeclineRequest(req.id)}
                     >
-                      <X aria-hidden="true" className="size-4" />
+                      <X aria-hidden="true" className="size-3.5" />
                       {t("decline")}
                     </Button>
                   </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed bg-card p-10 text-center text-caption text-muted-foreground">
-              {t("noRequests")}
-            </div>
-          )}
-        </TabsContent>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
-        {/* TAB 3: MY VERIFIED FRIENDS */}
-        <TabsContent value="myFriends" className="mt-5">
-          {friends.length ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {friends.map((friend) => (
+      {/* SECTION 2: VERIFIED SUGGESTIONS (Portrait Photo Grid) */}
+      {section === "all" && (
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-section font-semibold tracking-tight text-foreground">
+              {t("tabs.suggestions")}
+            </h2>
+            <VerifiedBadge tier="blue" showLabel />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {allSuggestions.map((person) => {
+              const connected = connectedIds.includes(person.id);
+              return (
                 <article
-                  key={friend.id}
-                  className="flex flex-col justify-between rounded-2xl border border-border bg-card p-4 shadow-xs"
+                  key={person.id}
+                  className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="relative size-12 shrink-0 overflow-hidden rounded-full border border-border">
-                      <Image
-                        src={friend.avatar}
-                        alt={friend.name}
-                        fill
-                        sizes="48px"
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="truncate text-nav font-semibold">
-                          {friend.name}
-                        </h3>
-                        <VerifiedBadge tier={friend.badge} />
-                      </div>
-                      <p className="text-caption text-muted-foreground">
-                        {friend.familyLabel} · {t("feedOnlyTag")}
-                      </p>
+                  <div className="relative aspect-square w-full overflow-hidden bg-muted">
+                    <Image
+                      src={person.avatar}
+                      alt={person.name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, 240px"
+                      className="object-cover"
+                    />
+                    <div className="absolute right-2 top-2 rounded-full bg-surface/90 p-0.5 shadow-xs backdrop-blur-xs">
+                      <VerifiedBadge tier={person.badge} />
                     </div>
                   </div>
 
-                  <div className="mt-4 flex gap-2">
-                    <Button
-                      asChild
-                      size="sm"
-                      variant="outline"
-                      className="flex-1 rounded-xl"
-                    >
-                      <Link href="/messages">
-                        <MessagesSquare aria-hidden="true" className="size-3.5" />
-                        {nav("messages")}
-                      </Link>
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleRemoveFriend(friend.id)}
-                      aria-label={t("removeFriend", { name: friend.name })}
-                    >
-                      <UserMinus aria-hidden="true" className="size-4 text-muted-foreground" />
-                    </Button>
+                  <div className="flex flex-1 flex-col justify-between p-3">
+                    <div>
+                      <h3 className="truncate text-nav font-semibold text-foreground">
+                        {person.name}
+                      </h3>
+                      <p className="truncate text-timestamp text-muted-foreground">
+                        {person.via
+                          ? sf("trust.viaVerifiedFamily", { name: person.via })
+                          : `${person.familyLabel} · ${person.points} pts`}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 space-y-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={connected ? "secondary" : "default"}
+                        disabled={connected}
+                        onClick={() => handleConnect(person)}
+                        className={`h-9 w-full rounded-xl text-caption font-semibold ${
+                          connected ? "bg-success-soft text-success" : ""
+                        }`}
+                      >
+                        {connected ? (
+                          <Check aria-hidden="true" className="size-3.5" />
+                        ) : (
+                          <UserPlus aria-hidden="true" className="size-3.5" />
+                        )}
+                        {connected
+                          ? sf("trust.connectedInFeed")
+                          : sf("trust.connectFeedOnly")}
+                      </Button>
+
+                      {!connected && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          className="h-8 w-full rounded-xl text-caption"
+                          onClick={() =>
+                            setDismissedIds((all) => [...all, person.id])
+                          }
+                        >
+                          {t("decline")}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* SECTION 3: MY VERIFIED FRIENDS */}
+      {section === "myFriends" && (
+        <section className="space-y-3.5">
+          <h2 className="flex items-center gap-2 text-section font-semibold tracking-tight text-foreground">
+            <Users aria-hidden="true" className="size-5 text-primary" />
+            {t("tabs.myFriends", { count: filteredFriends.length })}
+          </h2>
+
+          {filteredFriends.length ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {filteredFriends.map((friend) => (
+                <article
+                  key={friend.id}
+                  className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md"
+                >
+                  <div className="relative aspect-square w-full overflow-hidden bg-muted">
+                    <Image
+                      src={friend.avatar}
+                      alt={friend.name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, 240px"
+                      className="object-cover"
+                    />
+                    <div className="absolute right-2 top-2 rounded-full bg-surface/90 p-0.5 shadow-xs backdrop-blur-xs">
+                      <VerifiedBadge tier={friend.badge} />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-1 flex-col justify-between p-3">
+                    <div>
+                      <h3 className="truncate text-nav font-semibold text-foreground">
+                        {friend.name}
+                      </h3>
+                      <p className="truncate text-timestamp text-muted-foreground">
+                        {friend.familyLabel} · {t("feedOnlyTag")}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 flex gap-1.5">
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-8 flex-1 rounded-xl text-caption"
+                      >
+                        <Link href="/messages">
+                          <MessagesSquare aria-hidden="true" className="size-3.5" />
+                          {nav("messages")}
+                        </Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-8 rounded-xl"
+                        onClick={() => handleRemoveFriend(friend.id)}
+                        aria-label={t("removeFriend", { name: friend.name })}
+                      >
+                        <UserMinus
+                          aria-hidden="true"
+                          className="size-4 text-muted-foreground"
+                        />
+                      </Button>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -451,8 +447,8 @@ export function FriendsPage() {
               {t("noFriends")}
             </div>
           )}
-        </TabsContent>
-      </Tabs>
+        </section>
+      )}
     </main>
   );
 }

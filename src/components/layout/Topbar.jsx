@@ -139,9 +139,9 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
         )}
       </div>
 
-      {/* Centered App Icon Dock */}
+      {/* Centered App Icon Dock (shown on wide desktop so title never truncates) */}
       {!preview && (
-        <nav aria-label={t("sidebarNav")} className="hidden items-center gap-1 xl:flex">
+        <nav aria-label={t("sidebarNav")} className="hidden items-center gap-1 2xl:flex">
           {TOPBAR_QUICK_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = pathname === tab.href;
