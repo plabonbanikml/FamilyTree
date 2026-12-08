@@ -8,29 +8,11 @@ import {
   Bookmark,
   BookmarkCheck,
   Heart,
-  Mail,
-  MailOpen,
   SendHorizontal,
   Sparkles,
-  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 const makeId = (prefix) =>
   `${prefix}-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2, 9)}`;
@@ -56,14 +38,11 @@ const INITIAL_THREADS = [
       },
       {
         id: "m-2",
-        type: "letter",
+        type: "text",
         from: "them",
         sender: "Mariam Begum",
         time: "9:20 AM",
-        occasionKey: "living.occasions.blessing",
-        title: "A prayer for your exam week",
-        body: "Whenever you feel tired or anxious, remember that your whole family is proud of your effort—not just the grades. May peace and clarity stay with you.",
-        opened: false,
+        body: "Whenever you feel tired during exam week, remember that your whole family is proud of your effort.",
         keepsake: false,
       },
     ],
@@ -136,14 +115,11 @@ const INITIAL_THREADS = [
       },
       {
         id: "m-7",
-        type: "letter",
+        type: "text",
         from: "them",
         sender: "Tariq Rahman",
         time: "10:12 AM",
-        occasionKey: "living.occasions.eid",
-        title: "Eid Gathering Plan & Invitation",
-        body: "Let's all gather by 10 AM on Eid morning on the rooftop for tea, photos, and stories with the elders.",
-        opened: false,
+        body: "Let's all gather by 7 PM on Friday evening on the rooftop for tea and dinner together.",
         keepsake: false,
       },
     ],
@@ -178,11 +154,6 @@ export function MessagingPage() {
   const [activeId, setActiveId] = useState(INITIAL_THREADS[0].id);
   const [draft, setDraft] = useState("");
   const [showKeepsakesOnly, setShowKeepsakesOnly] = useState(false);
-
-  const [letterOpen, setLetterOpen] = useState(false);
-  const [letterOccasion, setLetterOccasion] = useState("blessing");
-  const [letterTitle, setLetterTitle] = useState("");
-  const [letterBody, setLetterBody] = useState("");
 
   const visibleThreads = useMemo(
     () =>
@@ -250,42 +221,8 @@ export function MessagingPage() {
       time: t("living.justNow"),
       kind,
     });
-    toast.success(t(`living.gestures.${kind}Sent`, { name: activeThread.shortName }));
-  }
-
-  function handleSendLetter(event) {
-    event.preventDefault();
-    if (!letterTitle.trim() || !letterBody.trim()) return;
-    appendMessage({
-      id: makeId("letter"),
-      type: "letter",
-      from: "me",
-      sender: "Demo",
-      time: t("living.justNow"),
-      occasionKey: `living.occasions.${letterOccasion}`,
-      title: letterTitle.trim(),
-      body: letterBody.trim(),
-      opened: false,
-      keepsake: true,
-    });
-    setLetterTitle("");
-    setLetterBody("");
-    setLetterOpen(false);
-    toast.success(t("living.letterSealedToast"));
-  }
-
-  function openSealedLetter(messageId) {
-    setThreads((all) =>
-      all.map((item) =>
-        item.id === activeThread.id
-          ? {
-              ...item,
-              messages: item.messages.map((m) =>
-                m.id === messageId ? { ...m, opened: true } : m
-              ),
-            }
-          : item
-      )
+    toast.success(
+      t(`living.gestures.${kind}Sent`, { name: activeThread.shortName })
     );
   }
 
@@ -309,7 +246,7 @@ export function MessagingPage() {
     <main id="main-content" className="mx-auto max-w-5xl space-y-5 pb-10">
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* 1. TOP FAMILY PORTRAIT DOCK (Zero boring left chat list!) */}
+      {/* 1. TOP FAMILY PORTRAIT DOCK */}
       <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -369,7 +306,9 @@ export function MessagingPage() {
                 <div className="w-full">
                   <p
                     className={`truncate text-caption ${
-                      active ? "font-bold text-primary" : "font-medium text-foreground"
+                      active
+                        ? "font-bold text-primary"
+                        : "font-medium text-foreground"
                     }`}
                   >
                     {person.shortName}
@@ -384,9 +323,8 @@ export function MessagingPage() {
         </div>
       </section>
 
-      {/* 2. FULL-WIDTH LIVING LETTERS & CONVERSATION CANVAS */}
-      <section className="flex min-h-[30rem] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
-        {/* Conversation Header */}
+      {/* 2. CLEAN CONVERSATION CANVAS */}
+      <section className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-5 py-3.5">
           <div className="flex items-center gap-3">
             <div className="relative size-10 overflow-hidden rounded-full border border-border">
@@ -408,31 +346,18 @@ export function MessagingPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={showKeepsakesOnly ? "secondary" : "outline"}
-              className="h-9 rounded-xl text-caption"
-              onClick={() => setShowKeepsakesOnly((v) => !v)}
-            >
-              <Bookmark className="size-3.5 text-brand-accent-foreground" />
-              {t("living.keepsakesCount", { count: keepsakeCount })}
-            </Button>
-
-            <Button
-              type="button"
-              size="sm"
-              className="h-9 rounded-xl text-caption"
-              onClick={() => setLetterOpen(true)}
-            >
-              <Mail aria-hidden="true" className="size-3.5" />
-              {t("living.sealLetterButton")}
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={showKeepsakesOnly ? "secondary" : "outline"}
+            className="h-9 rounded-xl text-caption"
+            onClick={() => setShowKeepsakesOnly((v) => !v)}
+          >
+            <Bookmark className="size-3.5 text-brand-accent-foreground" />
+            {t("living.keepsakesCount", { count: keepsakeCount })}
+          </Button>
         </header>
 
-        {/* Warm Open Messages Canvas */}
         <div className="flex-1 space-y-4 overflow-y-auto bg-background/45 p-5">
           {shownMessages.length === 0 ? (
             <div className="rounded-xl border border-dashed bg-surface p-8 text-center text-caption text-muted-foreground">
@@ -445,9 +370,15 @@ export function MessagingPage() {
                   <div key={msg.id} className="flex justify-center">
                     <span className="inline-flex items-center gap-2 rounded-full border border-brand-accent/35 bg-brand-accent-soft/80 px-4 py-1.5 text-caption font-medium text-foreground">
                       {msg.kind === "blessing" ? (
-                        <Sparkles aria-hidden="true" className="size-3.5 text-brand-accent-foreground" />
+                        <Sparkles
+                          aria-hidden="true"
+                          className="size-3.5 text-brand-accent-foreground"
+                        />
                       ) : (
-                        <Heart aria-hidden="true" className="size-3.5 fill-rose-500 text-rose-500" />
+                        <Heart
+                          aria-hidden="true"
+                          className="size-3.5 fill-rose-500 text-rose-500"
+                        />
                       )}
                       {t(`living.gestures.${msg.kind}Line`, {
                         sender: msg.sender,
@@ -456,74 +387,6 @@ export function MessagingPage() {
                         · {msg.time}
                       </span>
                     </span>
-                  </div>
-                );
-              }
-
-              if (msg.type === "letter") {
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex ${msg.from === "me" ? "justify-end" : "justify-start"}`}
-                  >
-                    <article className="w-full max-w-md overflow-hidden rounded-2xl border border-brand-accent/45 bg-gradient-to-br from-surface via-brand-accent-soft/35 to-primary-soft/25 p-5 shadow-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-accent-soft px-2.5 py-0.5 text-[0.7rem] font-semibold text-brand-accent-foreground">
-                          {msg.opened ? (
-                            <MailOpen aria-hidden="true" className="size-3" />
-                          ) : (
-                            <Mail aria-hidden="true" className="size-3" />
-                          )}
-                          {t(msg.occasionKey)}
-                        </span>
-                        <span className="text-timestamp text-muted-foreground">
-                          {msg.sender} · {msg.time}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-3 text-card-heading font-semibold text-foreground">
-                        {msg.title}
-                      </h3>
-
-                      {msg.opened ? (
-                        <div className="mt-2.5 space-y-3 border-t border-brand-accent/25 pt-3">
-                          <p className="text-body leading-relaxed text-foreground/95">
-                            {msg.body}
-                          </p>
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => toggleKeepsake(msg.id)}
-                              className="inline-flex items-center gap-1 text-timestamp font-medium text-brand-accent-foreground hover:underline"
-                            >
-                              {msg.keepsake ? (
-                                <BookmarkCheck aria-hidden="true" className="size-3.5" />
-                              ) : (
-                                <Bookmark aria-hidden="true" className="size-3.5" />
-                              )}
-                              {msg.keepsake
-                                ? t("living.savedKeepsake")
-                                : t("living.saveKeepsake")}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-dashed border-brand-accent/45 bg-surface/80 px-3.5 py-3">
-                          <p className="text-caption text-muted-foreground">
-                            {t("living.sealedHint")}
-                          </p>
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="shrink-0 rounded-xl"
-                            onClick={() => openSealedLetter(msg.id)}
-                          >
-                            <MailOpen aria-hidden="true" className="size-3.5" />
-                            {t("living.openSeal")}
-                          </Button>
-                        </div>
-                      )}
-                    </article>
                   </div>
                 );
               }
@@ -549,7 +412,9 @@ export function MessagingPage() {
                         {msg.time}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-body leading-relaxed">{msg.body}</p>
+                    <p className="mt-1.5 text-body leading-relaxed">
+                      {msg.body}
+                    </p>
                     <div className="mt-2 flex justify-end">
                       <button
                         type="button"
@@ -577,7 +442,6 @@ export function MessagingPage() {
           )}
         </div>
 
-        {/* Warm Composer with 1-Tap Gestures */}
         <footer className="border-t border-border/80 bg-surface p-4">
           <div className="mb-2.5 flex flex-wrap items-center gap-2">
             <Button
@@ -587,7 +451,10 @@ export function MessagingPage() {
               className="h-8 rounded-full px-3 text-timestamp"
               onClick={() => handleSendQuickGesture("blessing")}
             >
-              <Sparkles aria-hidden="true" className="size-3.5 text-brand-accent-foreground" />
+              <Sparkles
+                aria-hidden="true"
+                className="size-3.5 text-brand-accent-foreground"
+              />
               {t("living.gestures.sendBlessing")}
             </Button>
             <Button
@@ -599,16 +466,6 @@ export function MessagingPage() {
             >
               <Heart aria-hidden="true" className="size-3.5 text-rose-500" />
               {t("living.gestures.sendThinking")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8 rounded-full px-3 text-timestamp"
-              onClick={() => setLetterOpen(true)}
-            >
-              <Mail aria-hidden="true" className="size-3.5 text-primary" />
-              {t("living.sealLetterButton")}
             </Button>
           </div>
 
@@ -632,74 +489,6 @@ export function MessagingPage() {
           </form>
         </footer>
       </section>
-
-      {/* Seal a Living Letter Dialog */}
-      <Dialog open={letterOpen} onOpenChange={setLetterOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Mail aria-hidden="true" className="size-4 text-primary" />
-              {t("living.dialogTitle", { name: activeThread.shortName })}
-            </DialogTitle>
-            <DialogDescription>{t("living.dialogDesc")}</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSendLetter} className="space-y-3.5">
-            <label className="block text-caption font-medium">
-              {t("living.occasionLabel")}
-              <Select value={letterOccasion} onValueChange={setLetterOccasion}>
-                <SelectTrigger className="mt-1.5 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["blessing", "birthday", "eid", "gratitude"].map((key) => (
-                    <SelectItem key={key} value={key}>
-                      {t(`living.occasions.${key}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-
-            <label className="block text-caption font-medium">
-              {t("living.letterTitleLabel")}
-              <Input
-                className="mt-1.5"
-                value={letterTitle}
-                onChange={(e) => setLetterTitle(e.target.value)}
-                placeholder={t("living.letterTitlePlaceholder")}
-                required
-                maxLength={100}
-              />
-            </label>
-
-            <label className="block text-caption font-medium">
-              {t("living.letterBodyLabel")}
-              <Textarea
-                className="mt-1.5 min-h-28"
-                value={letterBody}
-                onChange={(e) => setLetterBody(e.target.value)}
-                placeholder={t("living.letterBodyPlaceholder")}
-                required
-                maxLength={1000}
-              />
-            </label>
-
-            <div className="flex justify-end gap-2 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setLetterOpen(false)}
-              >
-                {t("living.cancel")}
-              </Button>
-              <Button type="submit">
-                <Users aria-hidden="true" className="size-4" />
-                {t("living.sealAndSend")}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
     </main>
   );
 }
