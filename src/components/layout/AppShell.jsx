@@ -15,7 +15,7 @@ export function AppShell({ children, title, fullWidth = false, preview = false }
   return (
     <div data-testid="app-shell" className={cn("app-shell", preview && "app-shell-preview overflow-clip rounded-lg border")}
       style={{ "--sidebar-current-width": collapsed ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)" }}>
-      <aside className={cn("app-sidebar hidden border-r lg:block", !preview && "sticky top-0 h-svh overflow-y-auto")}>
+      <aside className={cn("app-sidebar hidden lg:block", !preview && "sticky top-0 h-svh overflow-y-auto")}>
         <Sidebar collapsed={collapsed} onToggle={preview ? () => setCollapsed(!collapsed) : undefined} emergencyAttention={emergencyAttention} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">

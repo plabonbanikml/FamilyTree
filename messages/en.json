@@ -1346,7 +1346,8 @@
     },
     "checkIn": {
       "cta": "Let family know I'm okay",
-      "done": "Checked in · Family can rest easy"
+      "done": "Checked in · Family can rest easy",
+      "postContent": "Just checking in to let everyone know I'm doing well today."
     },
     "pulse": {
       "emergency": "A family member has asked for urgent support right now.",
@@ -1367,6 +1368,50 @@
       "bridgeSubtitle": "3 family Emergency QR cards active — view, update, or print anytime",
       "legacyTitle": "Stories & Legacy · Digital Memorial & Vault",
       "legacySubtitle": "Preserve life chapters, notes, and heirloom wishes with consent"
+    },
+    "composer": {
+      "placeholder": "What's on your mind, {name}?",
+      "photo": "Photo / Memory",
+      "checkIn": "I'm okay",
+      "checkedIn": "Checked in",
+      "memory": "Life Archive",
+      "post": "Share with family",
+      "cancel": "Cancel",
+      "sharedPhotoFallback": "Shared a family moment."
+    },
+    "stories": {
+      "sectionLabel": "Family moments",
+      "create": "Create moment",
+      "festival": "Evening lights on the balcony with everyone home for the weekend.",
+      "garden": "Sunday tea in the courtyard garden — three generations talking together.",
+      "beach": "A quick family sunset walk by the water.",
+      "birthday": "Cutting the cake together and making wishes for the year ahead.",
+      "sunset": "Walking back home before dusk — quiet moments we never want to forget."
+    },
+    "feed": {
+      "familyOnly": "Family only",
+      "love": "Love",
+      "comment": "Comment",
+      "commentCount": "{count} comments",
+      "writeComment": "Write a warm comment...",
+      "sendComment": "Send comment"
+    },
+    "rightRail": {
+      "requestsTitle": "Family requests",
+      "requestMeta": "Wants to connect in your family tree",
+      "confirm": "Confirm",
+      "later": "Later",
+      "requestConfirmed": "Connected to your family circle.",
+      "requestDismissed": "Saved for later review.",
+      "specialDaysTitle": "Birthdays & Remembrance",
+      "contactsTitle": "Family circle"
+    },
+    "contacts": {
+      "sister": "Sister",
+      "father": "Father",
+      "grandmother": "Grandmother",
+      "cousin": "Cousin",
+      "uncle": "Uncle"
     }
   },
   "Placeholder": {

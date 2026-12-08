@@ -33,11 +33,11 @@ export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAtte
   }
 
   return (
-    <div className={cn("flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground", className)}>
-      <div className={cn("flex min-h-[var(--topbar-height)] items-center border-b border-sidebar-border/70 px-4", collapsed && "justify-center px-2")}>
+    <div className={cn("flex h-full min-h-0 flex-col bg-background text-sidebar-foreground", className)}>
+      <div className={cn("flex min-h-[var(--topbar-height)] items-center px-4", collapsed && "justify-center px-2")}>
         <Brand compact={collapsed} />
       </div>
-      <nav aria-label={shell("sidebarNav")} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3.5">
+      <nav aria-label={shell("sidebarNav")} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-2.5">
         {APP_NAVIGATION_GROUPS.map((group) => (
           <div key={group.key} className="space-y-0.5">
             {!collapsed && <p className="px-2.5 pb-1 pt-1 text-[0.68rem] font-medium tracking-[0.08em] text-muted-foreground/70">{t(group.key)}</p>}
@@ -45,7 +45,7 @@ export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAtte
           </div>
         ))}
       </nav>
-      <div className="border-t border-sidebar-border/70 p-3">
+      <div className="border-t border-border/60 p-3">
         {navItem(SETTINGS_NAVIGATION)}
         {onToggle && (
           <Button type="button" variant="ghost" className="mt-1.5 w-full rounded-lg" onClick={onToggle} aria-label={collapsed ? shell("expand") : shell("collapse")} aria-expanded={!collapsed}>
