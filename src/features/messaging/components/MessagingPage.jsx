@@ -11,6 +11,7 @@ import {
   Heart,
   Plus,
   Radio,
+  Search,
   SendHorizontal,
   Sparkles,
   Users,
@@ -215,6 +216,7 @@ export function MessagingPage() {
 
   const [threads, setThreads] = useState(INITIAL_THREADS);
   const [groupFilter, setGroupFilter] = useState("all");
+  const [peopleQuery, setPeopleQuery] = useState("");
   const [activeId, setActiveId] = useState(INITIAL_THREADS[0].id);
   const [draft, setDraft] = useState("");
   const [showKeepsakesOnly, setShowKeepsakesOnly] = useState(false);
@@ -226,15 +228,15 @@ export function MessagingPage() {
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
 
-  const peopleThreads = useMemo(
-    () =>
-      threads.filter((item) => {
-        if (item.group === "rooms" || item.group === "groups") return false;
-        if (groupFilter === "all") return true;
-        return item.group === groupFilter;
-      }),
-    [threads, groupFilter]
-  );
+  const peopleThreads = useMemo(() => {
+    const q = peopleQuery.trim().toLowerCase();
+    return threads.filter((item) => {
+      if (item.group === "rooms" || item.group === "groups") return false;
+      if (groupFilter !== "all" && item.group !== groupFilter) return false;
+      if (!q) return true;
+      return item.name.toLowerCase().includes(q);
+    });
+  }, [threads, groupFilter, peopleQuery]);
 
   const roomThreads = useMemo(
     () => threads.filter((item) => item.group === "rooms"),
@@ -411,79 +413,12 @@ export function MessagingPage() {
   }
 
   return (
-    <main id="main-content" className="mx-auto max-w-5xl space-y-5 pb-10">
+    <main id="main-content" className="mx-auto max-w-6xl space-y-5 pb-10">
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* 1. SEPARATED TOP DOCK: People Box | Live Rooms Box (+Rooms) | Groups Box (+Groups) */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
-        {/* BOX 1: PEOPLE (Everyone · Family · Friends) */}
-        <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-          <div className="flex flex-wrap items-center gap-1.5 pb-3">
-            {["all", "family", "friends"].map((key) => (
-              <Button
-                key={key}
-                type="button"
-                size="sm"
-                variant={groupFilter === key ? "default" : "ghost"}
-                className="h-7 rounded-full px-3 text-timestamp"
-                onClick={() => setGroupFilter(key)}
-              >
-                {t(`living.groups.${key}`)}
-              </Button>
-            ))}
-          </div>
-
-          <div className="flex items-start gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {peopleThreads.map((person) => {
-              const active = person.id === activeThread.id;
-              const hasUnread = person.unread > 0;
-              return (
-                <button
-                  key={person.id}
-                  type="button"
-                  onClick={() => selectThread(person.id)}
-                  className="group flex w-16 shrink-0 flex-col items-center gap-1 text-center"
-                >
-                  <div
-                    className={`relative rounded-full p-[2px] transition-transform duration-150 ${
-                      active
-                        ? "scale-105 bg-primary shadow-sm"
-                        : hasUnread
-                          ? "bg-gradient-to-tr from-[#c49a6c] to-[#67466f]"
-                          : "bg-border group-hover:bg-primary/40"
-                    }`}
-                  >
-                    <div className="relative size-12 overflow-hidden rounded-full border-2 border-surface bg-muted">
-                      <Image
-                        src={person.avatar}
-                        alt={person.name}
-                        fill
-                        sizes="48px"
-                        className="object-cover"
-                      />
-                    </div>
-                    {hasUnread && (
-                      <span className="absolute -right-0.5 -top-0.5 flex size-4.5 items-center justify-center rounded-full border-2 border-surface bg-[#c49a6c] text-[0.6rem] font-bold text-white">
-                        {person.unread}
-                      </span>
-                    )}
-                  </div>
-                  <p
-                    className={`w-full truncate text-[0.72rem] ${
-                      active
-                        ? "font-bold text-primary"
-                        : "font-medium text-foreground"
-                    }`}
-                  >
-                    {person.shortName}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* BOX 2: LIVE ROOMS (Cinema & Voice — Discord-style) */}
+      {/* 1. TOP STRIP: Live Rooms Box (+Rooms) & Groups Box (+Groups) */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {/* BOX 1: LIVE ROOMS (Cinema & Voice — Discord-style) */}
         <section className="rounded-2xl border border-emerald-500/25 bg-surface p-4 shadow-xs">
           <div className="flex items-center justify-between gap-2 pb-3">
             <span className="flex items-center gap-1.5 text-caption font-semibold text-foreground">
@@ -502,7 +437,7 @@ export function MessagingPage() {
             </Button>
           </div>
 
-          <div className="space-y-2">
+          <div className="flex gap-2.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {roomThreads.map((room) => {
               const active = room.id === activeThread.id;
               return (
@@ -510,7 +445,7 @@ export function MessagingPage() {
                   key={room.id}
                   type="button"
                   onClick={() => selectThread(room.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${
+                  className={`flex min-w-48 shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${
                     active
                       ? "border-emerald-600/50 bg-emerald-500/12 text-foreground shadow-xs"
                       : "border-border/80 bg-background/60 hover:border-emerald-500/35 hover:bg-emerald-500/5"
@@ -540,7 +475,7 @@ export function MessagingPage() {
           </div>
         </section>
 
-        {/* BOX 3: GROUPS (Family & Friends Group Chats) */}
+        {/* BOX 2: GROUPS (Family & Friends Group Chats) */}
         <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
           <div className="flex items-center justify-between gap-2 pb-3">
             <span className="flex items-center gap-1.5 text-caption font-semibold text-foreground">
@@ -559,7 +494,7 @@ export function MessagingPage() {
             </Button>
           </div>
 
-          <div className="space-y-2">
+          <div className="flex gap-2.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {groupThreads.map((grp) => {
               const active = grp.id === activeThread.id;
               return (
@@ -567,7 +502,7 @@ export function MessagingPage() {
                   key={grp.id}
                   type="button"
                   onClick={() => selectThread(grp.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${
+                  className={`flex min-w-48 shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${
                     active
                       ? "border-primary/45 bg-primary-soft/75 text-foreground shadow-xs"
                       : "border-border/80 bg-background/60 hover:border-primary/35 hover:bg-primary-soft/30"
@@ -602,15 +537,17 @@ export function MessagingPage() {
         </section>
       </div>
 
-      {/* 2. ACTIVE VIEW: Discord-style Live Room Stage OR Clean Family/Group Chat */}
-      {activeThread.isRoom ? (
-        <LiveRoomStage
-          key={activeThread.id}
-          room={activeThread}
-          onSendMessage={handleSendRoomMessage}
-        />
-      ) : (
-        <section className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
+      {/* 2. MAIN SPLIT: Left Chat / Live Room Stage + Right Scalable Chat Profiles Sidebar */}
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="min-w-0">
+          {activeThread.isRoom ? (
+            <LiveRoomStage
+              key={activeThread.id}
+              room={activeThread}
+              onSendMessage={handleSendRoomMessage}
+            />
+          ) : (
+            <section className="flex min-h-[30rem] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-5 py-3.5">
             <div className="flex items-center gap-3">
               <div className="relative size-10 overflow-hidden rounded-full border border-border">
@@ -775,7 +712,85 @@ export function MessagingPage() {
             </form>
           </footer>
         </section>
-      )}
+          )}
+        </div>
+
+        {/* RIGHT SIDEBAR: Scalable Scrollable Chat Profiles (Everyone · Family · Friends + Search) */}
+        <aside className="flex max-h-[34rem] flex-col rounded-2xl border border-border bg-surface p-4 shadow-xs lg:sticky lg:top-20">
+          <div className="flex flex-wrap items-center gap-1 pb-2.5">
+            {["all", "family", "friends"].map((key) => (
+              <Button
+                key={key}
+                type="button"
+                size="sm"
+                variant={groupFilter === key ? "default" : "ghost"}
+                className="h-7 rounded-full px-2.5 text-timestamp"
+                onClick={() => setGroupFilter(key)}
+              >
+                {t(`living.groups.${key}`)}
+              </Button>
+            ))}
+          </div>
+
+          <label className="relative mb-3 block">
+            <Search
+              aria-hidden="true"
+              className="absolute left-3 top-2.5 size-3.5 text-muted-foreground"
+            />
+            <Input
+              value={peopleQuery}
+              onChange={(e) => setPeopleQuery(e.target.value)}
+              placeholder={t("search")}
+              aria-label={t("search")}
+              className="h-8 rounded-full bg-secondary-surface/80 pl-8 text-timestamp"
+            />
+          </label>
+
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+            {peopleThreads.map((person) => {
+              const active = person.id === activeThread.id;
+              const lastMsg = person.messages.at(-1);
+              return (
+                <button
+                  key={person.id}
+                  type="button"
+                  onClick={() => selectThread(person.id)}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                    active
+                      ? "border-primary/40 bg-primary-soft/75 shadow-xs"
+                      : "border-transparent hover:bg-secondary-surface/75"
+                  }`}
+                >
+                  <div className="relative size-10 shrink-0 overflow-hidden rounded-full border border-border">
+                    <Image
+                      src={person.avatar}
+                      alt={person.name}
+                      fill
+                      sizes="40px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="truncate text-caption font-semibold text-foreground">
+                        {person.name}
+                      </p>
+                      {person.unread > 0 && (
+                        <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-[#c49a6c] text-[0.6rem] font-bold text-white">
+                          {person.unread}
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-[0.7rem] text-muted-foreground">
+                      {lastMsg?.body || t(person.relationKey)}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      </div>
 
       {/* + Rooms Dialog (Live Cinema / Voice Room) */}
       <Dialog open={roomDialogOpen} onOpenChange={setRoomDialogOpen}>
