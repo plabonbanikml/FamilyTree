@@ -8,8 +8,6 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  Pause,
-  Play,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -76,12 +74,11 @@ export function FamilyMomentsCarousel({ posts }) {
   // Start at 0 so incrementing `index` glides one card at a time to the LEFT seamlessly.
   const [index, setIndex] = useState(0);
   const [animate, setAnimate] = useState(true);
-  const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const trackRef = useRef(null);
 
   useEffect(() => {
-    if (paused || hovered || count <= 1) return undefined;
+    if (hovered || count <= 1) return undefined;
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -92,7 +89,7 @@ export function FamilyMomentsCarousel({ posts }) {
       setIndex((current) => (current >= count ? 1 : current + 1));
     }, 3400);
     return () => window.clearInterval(timer);
-  }, [paused, hovered, count]);
+  }, [hovered, count]);
 
   function handleTransitionEnd() {
     if (index >= count) {
@@ -137,21 +134,6 @@ export function FamilyMomentsCarousel({ posts }) {
         </h2>
 
         <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="size-8 rounded-lg"
-            onClick={() => setPaused((v) => !v)}
-            aria-label={paused ? t("feed.playCarousel") : t("feed.pauseCarousel")}
-            title={paused ? t("feed.playCarousel") : t("feed.pauseCarousel")}
-          >
-            {paused ? (
-              <Play aria-hidden="true" className="size-3.5" />
-            ) : (
-              <Pause aria-hidden="true" className="size-3.5" />
-            )}
-          </Button>
           <Button
             type="button"
             size="icon"
