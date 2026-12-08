@@ -33,8 +33,8 @@ export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAtte
   }
 
   return (
-    <div className={cn("flex h-full min-h-0 flex-col bg-background text-sidebar-foreground", className)}>
-      <div className={cn("flex min-h-[var(--topbar-height)] items-center px-4", collapsed && "justify-center px-2")}>
+    <div className={cn("flex h-full min-h-0 flex-col bg-surface text-sidebar-foreground", className)}>
+      <div className={cn("flex min-h-[var(--topbar-height)] items-center border-b border-border/80 px-4", collapsed && "justify-center px-2")}>
         <Brand compact={collapsed} />
       </div>
       <nav aria-label={shell("sidebarNav")} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-2.5">

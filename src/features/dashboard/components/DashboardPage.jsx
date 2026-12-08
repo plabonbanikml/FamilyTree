@@ -29,11 +29,11 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
 const FAMILY_CIRCLE = [
-  { id: "c1", name: "Amina Rahman", roleKey: "contacts.sister", avatar: "/images/family/Aysha_foyez_gen2.jpg" },
-  { id: "c2", name: "Tariq Rahman", roleKey: "contacts.father", avatar: "/images/family/Humayun_ahmed_gen3.jpg" },
-  { id: "c3", name: "Mariam Begum", roleKey: "contacts.grandmother", avatar: "/images/family/Fatemabegum_1stgen.jpg" },
-  { id: "c4", name: "Nuhash", roleKey: "contacts.cousin", avatar: "/images/family/Nuhash_humayun_gen4.png" },
-  { id: "c5", name: "Jalal Uddin", roleKey: "contacts.uncle", avatar: "/images/family/Muhammed_Zafar_Iqbal_gen3.jpg" },
+  { id: "c1", name: "Amina", avatar: "/images/family/Aysha_foyez_gen2.jpg" },
+  { id: "c2", name: "Tariq", avatar: "/images/family/Humayun_ahmed_gen3.jpg" },
+  { id: "c3", name: "Mariam", avatar: "/images/family/Fatemabegum_1stgen.jpg" },
+  { id: "c4", name: "Nuhash", avatar: "/images/family/Nuhash_humayun_gen4.png" },
+  { id: "c5", name: "Jalal", avatar: "/images/family/Muhammed_Zafar_Iqbal_gen3.jpg" },
 ];
 
 const POST_AVATARS = {
@@ -99,7 +99,6 @@ export function DashboardPage() {
     (item) => !completedCare[item.key]
   ).length;
 
-  // Always show up to 3 clean preview posts from Social Feed
   const previewPosts = [
     ...posts.slice(0, 3),
     ...(posts.length < 3 ? [THIRD_PREVIEW_POST] : []),
@@ -107,19 +106,19 @@ export function DashboardPage() {
 
   return (
     <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-10">
-      {/* ZONE 1: Warm Personal Greeting + 1-Tap Check-in + Dynamic Ambient Pulse */}
-      <header className="space-y-4">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="space-y-1">
+      {/* ROW 1: Crisp Header + 1-Tap Check-in + Clear Status Bar */}
+      <header className="space-y-3.5">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+          <div>
             <p className="text-timestamp font-medium text-muted-foreground">
               {todayLabel}
             </p>
-            <h1 className="text-page font-semibold tracking-tight text-foreground">
+            <h1 className="mt-0.5 text-page font-bold tracking-tight text-foreground">
               {t(`timeGreeting.${greetingKey}`, {
                 name: user?.firstName || "Demo",
               })}
             </h1>
-            <p className="max-w-xl text-body text-muted-foreground">
+            <p className="mt-1 text-caption text-muted-foreground">
               {t("warmSubtitle")}
             </p>
           </div>
@@ -128,10 +127,10 @@ export function DashboardPage() {
             type="button"
             variant={checkedIn ? "secondary" : "outline"}
             onClick={() => setCheckedIn((value) => !value)}
-            className={`min-h-10 rounded-xl px-4 transition-all ${
+            className={`min-h-10 shrink-0 rounded-xl px-4 font-medium ${
               checkedIn
-                ? "border-success/30 bg-success-soft text-success hover:bg-success-soft"
-                : "border-border bg-surface hover:border-primary/40 hover:bg-primary-soft/40"
+                ? "border border-success/35 bg-success-soft text-success hover:bg-success-soft"
+                : "border-border bg-surface text-foreground shadow-xs hover:border-primary/50 hover:bg-primary-soft/40"
             }`}
           >
             {checkedIn ? (
@@ -143,17 +142,17 @@ export function DashboardPage() {
           </Button>
         </div>
 
-        {/* 1-Line Ambient Peace-of-Mind Pulse */}
+        {/* High-Clarity 1-Line Status Strip */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-caption shadow-[0_1px_2px_rgba(38,33,42,0.05)] ${
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-caption ${
             emergency
-              ? "border border-emergency/25 bg-emergency-soft/75 text-foreground"
+              ? "border-emergency/40 bg-emergency-soft text-foreground"
               : remainingCareCount > 0
-                ? "bg-surface text-foreground"
-                : "border border-success/25 bg-success-soft/70 text-foreground"
+                ? "border-border bg-surface text-foreground"
+                : "border-success/35 bg-success-soft text-foreground"
           }`}
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 font-medium">
             <span
               aria-hidden="true"
               className={`size-2 shrink-0 rounded-full ${
@@ -175,7 +174,7 @@ export function DashboardPage() {
 
           <Link
             href={emergency ? "/emergency" : "/family-care"}
-            className={`inline-flex items-center gap-1 font-medium hover:underline ${
+            className={`inline-flex items-center gap-1 font-semibold hover:underline ${
               emergency ? "text-emergency" : "text-primary"
             }`}
           >
@@ -185,46 +184,40 @@ export function DashboardPage() {
         </div>
       </header>
 
-      {/* MAIN 2-COLUMN ORIGINAL FAMILYTREE LAYOUT (Clean Floating Cards + Open Right Rail) */}
-      <div className="grid min-w-0 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
-        {/* LEFT / MAIN COLUMN: Today's Care + 3-Post Social Feed Preview */}
-        <div className="min-w-0 space-y-6">
-          {/* Today's Care & Check-ins */}
-          <section className="rounded-2xl bg-surface p-5 shadow-[0_1px_3px_rgba(38,33,42,0.07)] sm:p-6">
+      {/* ROW 2: Balanced 2-Column Family Hub (Fits cleanly above the fold) */}
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        {/* Card A: Today's Care + Waiting for You */}
+        <section className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-5 shadow-xs">
+          <div>
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <HeartHandshake
-                  aria-hidden="true"
-                  className="size-4 text-primary"
-                />
-                <h2 className="text-card-heading font-semibold">
-                  {t("schedule")}
-                </h2>
-              </div>
+              <h2 className="flex items-center gap-2 text-card-heading font-semibold text-foreground">
+                <HeartHandshake aria-hidden="true" className="size-4 text-primary" />
+                {t("schedule")}
+              </h2>
               <Link
                 href="/family-care"
-                className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline"
+                className="inline-flex items-center gap-1 text-timestamp font-semibold text-primary hover:underline"
               >
                 {nav("familyCare")}
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
               </Link>
             </div>
 
-            <div className="mt-4 divide-y divide-border/70">
+            <div className="mt-3.5 divide-y divide-border/80">
               {DASHBOARD_SCHEDULE.map((item) => {
                 const done = Boolean(completedCare[item.key]);
                 return (
                   <div
                     key={item.key}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                   >
-                    <div className="flex min-w-0 items-start gap-3.5">
-                      <span className="w-16 shrink-0 pt-0.5 text-timestamp font-medium text-muted-foreground">
+                    <div className="flex min-w-0 items-baseline gap-3">
+                      <span className="w-15 shrink-0 text-timestamp font-semibold text-primary">
                         {format.dateTime(new Date(item.time), "time")}
                       </span>
                       <div className="min-w-0">
                         <p
-                          className={`text-nav font-medium ${
+                          className={`truncate text-nav font-medium ${
                             done
                               ? "text-muted-foreground line-through"
                               : "text-foreground"
@@ -232,7 +225,7 @@ export function DashboardPage() {
                         >
                           {t(`scheduleItems.${item.key}`)}
                         </p>
-                        <p className="mt-0.5 text-caption text-muted-foreground">
+                        <p className="truncate text-timestamp text-muted-foreground">
                           {done
                             ? t("handoffConfirmed")
                             : t(`scheduleItems.${item.key}Description`)}
@@ -250,153 +243,48 @@ export function DashboardPage() {
                           [item.key]: !c[item.key],
                         }))
                       }
-                      className={`h-9 shrink-0 rounded-lg ${
+                      className={`h-8 shrink-0 rounded-lg px-2.5 text-timestamp ${
                         done
                           ? "bg-success-soft text-success hover:bg-success-soft"
                           : ""
                       }`}
                     >
-                      <Check aria-hidden="true" className="size-3.5" />
+                      <Check aria-hidden="true" className="size-3" />
                       {done ? t("doneLabel") : t("markDone")}
                     </Button>
                   </div>
                 );
               })}
             </div>
-          </section>
+          </div>
 
-          {/* Recent Family Moments — Strictly 3 Preview Posts + "See more" Button */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between px-1">
-              <h2 className="text-card-heading font-semibold text-foreground">
-                {t("feed.previewHeading")}
-              </h2>
-              <Link
-                href="/social-feed"
-                className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline"
-              >
-                {nav("socialFeed")}
-                <ArrowUpRight aria-hidden="true" className="size-3.5" />
-              </Link>
-            </div>
-
-            <div className="space-y-4">
-              {previewPosts.map((post) => {
-                const avatarSrc = POST_AVATARS[post.author?.id];
-                const photoSrc =
-                  post.photo || POST_REAL_PHOTOS[post.id] || post.image?.src;
-                const text = post.contentKey ? t(post.contentKey) : post.content;
-
-                return (
-                  <article
-                    key={post.id}
-                    className="overflow-hidden rounded-2xl bg-surface shadow-[0_1px_3px_rgba(38,33,42,0.07)] transition-shadow duration-150 hover:shadow-[0_4px_14px_rgba(38,33,42,0.08)]"
-                  >
-                    <div className="flex items-center gap-3 px-5 pt-4">
-                      {avatarSrc ? (
-                        <div className="relative size-9 shrink-0 overflow-hidden rounded-full">
-                          <Image
-                            src={avatarSrc}
-                            alt={post.author?.name || ""}
-                            fill
-                            sizes="36px"
-                            className="object-cover"
-                          />
-                        </div>
-                      ) : (
-                        <Avatar className="size-9 shrink-0">
-                          <AvatarFallback className="bg-primary-soft text-timestamp font-semibold text-primary">
-                            {post.author?.initials || "FM"}
-                          </AvatarFallback>
-                        </Avatar>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-nav font-semibold text-foreground">
-                          {post.author?.name}
-                        </p>
-                        <p className="text-timestamp text-muted-foreground">
-                          {format.dateTime(new Date(post.createdAt), {
-                            month: "short",
-                            day: "numeric",
-                          })}{" "}
-                          · {t("feed.familyOnly")}
-                        </p>
-                      </div>
-                    </div>
-
-                    <p className="px-5 py-3 text-body text-foreground/95">
-                      {text}
-                    </p>
-
-                    {photoSrc && (
-                      <div className="relative aspect-[16/9] w-full bg-muted">
-                        <Image
-                          src={photoSrc}
-                          alt={post.author?.name || ""}
-                          fill
-                          unoptimized={
-                            photoSrc.startsWith("data:") ||
-                            photoSrc.startsWith("blob:")
-                          }
-                          sizes="(max-width: 768px) 100vw, 720px"
-                          className="object-cover"
-                        />
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-
-            {/* Clean "See more" Button -> /social-feed */}
-            <div className="flex justify-center pt-1">
-              <Button
-                asChild
-                variant="outline"
-                className="min-h-11 rounded-xl border-border bg-surface px-6 font-medium shadow-[0_1px_2px_rgba(38,33,42,0.05)] hover:border-primary/40 hover:bg-primary-soft/30"
-              >
-                <Link href="/social-feed">
-                  {t("feed.seeMoreButton")}
-                  <ArrowRight aria-hidden="true" className="size-4" />
-                </Link>
-              </Button>
-            </div>
-          </section>
-        </div>
-
-        {/* OPEN RIGHT RAIL: Calm & Borderless */}
-        <aside className="space-y-6 lg:sticky lg:top-20">
-          {/* Waiting for You (Compact clickable links) */}
+          {/* Pending Family Requests inside same crisp hub */}
           {pending.length > 0 && (
-            <section className="space-y-2.5 border-b border-border/75 pb-5">
+            <div className="mt-4 border-t border-border pt-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-caption font-semibold text-muted-foreground">
+                <h3 className="text-caption font-semibold text-foreground">
                   {t("attention")}
-                </h2>
+                </h3>
                 <Link
                   href="/notifications"
-                  className="text-timestamp font-medium text-primary hover:underline"
+                  className="text-timestamp font-semibold text-primary hover:underline"
                 >
                   {t("seeAll")}
                 </Link>
               </div>
-              <div className="space-y-1.5">
-                {pending.slice(0, 3).map((item) => (
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                {pending.slice(0, 2).map((item) => (
                   <Link
                     key={item.id}
                     href={attentionHref(item)}
-                    className="group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-caption transition-colors hover:bg-surface"
+                    className={`group flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-caption transition-colors ${
+                      item.important
+                        ? "border-emergency/35 bg-emergency-soft/70 hover:bg-emergency-soft"
+                        : "border-border bg-secondary-surface/60 hover:border-primary/40 hover:bg-primary-soft/35"
+                    }`}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className={`size-1.5 shrink-0 rounded-full ${
-                          item.important ? "bg-emergency" : "bg-primary"
-                        }`}
-                      />
-                      <span className="truncate font-medium text-foreground">
-                        {notificationTitle(item)}
-                      </span>
+                    <span className="truncate font-medium text-foreground">
+                      {notificationTitle(item)}
                     </span>
                     <ArrowRight
                       aria-hidden="true"
@@ -405,30 +293,75 @@ export function DashboardPage() {
                   </Link>
                 ))}
               </div>
-            </section>
+            </div>
           )}
+        </section>
 
-          {/* Upcoming Gatherings & Gentle Remembrance */}
-          <section className="space-y-2.5 border-b border-border/75 pb-5">
-            <h2 className="text-caption font-semibold text-muted-foreground">
-              {t("rightRail.specialDaysTitle")}
-            </h2>
+        {/* Card B: Family Circle + Special Days + Safety/Legacy */}
+        <section className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-xs">
+          {/* Family Portraits & Primary Links */}
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-card-heading font-semibold text-foreground">
+                {t("overview")}
+              </h2>
+              <div className="flex items-center gap-2">
+                <Button asChild size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-timestamp">
+                  <Link href="/family-tree">
+                    <Network aria-hidden="true" className="size-3.5" />
+                    {nav("familyTree")}
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="h-8 rounded-lg px-2.5 text-timestamp">
+                  <Link href="/messages">
+                    <MessagesSquare aria-hidden="true" className="size-3.5" />
+                    {nav("messages")}
+                  </Link>
+                </Button>
+              </div>
+            </div>
 
+            <div className="mt-3.5 flex items-center gap-3 overflow-x-auto pb-1">
+              {FAMILY_CIRCLE.map((person) => (
+                <Link
+                  key={person.id}
+                  href="/messages"
+                  className="group flex shrink-0 flex-col items-center gap-1"
+                >
+                  <div className="relative size-11 overflow-hidden rounded-full border-2 border-primary/20 transition-colors group-hover:border-primary">
+                    <Image
+                      src={person.avatar}
+                      alt={person.name}
+                      fill
+                      sizes="44px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <span className="text-timestamp font-medium text-muted-foreground group-hover:text-foreground">
+                    {person.name}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Upcoming Event + Grandfather Remembrance */}
+          <div className="grid gap-2 border-t border-border pt-3.5 sm:grid-cols-2">
             {DASHBOARD_EVENTS.slice(0, 1).map((item) => (
               <Link
                 key={item.key}
                 href="/events"
-                className="flex items-start gap-2.5 rounded-xl p-2 transition-colors hover:bg-surface"
+                className="flex items-start gap-2.5 rounded-xl border border-border bg-secondary-surface/55 p-3 transition-colors hover:border-primary/40"
               >
                 <CalendarDays
                   aria-hidden="true"
                   className="mt-0.5 size-4 shrink-0 text-primary"
                 />
                 <div className="min-w-0">
-                  <p className="text-caption font-medium text-foreground">
+                  <p className="truncate text-caption font-semibold text-foreground">
                     {t(`eventItems.${item.key}`)}
                   </p>
-                  <p className="text-timestamp text-muted-foreground">
+                  <p className="truncate text-timestamp text-muted-foreground">
                     {t(`eventItems.${item.when}`)}
                   </p>
                 </div>
@@ -437,98 +370,151 @@ export function DashboardPage() {
 
             <Link
               href="/memorial"
-              className="flex items-start gap-2.5 rounded-xl bg-brand-accent-soft/65 p-2.5 transition-colors hover:bg-brand-accent-soft"
+              className="flex items-start gap-2.5 rounded-xl border border-brand-accent/35 bg-brand-accent-soft/75 p-3 transition-colors hover:bg-brand-accent-soft"
             >
               <BookHeart
                 aria-hidden="true"
                 className="mt-0.5 size-4 shrink-0 text-brand-accent-foreground"
               />
               <div className="min-w-0">
-                <p className="text-caption font-medium text-foreground">
+                <p className="truncate text-caption font-semibold text-foreground">
                   {t("remembrance.title")}
                 </p>
-                <p className="text-timestamp text-muted-foreground">
-                  {t("remembrance.subtitle")}
+                <p className="truncate text-timestamp text-muted-foreground">
+                  {nav("memorial")}
                 </p>
               </div>
             </Link>
-          </section>
+          </div>
 
-          {/* Family Circle (Real Portraits + Tree & Messages) */}
-          <section className="space-y-2 border-b border-border/75 pb-5">
-            <div className="flex items-center justify-between pb-1">
-              <h2 className="text-caption font-semibold text-muted-foreground">
-                {t("rightRail.contactsTitle")}
-              </h2>
-              <Link
-                href="/family-tree"
-                className="inline-flex items-center gap-1 text-timestamp font-medium text-primary hover:underline"
-              >
-                <Network aria-hidden="true" className="size-3.5" />
-                {nav("familyTree")}
-              </Link>
-            </div>
-
-            {FAMILY_CIRCLE.map((person) => (
-              <Link
-                key={person.id}
-                href="/messages"
-                className="flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface"
-              >
-                <div className="relative size-9 shrink-0 overflow-hidden rounded-full">
-                  <Image
-                    src={person.avatar}
-                    alt={person.name}
-                    fill
-                    sizes="36px"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-caption font-medium text-foreground">
-                    {person.name}
-                  </p>
-                  <p className="text-timestamp text-muted-foreground">
-                    {t(person.roleKey)}
-                  </p>
-                </div>
-                <MessagesSquare
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground/70"
-                />
-              </Link>
-            ))}
-          </section>
-
-          {/* Quiet Safety & Legacy Shortcuts */}
-          <section className="space-y-2">
+          {/* Safety & Legacy Quick Row */}
+          <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
             <Link
               href="/emergency-bridge"
-              className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3.5 py-2.5 text-caption font-medium text-foreground shadow-[0_1px_2px_rgba(38,33,42,0.05)] transition-colors hover:bg-primary-soft/35"
+              className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/70 px-3 py-2 text-timestamp font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/35"
             >
-              <span className="flex items-center gap-2">
-                <QrCode aria-hidden="true" className="size-4 text-primary" />
-                {nav("emergencyBridge")}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <QrCode aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+                <span className="truncate">{nav("emergencyBridge")}</span>
               </span>
-              <ArrowRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
+              <ArrowRight aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
             </Link>
 
             <Link
               href="/death-vault"
-              className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3.5 py-2.5 text-caption font-medium text-foreground shadow-[0_1px_2px_rgba(38,33,42,0.05)] transition-colors hover:bg-brand-accent-soft/50"
+              className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/70 px-3 py-2 text-timestamp font-semibold text-foreground transition-colors hover:border-brand-accent/45 hover:bg-brand-accent-soft/45"
             >
-              <span className="flex items-center gap-2">
+              <span className="flex min-w-0 items-center gap-1.5">
                 <ShieldCheck
                   aria-hidden="true"
-                  className="size-4 text-brand-accent-foreground"
+                  className="size-3.5 shrink-0 text-brand-accent-foreground"
                 />
-                {nav("deathVault")}
+                <span className="truncate">{nav("deathVault")}</span>
               </span>
-              <ArrowRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
+              <ArrowRight aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
             </Link>
-          </section>
-        </aside>
+          </div>
+        </section>
       </div>
+
+      {/* ROW 3: Strictly 3 Social Feed Preview Posts Side-by-Side + "See more" Button */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-section font-semibold tracking-tight text-foreground">
+            {t("feed.previewHeading")}
+          </h2>
+          <Link
+            href="/social-feed"
+            className="inline-flex items-center gap-1 text-caption font-semibold text-primary hover:underline"
+          >
+            {nav("socialFeed")}
+            <ArrowUpRight aria-hidden="true" className="size-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          {previewPosts.map((post) => {
+            const avatarSrc = POST_AVATARS[post.author?.id];
+            const photoSrc =
+              post.photo || POST_REAL_PHOTOS[post.id] || post.image?.src;
+            const text = post.contentKey ? t(post.contentKey) : post.content;
+
+            return (
+              <Link
+                key={post.id}
+                href="/social-feed"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+              >
+                {photoSrc && (
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+                    <Image
+                      src={photoSrc}
+                      alt={post.author?.name || ""}
+                      fill
+                      unoptimized={
+                        photoSrc.startsWith("data:") ||
+                        photoSrc.startsWith("blob:")
+                      }
+                      sizes="(max-width: 768px) 100vw, 380px"
+                      className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-1 flex-col justify-between p-4">
+                  <p className="line-clamp-3 text-caption leading-relaxed text-foreground">
+                    {text}
+                  </p>
+
+                  <div className="mt-4 flex items-center gap-2.5 border-t border-border/70 pt-3">
+                    {avatarSrc ? (
+                      <div className="relative size-7 shrink-0 overflow-hidden rounded-full">
+                        <Image
+                          src={avatarSrc}
+                          alt={post.author?.name || ""}
+                          fill
+                          sizes="28px"
+                          className="object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <Avatar className="size-7 shrink-0">
+                        <AvatarFallback className="bg-primary-soft text-[0.65rem] font-semibold text-primary">
+                          {post.author?.initials || "FM"}
+                        </AvatarFallback>
+                      </Avatar>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-timestamp font-semibold text-foreground">
+                        {post.author?.name}
+                      </p>
+                      <p className="text-[0.7rem] text-muted-foreground">
+                        {format.dateTime(new Date(post.createdAt), {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+
+        <div className="flex justify-center pt-1">
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-10 rounded-xl border-border bg-surface px-6 font-semibold shadow-xs hover:border-primary/50 hover:bg-primary-soft/35"
+          >
+            <Link href="/social-feed">
+              {t("feed.seeMoreButton")}
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+        </div>
+      </section>
     </main>
   );
 }
