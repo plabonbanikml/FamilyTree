@@ -60,6 +60,11 @@ enum InvitationStatus {
   EXPIRED
 }
 
+enum ChatKind {
+  DIRECT
+  GROUP
+}
+
 model User {
   id                 String                 @id @default(uuid()) @db.VarChar(36)
   email              String                 @unique @db.VarChar(254)
@@ -88,6 +93,10 @@ model User {
   profileImages       ProfileImage[]
   settings            UserSettings?
   notifications       Notification[]
+  createdChats         ChatThread[]          @relation("ChatCreator")
+  chatMemberships      ChatParticipant[]     @relation("ChatMember")
+  sentChatMessages     ChatMessage[]         @relation("ChatSender")
+  chatSendBucket       ChatSendBucket?
 }
 
 model UserSettings {
@@ -197,6 +206,7 @@ model FamilySpace {
   proposals     RelationshipProposal[]
   auditEvents   AuditEvent[]
   notifications Notification[]
+  chats         ChatThread[]
 
   @@index([ownerId])
 }
@@ -362,4 +372,62 @@ model Notification {
 
   @@index([recipientId, createdAt])
   @@index([spaceId, kind, subjectId])
+}
+
+model ChatThread {
+  id            String            @id @default(uuid()) @db.VarChar(36)
+  spaceId       String            @db.VarChar(36)
+  kind          ChatKind
+  title         String?           @db.VarChar(80)
+  directKey     String?           @unique @db.Char(64)
+  createdById   String?           @db.VarChar(36)
+  lastMessageAt DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  space         FamilySpace       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  createdBy     User?             @relation("ChatCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  participants  ChatParticipant[]
+  messages      ChatMessage[]
+
+  @@index([spaceId, lastMessageAt])
+}
+
+model ChatParticipant {
+  threadId   String     @db.VarChar(36)
+  userId     String     @db.VarChar(36)
+  active     Boolean    @default(true)
+  pinned     Boolean    @default(false)
+  muted      Boolean    @default(false)
+  archived   Boolean    @default(false)
+  lastReadAt DateTime?
+  lastReadMessageId String? @db.VarChar(36)
+  joinedAt   DateTime   @default(now())
+  leftAt     DateTime?
+  thread     ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user       User       @relation("ChatMember", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, userId])
+  @@index([userId, active])
+}
+
+model ChatMessage {
+  id        String      @id @default(uuid()) @db.VarChar(36)
+  threadId  String      @db.VarChar(36)
+  senderId  String      @db.VarChar(36)
+  body      String?     @db.Text
+  createdAt DateTime    @default(now())
+  editedAt  DateTime?
+  deletedAt DateTime?
+  thread    ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender    User        @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt, id])
+  @@index([senderId, createdAt])
+}
+
+model ChatSendBucket {
+  userId          String   @id @db.VarChar(36)
+  sentCount       Int      @default(0)
+  windowStartedAt DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

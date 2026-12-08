@@ -62,6 +62,8 @@ async function main() {
     assert.equal((await api("/api/notifications")).status, 401);
     assert.equal((await api("/api/notifications/read-all", {}, null)).status, 401);
     assert.equal((await api("/api/profile")).status, 401);
+    assert.equal((await api("/api/messages/contacts")).status, 401);
+    assert.equal((await api("/api/messages/threads")).status, 401);
     const missingRecovery = await api("/api/auth/email-otp/request-password-reset", { email: `missing-${randomUUID()}@example.invalid` });
     assert.equal(missingRecovery.status, 200, "unknown email recovery should not reveal account existence");
     const invalidEmail = `invalid-birth-${randomUUID()}@example.invalid`;
@@ -172,6 +174,9 @@ async function main() {
     assert.equal((await api(`${base}/memberships`, null, secondCookie)).status, 404, "nonmembers must not list family members");
     assert.equal((await api(`${base}/invitations`, null, secondCookie)).status, 404, "nonmembers must not list invitations");
     assert.deepEqual((await api("/api/family-invitations", null, secondCookie)).data, []);
+    assert.deepEqual((await api("/api/messages/contacts", null, secondCookie)).data.spaces, []);
+    assert.equal((await api("/api/messages/threads", { spaceId: createdSpaceId, kind: "DIRECT",
+      memberIds: [secondUser.id] }, cookie)).status, 404, "a nonmember cannot be a chat recipient");
     const joiningBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
     try {
       const admin = await joiningBrowser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -279,7 +284,59 @@ async function main() {
       await joining.getByRole("heading", { name: "Test family" }).waitFor();
       assert.equal((await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.kind === "JOIN_APPROVED").needsAction, false);
       assert.equal(await joining.getByRole("button", { name: "Edit member" }).count(), 0, "members must not see edit controls for someone else's person");
+      await joining.goto(`${BASE}/messages`);
+      await joining.getByRole("heading", { level: 1, name: "Family messages" }).waitFor();
+      await joining.getByRole("button", { name: "New conversation" }).first().click();
+      await joining.getByRole("dialog").getByText("Fictional Profile Tester").click();
+      await joining.getByRole("dialog").getByRole("button", { name: "Start conversation" }).click();
+      await joining.getByRole("textbox", { name: "Message" }).fill("Hello from the family browser");
+      await joining.getByRole("button", { name: "Send message" }).click();
+      await joining.waitForFunction(() => [...document.querySelectorAll("p")]
+        .some((element) => element.textContent === "Hello from the family browser"));
+      await joining.waitForFunction(() => document.querySelector("#real-message-input")?.value === "");
+      if (process.env.MESSAGING_SCREENSHOT_PATH) await joining.screenshot({ path: process.env.MESSAGING_SCREENSHOT_PATH, fullPage: true });
+      await joining.goto(`${BASE}/bn/messages`);
+      await joining.getByRole("heading", { level: 1, name: "পরিবারের বার্তা" }).waitFor();
     } finally { await joiningBrowser.close(); }
+    const directThread = (await api("/api/messages/threads", null, secondCookie)).data.items[0];
+    assert.equal(directThread.kind, "DIRECT");
+    assert.equal(directThread.participants.length, 2);
+    assert.equal((await api("/api/messages/threads", { spaceId: createdSpaceId, kind: "DIRECT",
+      memberIds: [secondUser.id] }, cookie)).data.id, directThread.id, "direct chats should be reused");
+    assert.equal((await api("/api/messages/threads", null, cookie)).data.items[0].unreadCount, 1);
+    const chatPath = `/api/messages/threads/${directThread.id}`;
+    const browserMessage = (await api(chatPath, null, cookie)).data.messages[0];
+    assert.equal(browserMessage.body, "Hello from the family browser");
+    assert.equal(browserMessage.senderId, secondUser.id);
+    assert.equal((await api(`${chatPath}/read`, { upToId: browserMessage.id }, cookie)).status, 200);
+    assert.equal((await api("/api/messages/threads", null, cookie)).data.items[0].unreadCount, 0);
+    const ownerMessage = await api(`${chatPath}/messages`, { body: "Private family hello" }, cookie);
+    assert.equal(ownerMessage.status, 200);
+    assert.equal((await api("/api/messages/threads", null, secondCookie)).data.items[0].unreadCount, 1);
+    assert.equal((await api(`${chatPath}/messages/${ownerMessage.data.id}`, { body: "Not mine" }, secondCookie, "PATCH")).status, 404);
+    assert.equal((await api(`${chatPath}/messages/${ownerMessage.data.id}`, null, secondCookie, "DELETE")).status, 404);
+    assert.equal((await api(`${chatPath}/messages/${ownerMessage.data.id}`, { body: "Edited family hello" }, cookie, "PATCH")).status, 200);
+    assert.equal((await api(chatPath, null, secondCookie)).data.messages.at(-1).body, "Edited family hello");
+    assert.equal((await api(`${chatPath}/messages/${ownerMessage.data.id}`, null, cookie, "DELETE")).status, 200);
+    assert.equal((await api(chatPath, null, secondCookie)).data.messages.at(-1).body, null);
+    const groupThread = await api("/api/messages/threads", { spaceId: createdSpaceId, kind: "GROUP",
+      title: "Family plans", memberIds: [secondUser.id] }, cookie);
+    assert.equal(groupThread.status, 200);
+    assert.equal((await api(`/api/messages/threads/${groupThread.data.id}`, null, secondCookie)).data.thread.participants.length, 2);
+    assert.equal((await api(`/api/messages/threads/${groupThread.data.id}`, { pinned: true }, secondCookie, "PATCH")).status, 200);
+    assert.equal((await api(`/api/messages/threads/${groupThread.data.id}`, null, secondCookie)).data.thread.pinned, true);
+    await db.chatMessage.createMany({ data: Array.from({ length: 55 }, (_, index) => ({
+      threadId: groupThread.data.id, senderId: session.data.user.id, body: `Older group note ${index}`,
+      createdAt: new Date(Date.now() - (55 - index) * 1000),
+    })) });
+    const firstChatPage = (await api(`/api/messages/threads/${groupThread.data.id}`, null, secondCookie)).data;
+    assert.equal(firstChatPage.messages.length, 50);
+    assert.equal(firstChatPage.hasMore, true);
+    const olderChatPage = (await api(`/api/messages/threads/${groupThread.data.id}?before=${firstChatPage.messages[0].id}`, null, secondCookie)).data;
+    assert.equal(olderChatPage.messages.length, 5);
+    assert.equal(olderChatPage.hasMore, false);
+    assert.equal(olderChatPage.messages.at(-1).body, "Older group note 4");
+    assert.equal((await api("/api/settings/export", null, cookie)).data.sentMessages.some((item) => item.id === ownerMessage.data.id), true);
     assert.equal((await api(base, null, secondCookie)).status, 200);
     assert.equal((await api(`${base}/memberships`, null, secondCookie)).status, 403, "members must not list all memberships");
     assert.equal((await api(`${base}/invitations`, null, secondCookie)).status, 403, "members must not list all invitations");
@@ -671,6 +728,10 @@ async function main() {
       expiresAt: new Date(Date.now() + 60_000) } });
     assert.equal((await api(`${base}/membership/leave`, {}, finalCookie)).status, 200);
     assert.equal((await api(base, null, finalCookie)).status, 404);
+    assert.equal((await api(chatPath, null, finalCookie)).status, 404, "leaving must close old chat access");
+    assert.equal((await api(chatPath, null, secondCookie)).status, 200, "remaining members keep their chat history");
+    assert.equal((await api(`${chatPath}/messages`, { body: "Nobody else remains" }, secondCookie)).status, 409,
+      "a conversation without another active participant must be read-only");
     assert.equal((await api(`${base}/people/search?q=Live`, null, finalCookie)).status, 404);
     assert.equal((await api(`${base}/branches?focusId=${ownerId}&direction=all`, null, finalCookie)).status, 404);
     assert.equal((await db.relationshipProposal.findUnique({ where: { id: departingProposal.data.id } })).status, "DECLINED");
@@ -693,7 +754,7 @@ async function main() {
     const remoteBranch = await api(`${base}/branches?focusId=${remotePerson.id}&direction=all`, null, secondCookie);
     assert.equal(remoteBranch.status, 200);
     assert.ok(remoteBranch.data.persons.some((person) => person.id === remotePerson.id));
-    console.log("Auth, family tree, profile, settings and notifications flow passed: recipient-only inbox, read state, action resolution, en/bn browser.");
+    console.log("Auth, family tree, profile, settings, notifications and messaging flows passed: access checks, unread/read state, edit/delete, en/bn browser.");
   } finally {
     child?.kill();
     if (createdSpaceId) {

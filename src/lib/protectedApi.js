@@ -15,13 +15,13 @@ export async function protectedJson(action) {
   }
 }
 
-export async function readJson(request) {
+export async function readJson(request, maxLength = 10_000) {
   const length = Number(request.headers.get("content-length") || 0);
-  if (length > 10_000) throw new HttpError("invalidInput", 400);
+  if (length > maxLength) throw new HttpError("invalidInput", 400);
   let text;
   try { text = await request.text(); }
   catch { throw new HttpError("invalidInput", 400); }
-  if (text.length > 10_000) throw new HttpError("invalidInput", 400);
+  if (text.length > maxLength) throw new HttpError("invalidInput", 400);
   try {
     const value = JSON.parse(text);
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid");

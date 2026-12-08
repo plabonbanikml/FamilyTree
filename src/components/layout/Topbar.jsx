@@ -5,7 +5,7 @@ import { usePathname, Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Menu, MessagesSquare, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { APP_NAVIGATION } from "@/config/navigation";
-import { MOCK_UNREAD_MESSAGES } from "@/mocks/application";
+import { useUnreadMessages } from "@/features/messaging/useUnreadMessages";
 import { Brand } from "@/components/shared/Brand";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { SearchDialog } from "@/components/layout/SearchDialog";
@@ -21,6 +21,7 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
   const pathname = usePathname();
   const t = useTranslations("Shell");
   const nav = useTranslations("AppNav");
+  const unreadMessages = useUnreadMessages();
   const current = APP_NAVIGATION.find((item) => item.href === pathname);
   const currentTitle = title || (pathname === "/notifications" ? nav("notifications") : current ? nav(current.key) : nav("home"));
 
@@ -56,10 +57,10 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
       {preview ? <div className="flex shrink-0 items-center gap-2"><ThemeSwitcher compact /><LanguageSwitcher /></div> : (
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <SearchDialog />
-          <Button asChild variant="ghost" size="icon" className="relative hidden lg:inline-flex" aria-label={t("unreadMessages", { count: MOCK_UNREAD_MESSAGES })}>
+          <Button asChild variant="ghost" size="icon" className="relative hidden lg:inline-flex" aria-label={t("unreadMessages", { count: unreadMessages })}>
             <Link href="/messages">
               <MessagesSquare aria-hidden="true" className="size-5" />
-              <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">{MOCK_UNREAD_MESSAGES}</span>
+              {unreadMessages > 0 && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">{unreadMessages}</span>}
             </Link>
           </Button>
           <NotificationPanel />

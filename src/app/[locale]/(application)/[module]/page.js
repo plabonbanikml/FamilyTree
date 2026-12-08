@@ -3,6 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { APP_NAVIGATION } from "@/config/navigation";
 import { ModulePlaceholder } from "@/features/dashboard/components/ModulePlaceholder";
 import { MessagingPage } from "@/features/messaging/components/MessagingPage";
+import { RealMessagingPage } from "@/features/messaging/components/RealMessagingPage";
+import { MessagingSignIn } from "@/features/messaging/components/MessagingSignIn";
 import { EventsPage } from "@/features/events/components/EventsPage";
 import { FamilyCarePage } from "@/features/family-care/components/FamilyCarePage";
 import { EmergencyFeedPage } from "@/features/emergency/components/EmergencyFeedPage";
@@ -49,7 +51,12 @@ export async function generateMetadata({ params }) {
 
 export default async function Page({ params, searchParams }) {
   const { module } = await params;
-  if (module === "messages") return <MessagingPage />;
+  if (module === "messages") {
+    const query = await searchParams;
+    if (query.demo === "1") return <MessagingPage />;
+    const userId = await getCurrentUserId();
+    return userId ? <RealMessagingPage currentUserId={userId} /> : <MessagingSignIn />;
+  }
   if (module === "events") return <EventsPage />;
   if (module === "family-care") return <FamilyCarePage />;
   if (module === "emergency") return <EmergencyFeedPage />;
