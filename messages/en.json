@@ -1394,7 +1394,10 @@
       "comment": "Comment",
       "commentCount": "{count} comments",
       "writeComment": "Write a warm comment...",
-      "sendComment": "Send comment"
+      "sendComment": "Send comment",
+      "previewHeading": "Recent family moments",
+      "seeMoreButton": "See more in Social Feed",
+      "thirdPreviewText": "Evening lights on the balcony with everyone home for the weekend — simple moments that stay with us forever."
     },
     "rightRail": {
       "requestsTitle": "Family requests",

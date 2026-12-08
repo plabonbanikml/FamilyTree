@@ -1394,7 +1394,10 @@
       "comment": "মন্তব্য",
       "commentCount": "{count}টি মন্তব্য",
       "writeComment": "একটি সুন্দর মন্তব্য লিখুন...",
-      "sendComment": "মন্তব্য পাঠান"
+      "sendComment": "মন্তব্য পাঠান",
+      "previewHeading": "পরিবারের সাম্প্রতিক মুহূর্ত",
+      "seeMoreButton": "আরও দেখুন",
+      "thirdPreviewText": "ছুটির সন্ধ্যায় বারান্দার আলোয় পরিবারের সবাই একসাথে — এই ছোট মুহূর্তগুলোই সারা জীবন মনে থাকে।"
     },
     "rightRail": {
       "requestsTitle": "পারিবারিক অনুরোধ",
