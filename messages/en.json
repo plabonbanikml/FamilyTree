@@ -593,7 +593,8 @@
     "profile": "My Profile",
     "privacySecurity": "Privacy & Security",
     "notifications": "Notifications",
-    "memorial": "Digital Memorial"
+    "memorial": "Digital Memorial",
+    "emergencyBridge": "Emergency Bridge"
   },
   "Shell": {
     "sidebarNav": "Application navigation",
@@ -1874,7 +1875,8 @@
       "father": "Father",
       "daughter": "Daughter",
       "son": "Son"
-    }
+    },
+    "emergencyQrCard": "Emergency QR Card"
   },
   "RealSettings": {
     "alertsIntro": "Choose which family updates appear in your private inbox. Requests remain available in Family Tree even when alerts are off.",
@@ -2638,6 +2640,117 @@
       "postTribute": "Post Tribute",
       "defaultAuthor": "Family Member",
       "defaultRelation": "Loved One"
+    }
+  },
+  "EmergencyBridge": {
+    "metaTitle": "Emergency Bridge | FamilyTree",
+    "metaDescription": "Generate consent-first Emergency QR cards for family members with instant no-login responder access.",
+    "eyebrow": "CARE & URGENT SAFETY",
+    "title": "Emergency Bridge",
+    "description": "Create scannable Emergency QR cards for yourself and elders in your family—so doctors or helpers can view only your consented medical essentials and alert family immediately without logging in.",
+    "consentBanner": "Consent-first responder access: Only the medical fields you explicitly toggle on appear when scanned. Private posts, home address, and Death Vault items are never exposed.",
+    "tabs": {
+      "card": "QR Card & Preview",
+      "settings": "Medical Info & Consent",
+      "scans": "Scan Activity ({count})"
+    },
+    "relations": {
+      "self": "Self",
+      "grandmother": "Grandmother",
+      "father": "Father"
+    },
+    "fields": {
+      "bloodGroup": "Blood Group",
+      "age": "Age",
+      "allergies": "Critical Allergies",
+      "conditions": "Medical Conditions",
+      "medications": "Active Medications",
+      "doctorNote": "Special Responder Note"
+    },
+    "card": {
+      "title": "Printable Emergency QR Card",
+      "subtitle": "Active bridge card for {name}",
+      "active": "Active",
+      "paused": "Paused",
+      "printBadge": "Emergency Medical & Family Card",
+      "qrAlt": "Emergency QR code for {name}",
+      "downloadPng": "Download QR PNG",
+      "scanInstruction": "Scan with any phone camera in an emergency — no login required.",
+      "copyLink": "Copy Link",
+      "copied": "Copied",
+      "openPublicPage": "Open Public Page",
+      "pauseCard": "Pause Card",
+      "resumeCard": "Resume Card",
+      "rotateToken": "Revoke & Regenerate QR"
+    },
+    "responder": {
+      "previewHeading": "Live Responder View Preview",
+      "previewSubtitle": "Exactly what a bystander or doctor sees after scanning the QR code.",
+      "banner": "Emergency Medical & Family Card",
+      "noLogin": "No Login Required",
+      "ageLabel": "Age {age}",
+      "noneListed": "None listed",
+      "contactsTitle": "1-Tap Emergency Family Contacts",
+      "callNow": "Call",
+      "notifyFamilyButton": "Send Urgent Scan Alert to Family",
+      "alertSent": "Family emergency contacts have been alerted with scan time.",
+      "privacyFooter": "FamilyTree Emergency Bridge · Strictly consented emergency info only.",
+      "pausedTitle": "This Emergency QR Card is currently paused",
+      "pausedDesc": "The owner or family caregiver has temporarily disabled public access to this card.",
+      "publicMetaTitle": "Emergency Responder Card | FamilyTree",
+      "publicMetaDesc": "Consented emergency medical summary and family contact bridge.",
+      "backToApp": "Manage in App",
+      "invalidTokenTitle": "Emergency QR link not found or revoked",
+      "invalidTokenDesc": "This QR code may have been rotated or deactivated by the family for safety."
+    },
+    "settings": {
+      "medicalTitle": "Emergency Medical Summary",
+      "medicalSubtitle": "Keep critical details short and clear for paramedics or doctors.",
+      "consentTitle": "Public Scan Consent Controls",
+      "consentSubtitle": "Toggle exactly which fields are visible when anyone scans this QR code.",
+      "toggles": {
+        "showBloodGroup": {
+          "label": "Show Blood Group",
+          "desc": "Display blood group prominently at the top of the responder card."
+        },
+        "showAllergies": {
+          "label": "Show Critical Allergies",
+          "desc": "Highlight drug or food allergies to prevent unsafe treatment."
+        },
+        "showConditions": {
+          "label": "Show Medical Conditions",
+          "desc": "Share chronic conditions like diabetes, hypertension, or asthma."
+        },
+        "showMedications": {
+          "label": "Show Active Medications",
+          "desc": "List daily prescriptions so doctors can avoid drug interactions."
+        },
+        "showEmergencyContacts": {
+          "label": "Show 1-Tap Family Contacts",
+          "desc": "Allow responders to call designated family contacts immediately."
+        },
+        "notifyFamilyOnScan": {
+          "label": "Auto-Notify Family on Emergency Alert",
+          "desc": "Log the scan and alert family caregivers when triggered."
+        }
+      }
+    },
+    "scans": {
+      "title": "QR Scan & Alert Activity Log",
+      "subtitle": "Track when this Emergency QR card was scanned or an alert was triggered.",
+      "simulateScan": "Simulate Emergency Scan",
+      "simulatedLocation": "Simulated QR Scan (Preview)",
+      "responderButtonLocation": "Responder 'Alert Family' Button",
+      "familyAlerted": "Family Alerted",
+      "silentScan": "Logged Only",
+      "empty": "No emergency scans recorded for this card yet."
+    },
+    "notices": {
+      "tokenRotated": "Old QR token revoked and a new QR code has been generated.",
+      "cardPaused": "Emergency QR card paused. Scanning will no longer display info.",
+      "cardResumed": "Emergency QR card is active again.",
+      "linkCopied": "Public Emergency Bridge link copied to clipboard.",
+      "scanLogged": "Emergency scan recorded in the activity log."
     }
   }
 }

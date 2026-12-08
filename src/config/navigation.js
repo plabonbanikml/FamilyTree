@@ -1,6 +1,6 @@
 ﻿import {
   House, Network, Newspaper, MessagesSquare, CalendarDays,
-  ShieldAlert, HeartHandshake, Archive, BookHeart, Settings,
+  ShieldAlert, HeartHandshake, QrCode, Archive, BookHeart, Settings,
 } from "lucide-react";
 
 export const APP_NAVIGATION_GROUPS = [
@@ -16,6 +16,7 @@ export const APP_NAVIGATION_GROUPS = [
   { key: "careSupport", items: [
     { key: "emergency", href: "/emergency", icon: ShieldAlert },
     { key: "familyCare", href: "/family-care", icon: HeartHandshake },
+    { key: "emergencyBridge", href: "/emergency-bridge", icon: QrCode },
   ] },
   { key: "legacy", items: [
     { key: "deathVault", href: "/death-vault", icon: Archive },

@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { CalendarDays, Camera, Copy, MapPin, MessageCircle, Network, Pencil, ShieldCheck, Newspaper } from "lucide-react";
+import { CalendarDays, Camera, Copy, MapPin, MessageCircle, Network, Pencil, QrCode, ShieldCheck, Newspaper } from "lucide-react";
 
 const DEMO_PROFILE = {
   id: "demo-user-001", initials: "DU",
@@ -88,7 +88,7 @@ export function ProfilePage({ initialMember }) {
             <div className="min-w-0 pb-1"><p className="text-caption font-semibold text-brand-accent-foreground">{t("profileEyebrow")}</p><h1 className="break-words text-page font-bold" lang={self ? "en" : family?.lang || "en"}>{fullName}</h1><p className="text-caption text-muted-foreground" lang="en">{uid}</p></div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {self ? <><Button variant="outline" onClick={() => { setDraft(profile); setEditing(true); }}><Pencil aria-hidden="true" className="size-4" />{t("editProfile")}</Button><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(uid); setNotice(t("copied")); } catch { setNotice(""); } }}><Copy aria-hidden="true" className="size-4" />{t("copyUid")}</Button></> : <><Button asChild variant="outline"><Link href="/messages"><MessageCircle aria-hidden="true" className="size-4" />{t("message")}</Link></Button><Button asChild><Link href="/family-tree"><Network aria-hidden="true" className="size-4" />{t("viewInTree")}</Link></Button></>}
+            {self ? <><Button variant="outline" onClick={() => { setDraft(profile); setEditing(true); }}><Pencil aria-hidden="true" className="size-4" />{t("editProfile")}</Button><Button asChild variant="outline"><Link href="/emergency-bridge"><QrCode aria-hidden="true" className="size-4" />{t("emergencyQrCard")}</Link></Button><Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(uid); setNotice(t("copied")); } catch { setNotice(""); } }}><Copy aria-hidden="true" className="size-4" />{t("copyUid")}</Button></> : <><Button asChild variant="outline"><Link href="/messages"><MessageCircle aria-hidden="true" className="size-4" />{t("message")}</Link></Button><Button asChild><Link href="/family-tree"><Network aria-hidden="true" className="size-4" />{t("viewInTree")}</Link></Button></>}
           </div>
         </div>
         <p className="mt-4 max-w-2xl text-body text-muted-foreground">{self ? profile.bio : t("memberBio")}</p>
