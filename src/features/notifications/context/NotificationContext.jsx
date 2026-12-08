@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NOTIFICATIONS } from "@/mocks/application";
 
 const NotificationContext = createContext(null);
@@ -20,14 +20,17 @@ export function NotificationProvider({ children }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const signedOutRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
       const result = await inboxRequest("/api/notifications");
       if (result.signedOut) {
+        signedOutRef.current = true;
         setMode((current) => current === "real" ? "signedOut" : "demo");
         setInbox(EMPTY_INBOX);
       } else {
+        signedOutRef.current = false;
         setInbox(result);
         setMode("real");
       }
@@ -40,8 +43,12 @@ export function NotificationProvider({ children }) {
 
   useEffect(() => {
     const initial = window.setTimeout(() => void refresh(), 0);
-    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 30_000);
-    const onFocus = () => { if (document.visibilityState === "visible") void refresh(); };
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible" && !signedOutRef.current) void refresh();
+    }, 30_000);
+    const onFocus = () => {
+      if (document.visibilityState === "visible" && !signedOutRef.current) void refresh();
+    };
     window.addEventListener("focus", onFocus);
     return () => { window.clearTimeout(initial); window.clearInterval(interval); window.removeEventListener("focus", onFocus); };
   }, [refresh]);
