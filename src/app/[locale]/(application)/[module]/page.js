@@ -76,11 +76,13 @@ export async function generateMetadata({ params }) {
 
 export default async function Page({ params, searchParams }) {
   const { module } = await params;
+  const allowPreviewFallback = process.env.NODE_ENV !== "production";
   if (module === "messages") {
     const query = await searchParams;
-    if (query.demo === "1") return <MessagingPage />;
+    if (allowPreviewFallback && query.demo === "1") return <MessagingPage />;
     const userId = await getCurrentUserId();
-    return userId ? <RealMessagingPage currentUserId={userId} /> : <MessagingSignIn />;
+    if (userId) return <RealMessagingPage currentUserId={userId} />;
+    return allowPreviewFallback ? <MessagingPage /> : <MessagingSignIn />;
   }
   if (module === "events") return <EventsPage />;
   if (module === "family-care") return <FamilyCarePage />;
@@ -93,16 +95,18 @@ export default async function Page({ params, searchParams }) {
   if (module === "groups") return <GroupsDirectoryPage />;
   if (module === "profile") {
     const query = await searchParams;
-    if (query.demo === "1") return <ProfilePage initialMember={query.member} />;
+    if (allowPreviewFallback && query.demo === "1") return <ProfilePage initialMember={query.member} />;
     const userId = await getCurrentUserId();
-    return userId ? <RealProfilePage initialMember={query.member} /> : <ProfileSignIn />;
+    if (userId) return <RealProfilePage initialMember={query.member} />;
+    return allowPreviewFallback ? <ProfilePage initialMember={query.member} /> : <ProfileSignIn />;
   }
   if (module === "settings" || module === "privacy-security") {
     const query = await searchParams;
     const initial = module === "privacy-security" ? "privacy" : "account";
-    if (query.demo === "1") return <SettingsPage initial={initial} />;
+    if (allowPreviewFallback && query.demo === "1") return <SettingsPage initial={initial} />;
     const userId = await getCurrentUserId();
-    return userId ? <RealSettingsPage initial={initial} /> : <SettingsSignIn />;
+    if (userId) return <RealSettingsPage initial={initial} />;
+    return allowPreviewFallback ? <SettingsPage initial={initial} /> : <SettingsSignIn />;
   }
   const item = [...APP_NAVIGATION, ...EXTRA_MODULES].find((entry) => entry.href === `/${module}`);
   if (!item) notFound();

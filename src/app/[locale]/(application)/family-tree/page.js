@@ -18,7 +18,9 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function Page({ searchParams }) {
-  if ((await searchParams).demo === "1") return <FamilyTreePage />;
+  const allowPreviewFallback = process.env.NODE_ENV !== "production";
+  if (allowPreviewFallback && (await searchParams).demo === "1") return <FamilyTreePage />;
   const userId = await getCurrentUserId();
-  return userId ? <RealFamilyTreePage currentUserId={userId} /> : <FamilyTreeSignIn />;
+  if (userId) return <RealFamilyTreePage currentUserId={userId} />;
+  return allowPreviewFallback ? <FamilyTreePage /> : <FamilyTreeSignIn />;
 }
