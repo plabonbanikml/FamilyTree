@@ -300,10 +300,7 @@
     display: flex;
     min-width: 0;
     min-height: 100svh;
-    background:
-      radial-gradient(60rem 36rem at 12% -6%, color-mix(in srgb, var(--primary-soft) 55%, transparent), transparent 65%),
-      radial-gradient(48rem 30rem at 92% 4%, color-mix(in srgb, var(--brand-accent-soft) 55%, transparent), transparent 60%),
-      var(--background);
+    background: var(--background);
   }
   .app-shell-preview {
     min-height: 36rem;
@@ -311,7 +308,7 @@
   .app-sidebar {
     width: var(--sidebar-current-width, var(--sidebar-width));
     flex-shrink: 0;
-    transition: width var(--duration-normal) cubic-bezier(0.22, 1, 0.36, 1);
+    transition: width var(--duration-normal) ease;
   }
   .app-content {
     min-width: 0;
@@ -319,18 +316,11 @@
     padding: var(--content-padding);
   }
   .app-content > main {
-    animation: heirloom-page-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: heirloom-page-in 180ms ease-out;
   }
   .app-content :is(section, article):is(.rounded-xl, .rounded-2xl).border.bg-card {
-    box-shadow: var(--elevation-small);
-    transition: box-shadow var(--duration-normal) ease, border-color var(--duration-normal) ease;
-  }
-  .heirloom-hero-surface {
-    background:
-      radial-gradient(36rem 18rem at 95% 0%, color-mix(in srgb, var(--brand-accent-soft) 72%, transparent), transparent 70%),
-      radial-gradient(32rem 20rem at 0% 100%, color-mix(in srgb, var(--primary-soft) 72%, transparent), transparent 70%),
-      var(--surface);
-    box-shadow: var(--elevation-small);
+    box-shadow: 0 1px 2px #26212a06;
+    transition: border-color var(--duration-fast) ease;
   }
   .mobile-navigation {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
@@ -439,7 +429,7 @@ body:has([role="dialog"], [role="alertdialog"])
 @keyframes heirloom-page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(3px);
   }
   to {
     opacity: 1;

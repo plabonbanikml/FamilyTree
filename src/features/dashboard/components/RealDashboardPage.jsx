@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Bell, KeyRound, Network, RefreshCw, ShieldCheck, UsersRound } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -71,17 +70,13 @@ export function RealDashboardPage() {
   }
 
   return <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-8">
-    <header className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#1a1122] p-6 text-white shadow-[var(--elevation-large)] sm:p-8">
-      <Image src="/images/scenes/hero-family.jpg" alt="" fill priority sizes="(max-width: 1024px) 100vw, 1200px" className="object-cover object-center opacity-50" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#170f1f]/95 via-[#241632]/82 to-[#170f1f]/35" />
-      <div className="relative z-10 space-y-2"><p className="text-caption font-semibold tracking-wider text-[#e5bf91]">{t("eyebrow")}</p>
-      <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">{t("title")}</h1><p className="max-w-2xl text-body text-white/80">{t("description")}</p></div>
-    </header>
+    <header className="space-y-1 border-b border-border/70 pb-5"><p className="text-timestamp font-medium tracking-wide text-muted-foreground">{t("eyebrow")}</p>
+      <h1 className="text-page font-semibold tracking-tight">{t("title")}</h1><p className="max-w-2xl text-body text-muted-foreground">{t("description")}</p></header>
     {(error || signedOut) && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive bg-card p-4"><p className="text-caption text-destructive">{t(signedOut ? "signedOut" : error)}</p>{signedOut ? <Button asChild size="sm"><Link href="/login">{t("signIn")}</Link></Button> : <Button type="button" size="sm" variant="outline" onClick={() => void refresh()}><RefreshCw aria-hidden="true" className="size-4" />{t("retry")}</Button>}</div>}
     {!summary && !error && <p role="status" className="rounded-xl border bg-card p-6 text-caption text-muted-foreground">{t("loading")}</p>}
     {summary && !signedOut && <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-5">
-        <Card className="rounded-2xl border border-border/80 bg-card shadow-[var(--elevation-small)] transition-shadow duration-200 hover:shadow-[var(--elevation-medium)]"><CardContent className="space-y-5 p-6 sm:p-8"><div className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary"><Network aria-hidden="true" className="size-6" /></div>
+        <Card className="rounded-2xl border border-border/75 bg-card shadow-[0_1px_2px_rgba(38,33,42,0.03)]"><CardContent className="space-y-5 p-6 sm:p-8"><div className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary"><Network aria-hidden="true" className="size-6" /></div>
           <div><p className="text-caption font-semibold text-brand-accent-foreground">{t("familyEyebrow")}</p><h2 lang={firstSpace?.lang} className="mt-1 text-section font-semibold">{firstSpace?.name || t("noFamilyTitle")}</h2><p className="mt-2 max-w-xl text-body text-muted-foreground">{t(firstSpace ? "familyDescription" : "noFamilyDescription")}</p></div>
           <div className="flex flex-wrap items-center gap-3"><Button asChild><Link href={firstSpace ? `/family-tree?space=${encodeURIComponent(firstSpace.id)}` : "/family-tree"}>{t(firstSpace ? "openTree" : "startAction")}<ArrowRight aria-hidden="true" className="size-4" /></Link></Button>{waiting > 0 && <p className="text-caption text-muted-foreground">{t("waitingApproval", { count: format.number(waiting) })}</p>}</div>
         </CardContent></Card>
