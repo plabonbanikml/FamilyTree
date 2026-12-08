@@ -1,5 +1,5 @@
 ﻿import {
-  House, Network, Newspaper, MessagesSquare, CalendarDays,
+  House, Network, Newspaper, MessagesSquare, CalendarDays, Users,
   ShieldAlert, HeartHandshake, QrCode, Archive, BookHeart, Settings,
 } from "lucide-react";
 
@@ -11,6 +11,7 @@ export const APP_NAVIGATION_GROUPS = [
   ] },
   { key: "connections", items: [
     { key: "socialFeed", href: "/social-feed", icon: Newspaper },
+    { key: "friends", href: "/friends", icon: Users },
     { key: "messages", href: "/messages", icon: MessagesSquare },
   ] },
   { key: "careSupport", items: [

@@ -5,16 +5,19 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
+  ArrowRight,
   Check,
   Search,
   ShieldCheck,
   Sparkles,
   UserPlus,
 } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useDemoUser } from "@/features/auth/hooks/useDemoUser";
 import { useSocialFeed } from "@/features/social-feed/context/SocialFeedContext";
+import { InstagramStoriesBar } from "@/features/social-feed/components/InstagramStoriesBar";
 import { PostComposer } from "@/features/social-feed/components/PostComposer";
 import { PostCard } from "@/features/social-feed/components/PostCard";
 import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
@@ -145,6 +148,8 @@ export function SocialFeedPage() {
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20.5rem]">
         {/* MAIN FEED COLUMN */}
         <div className="min-w-0 space-y-5">
+          <InstagramStoriesBar author={author} userTier={trust.tier} />
+
           <PostComposer
             author={author}
             userTier={trust.tier}
@@ -308,15 +313,22 @@ export function SocialFeedPage() {
 
           {/* 2. Verified-Only Suggestions (Strictly Social Feed Only!) */}
           <section className="space-y-3.5 rounded-2xl border border-border bg-card p-4 shadow-xs">
-            <div>
+            <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-1.5 text-caption font-semibold text-foreground">
                 <ShieldCheck aria-hidden="true" className="size-4 text-primary" />
                 {t("trust.suggestionsTitle")}
               </h2>
-              <p className="mt-1 text-[0.72rem] leading-relaxed text-muted-foreground">
-                {t("trust.socialFeedOnlyNotice")}
-              </p>
+              <Link
+                href="/friends"
+                className="inline-flex items-center gap-1 text-timestamp font-semibold text-primary hover:underline"
+              >
+                {t("trust.openFriends")}
+                <ArrowRight aria-hidden="true" className="size-3" />
+              </Link>
             </div>
+            <p className="text-[0.72rem] leading-relaxed text-muted-foreground">
+              {t("trust.socialFeedOnlyNotice")}
+            </p>
 
             <div className="space-y-3">
               {visibleSuggestions.map((person) => {

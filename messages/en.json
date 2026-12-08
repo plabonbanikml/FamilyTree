@@ -594,7 +594,8 @@
     "privacySecurity": "Privacy & Security",
     "notifications": "Notifications",
     "memorial": "Digital Memorial",
-    "emergencyBridge": "Emergency Bridge"
+    "emergencyBridge": "Emergency Bridge",
+    "friends": "Friends"
   },
   "Shell": {
     "sidebarNav": "Application navigation",
@@ -1620,7 +1621,28 @@
       "connectFeedOnly": "Connect in Feed",
       "connectedInFeed": "Connected (Feed Only)",
       "connectedToast": "Connected with {name} in Social Feed only. Their verified family members are now mutually discoverable.",
-      "mutualDiscoveryActive": "Mutual discovery active: connected verified families can also see your verified profile in Social Feed."
+      "mutualDiscoveryActive": "Mutual discovery active: connected verified families can also see your verified profile in Social Feed.",
+      "openFriends": "See all"
+    },
+    "igStories": {
+      "sectionLabel": "Family & Friends Stories",
+      "yourStory": "Your Story",
+      "addTitle": "Add a Story",
+      "addDescription": "Share a quick photo moment with your family and verified Social Feed circle.",
+      "choosePhoto": "Choose a photo",
+      "captionPlaceholder": "Add a short caption...",
+      "shareStory": "Share Story",
+      "defaultCaption": "Shared a quick moment.",
+      "justNow": "Just now",
+      "addedToast": "Your story is live on Social Feed.",
+      "captions": {
+        "festival": "Evening balcony lights with everyone home for the weekend.",
+        "garden": "Sunday tea in the courtyard garden — three generations talking together.",
+        "beach": "A quiet sunset walk by the water with family.",
+        "birthday": "Cutting the cake together and wishing for a joyful year ahead.",
+        "sunset": "Walking home before dusk — moments we always hold close.",
+        "sofa": "Old family photograph found inside grandfather's album."
+      }
     }
   },
   "EmergencyFeed": {
@@ -2884,5 +2906,34 @@
       "linkCopied": "Public Emergency Bridge link copied to clipboard.",
       "scanLogged": "Emergency scan recorded in the activity log."
     }
+  },
+  "Friends": {
+    "metaTitle": "Friends | FamilyTree",
+    "metaDescription": "Discover and connect with Blue and Golden verified family friends for your Social Feed.",
+    "eyebrow": "CONNECTIONS · VERIFIED CIRCLE",
+    "title": "Friends",
+    "description": "Connect with verified family friends to share moments on Social Feed—keeping your private Family Tree completely separate.",
+    "boundaryNotice": "Social Feed Circle Only: Friends connected here never join your private Family Tree, Death Vault, or Family Care.",
+    "tabs": {
+      "suggestions": "Verified Suggestions",
+      "requests": "Requests ({count})",
+      "myFriends": "My Friends ({count})"
+    },
+    "filters": {
+      "all": "All Verified",
+      "golden": "Golden Verified",
+      "blue": "Blue Verified"
+    },
+    "searchPlaceholder": "Search verified friends or families...",
+    "incomingNote": "Wants to connect in your Social Feed circle",
+    "accept": "Accept",
+    "decline": "Decline",
+    "requestAccepted": "Connected with {name} in your Social Feed circle.",
+    "requestDeclined": "Request declined.",
+    "noRequests": "No pending friend requests right now.",
+    "feedOnlyTag": "Social Feed only",
+    "removeFriend": "Remove {name} from Social Feed circle",
+    "friendRemoved": "Removed from your Social Feed circle.",
+    "noFriends": "No verified friends connected yet."
   }
 }

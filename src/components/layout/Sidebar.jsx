@@ -13,6 +13,7 @@ const NAV_ICON_STYLES = {
   home: "bg-primary-soft text-primary",
   familyTree: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
   socialFeed: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
+  friends: "bg-indigo-500/12 text-indigo-700 dark:text-indigo-400",
   messages: "bg-violet-500/12 text-violet-700 dark:text-violet-400",
   events: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
   emergency: "bg-red-500/12 text-red-600 dark:text-red-400",
