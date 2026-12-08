@@ -1405,7 +1405,11 @@
       "sendComment": "Send comment",
       "previewHeading": "Recent family moments",
       "seeMoreButton": "See more in Social Feed",
-      "thirdPreviewText": "Evening lights on the balcony with everyone home for the weekend — simple moments that stay with us forever."
+      "thirdPreviewText": "Evening lights on the balcony with everyone home for the weekend — simple moments that stay with us forever.",
+      "playCarousel": "Resume auto-slide",
+      "pauseCarousel": "Pause auto-slide",
+      "prevMoment": "Slide moments right",
+      "nextMoment": "Slide moments left"
     },
     "rightRail": {
       "requestsTitle": "Family requests",

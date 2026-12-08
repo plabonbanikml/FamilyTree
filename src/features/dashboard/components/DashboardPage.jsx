@@ -26,7 +26,7 @@ import {
   DASHBOARD_EVENTS,
   DASHBOARD_SCHEDULE,
 } from "@/mocks/application";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { FamilyMomentsCarousel } from "@/features/dashboard/components/FamilyMomentsCarousel";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -37,25 +37,6 @@ const FAMILY_CIRCLE = [
   { id: "c4", name: "Nuhash", roleKey: "contacts.cousin", online: true, avatar: "/images/family/Nuhash_humayun_gen4.png" },
   { id: "c5", name: "Jalal", roleKey: "contacts.uncle", online: false, avatar: "/images/family/Muhammed_Zafar_Iqbal_gen3.jpg" },
 ];
-
-const POST_AVATARS = {
-  "member-amina": "/images/family/Aysha_foyez_gen2.jpg",
-  "member-mariam": "/images/family/Fatemabegum_1stgen.jpg",
-  "member-tariq": "/images/family/Humayun_ahmed_gen3.jpg",
-};
-
-const POST_REAL_PHOTOS = {
-  "post-2": "/images/editorial/vintage-sofa.jpg",
-  "post-1": "/images/editorial/multigen-garden.avif",
-};
-
-const THIRD_PREVIEW_POST = {
-  id: "preview-post-3",
-  author: { id: "member-tariq", name: "Tariq Rahman", initials: "TR" },
-  createdAt: "2026-11-20T18:15:00+06:00",
-  contentKey: "feed.thirdPreviewText",
-  photo: "/images/editorial/festival-lights.jpg",
-};
 
 function getGreetingKey() {
   const hour = new Date().getHours();
@@ -100,11 +81,6 @@ export function DashboardPage() {
   const remainingCareCount = DASHBOARD_SCHEDULE.filter(
     (item) => !completedCare[item.key]
   ).length;
-
-  const previewPosts = [
-    ...posts.slice(0, 3),
-    ...(posts.length < 3 ? [THIRD_PREVIEW_POST] : []),
-  ].slice(0, 3);
 
   return (
     <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-10">
@@ -443,104 +419,8 @@ export function DashboardPage() {
         </section>
       </div>
 
-      {/* ROW 3: Strictly 3 Social Feed Preview Posts Side-by-Side + "See more" Button */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-section font-semibold tracking-tight text-foreground">
-            {t("feed.previewHeading")}
-          </h2>
-          <Link
-            href="/social-feed"
-            className="inline-flex items-center gap-1 text-caption font-semibold text-primary hover:underline"
-          >
-            {nav("socialFeed")}
-            <ArrowUpRight aria-hidden="true" className="size-3.5" />
-          </Link>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          {previewPosts.map((post) => {
-            const avatarSrc = POST_AVATARS[post.author?.id];
-            const photoSrc =
-              post.photo || POST_REAL_PHOTOS[post.id] || post.image?.src;
-            const text = post.contentKey ? t(post.contentKey) : post.content;
-
-            return (
-              <Link
-                key={post.id}
-                href="/social-feed"
-                className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
-              >
-                {photoSrc && (
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
-                    <Image
-                      src={photoSrc}
-                      alt={post.author?.name || ""}
-                      fill
-                      unoptimized={
-                        photoSrc.startsWith("data:") ||
-                        photoSrc.startsWith("blob:")
-                      }
-                      sizes="(max-width: 768px) 100vw, 380px"
-                      className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                  </div>
-                )}
-
-                <div className="flex flex-1 flex-col justify-between p-4">
-                  <p className="line-clamp-3 text-caption leading-relaxed text-foreground">
-                    {text}
-                  </p>
-
-                  <div className="mt-4 flex items-center gap-2.5 border-t border-border/70 pt-3">
-                    {avatarSrc ? (
-                      <div className="relative size-7 shrink-0 overflow-hidden rounded-full">
-                        <Image
-                          src={avatarSrc}
-                          alt={post.author?.name || ""}
-                          fill
-                          sizes="28px"
-                          className="object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <Avatar className="size-7 shrink-0">
-                        <AvatarFallback className="bg-primary-soft text-[0.65rem] font-semibold text-primary">
-                          {post.author?.initials || "FM"}
-                        </AvatarFallback>
-                      </Avatar>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-timestamp font-semibold text-foreground">
-                        {post.author?.name}
-                      </p>
-                      <p className="text-[0.7rem] text-muted-foreground">
-                        {format.dateTime(new Date(post.createdAt), {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-
-        <div className="flex justify-center pt-1">
-          <Button
-            asChild
-            variant="outline"
-            className="min-h-10 rounded-xl border-border bg-surface px-6 font-semibold shadow-xs hover:border-primary/50 hover:bg-primary-soft/35"
-          >
-            <Link href="/social-feed">
-              {t("feed.seeMoreButton")}
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
-          </Button>
-        </div>
-      </section>
+      {/* ROW 3: Live Rightward-Sliding Family Moments Carousel + "See more" Button */}
+      <FamilyMomentsCarousel posts={posts} />
     </main>
   );
 }
