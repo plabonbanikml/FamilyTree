@@ -20,6 +20,7 @@ const NAV_ICON_STYLES = {
   emergencyBridge: "bg-rose-500/12 text-rose-600 dark:text-rose-400",
   familyCare: "bg-teal-500/12 text-teal-700 dark:text-teal-400",
   deathVault: "bg-amber-700/12 text-amber-800 dark:text-amber-300",
+  beneficiaryAccess: "bg-emerald-600/12 text-emerald-700 dark:text-emerald-400",
   memorial: "bg-fuchsia-500/12 text-fuchsia-700 dark:text-fuchsia-400",
   settings: "bg-muted text-muted-foreground",
 };

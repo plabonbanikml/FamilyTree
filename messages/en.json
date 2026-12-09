@@ -586,6 +586,7 @@
     "emergency": "Emergency Feed",
     "familyCare": "Family Care",
     "deathVault": "Death Vault",
+    "beneficiaryAccess": "Beneficiary Access",
     "settings": "Settings",
     "care": "Care",
     "chat": "Chat",
@@ -3074,5 +3075,32 @@
     "friendRemoved": "Removed from your Social Feed circle.",
     "noFriends": "No verified friends connected yet.",
     "mutualWith": "Connected with {name} · {count} mutual"
+  },
+  "BeneficiaryAccess": {
+    "metaTitle": "Beneficiary Access | FamilyTree",
+    "metaDescription": "Manage Death Vault beneficiary designations, invitations, and verified legacy release access.",
+    "title": "Beneficiary Access",
+    "linkedBadge": "Linked with Death Vault",
+    "description": "Created alongside a family member's Death Vault so named beneficiaries can review designations and receive verified legacy items.",
+    "openDeathVault": "Open Death Vault",
+    "stats": {
+      "assignedVaults": "Assigned vaults",
+      "pendingInvitations": "Pending invitations",
+      "activeDesignations": "Active designations"
+    },
+    "incomingTitle": "Vaults naming you as beneficiary",
+    "incomingSubtitle": "Items stay strictly sealed until the owner's verified release protocol completes.",
+    "vaultOf": "{name}'s Death Vault",
+    "assignedItems": "{count} sealed items assigned",
+    "statusSealed": "Sealed · Awaiting verified protocol",
+    "acceptRole": "Accept role",
+    "declineRole": "Decline",
+    "roleAccepted": "Accepted",
+    "roleDeclined": "Declined",
+    "pendingBadge": "Pending",
+    "acceptedToast": "You accepted the beneficiary designation.",
+    "declinedToast": "Beneficiary invitation declined.",
+    "myBeneficiariesTitle": "Beneficiaries in your Death Vault",
+    "myBeneficiariesSubtitle": "Family members who will automatically receive access under your release rules."
   }
 }

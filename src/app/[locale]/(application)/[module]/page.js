@@ -9,6 +9,7 @@ import { EventsPage } from "@/features/events/components/EventsPage";
 import { FamilyCarePage } from "@/features/family-care/components/FamilyCarePage";
 import { EmergencyFeedPage } from "@/features/emergency/components/EmergencyFeedPage";
 import { DeathVaultPage } from "@/features/death-vault/components/DeathVaultPage";
+import { BeneficiaryAccessPage } from "@/features/beneficiary-access/components/BeneficiaryAccessPage";
 import { MemorialPage } from "@/features/memorial/components/MemorialPage";
 import { EmergencyBridgePage } from "@/features/emergency-bridge/components/EmergencyBridgePage";
 import { FriendsPage } from "@/features/friends/components/FriendsPage";
@@ -46,6 +47,10 @@ export async function generateMetadata({ params }) {
   }
   if (module === "emergency") {
     const t = await getTranslations({ locale, namespace: "EmergencyFeed" });
+    return { title: t("metaTitle"), description: t("metaDescription"), robots: { index: false, follow: false } };
+  }
+  if (module === "beneficiary-access") {
+    const t = await getTranslations({ locale, namespace: "BeneficiaryAccess" });
     return { title: t("metaTitle"), description: t("metaDescription"), robots: { index: false, follow: false } };
   }
   if (module === "memorial") {
@@ -88,6 +93,7 @@ export default async function Page({ params, searchParams }) {
   if (module === "family-care") return <FamilyCarePage />;
   if (module === "emergency") return <EmergencyFeedPage />;
   if (module === "death-vault") return <DeathVaultPage />;
+  if (module === "beneficiary-access") return <BeneficiaryAccessPage />;
   if (module === "memorial") return <MemorialPage />;
   if (module === "emergency-bridge") return <EmergencyBridgePage />;
   if (module === "friends") return <FriendsPage />;
