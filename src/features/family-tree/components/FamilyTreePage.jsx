@@ -381,15 +381,17 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
 
         <TabsContent value="tree" className="mt-3">
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_19.5rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
-            <TreeCanvas
-              members={visibleMembers}
-              selectedId={selected?.id}
-              focusId={focusId}
-              selfId={selfId}
-              hiddenCounts={hiddenCounts}
-              onSelect={selectPerson}
-              topOverlay={canvasTopOverlay}
-            />
+            <div className="min-w-0 space-y-3">
+              {canvasTopOverlay}
+              <TreeCanvas
+                members={visibleMembers}
+                selectedId={selected?.id}
+                focusId={focusId}
+                selfId={selfId}
+                hiddenCounts={hiddenCounts}
+                onSelect={selectPerson}
+              />
+            </div>
             <aside className="hidden min-w-0 lg:block" aria-label={t("personDetails")}>
               <div className="sticky top-4">
                 <MemberDetails
