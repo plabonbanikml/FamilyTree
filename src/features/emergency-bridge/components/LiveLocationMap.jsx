@@ -15,9 +15,7 @@ export function LiveLocationMap({
     return null;
   }
 
-  const delta = 0.008;
-  const bbox = `${(lng - delta).toFixed(6)},${(lat - delta).toFixed(6)},${(lng + delta).toFixed(6)},${(lat + delta).toFixed(6)}`;
-  const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  const googleEmbedUrl = `https://maps.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}&z=15&output=embed`;
   const googleMapsUrl = buildGoogleMapsUrl(lat, lng);
 
   return (
@@ -25,7 +23,7 @@ export function LiveLocationMap({
       <div className={`relative w-full bg-secondary-surface ${heightClass}`}>
         <iframe
           title={label || `Emergency GPS Map (${lat.toFixed(4)}, ${lng.toFixed(4)})`}
-          src={osmEmbedUrl}
+          src={googleEmbedUrl}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
           className="size-full border-0"
