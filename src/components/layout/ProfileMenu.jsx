@@ -21,7 +21,6 @@ const subscribe = () => () => {};
 
 export function ProfileMenu() {
   const t = useTranslations("Shell");
-  const nav = useTranslations("AppNav");
   const themeText = useTranslations("Theme");
   const languageText = useTranslations("Language");
   const locale = useLocale();

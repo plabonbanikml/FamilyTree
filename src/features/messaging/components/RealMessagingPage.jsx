@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Archive, ArrowLeft, BellOff, MessageCircleMore, MessageSquarePlus, MoreHorizontal, Pin, RefreshCw, Search, SendHorizontal, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,6 @@ function language(value) { return /[\u0980-\u09ff]/.test(value || "") ? "bn" : "
 export function RealMessagingPage({ currentUserId }) {
   const t = useTranslations("MessagingReal");
   const format = useFormatter();
-  const locale = useLocale();
   const endRef = useRef(null);
   const [threads, setThreads] = useState([]);
   const [spaces, setSpaces] = useState([]);

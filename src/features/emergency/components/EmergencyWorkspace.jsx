@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, ArrowLeft, CalendarClock, Check, CheckCheck, MapPin, MessageCircle, Plus, Send, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowLeft, CalendarClock, MapPin, MessageCircle, Plus, Send, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

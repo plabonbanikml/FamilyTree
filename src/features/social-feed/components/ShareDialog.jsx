@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Share2 } from "lucide-react";
@@ -29,7 +30,7 @@ export function ShareDialog({ post, onShare }) {
           <div className="space-y-2 rounded-lg border bg-muted p-3 text-caption">
             <div className="flex items-center gap-2"><FeedAvatar person={post.kind === "share" ? post.original.author : post.author} className="size-8" /><span className="font-semibold" lang="en">{post.kind === "share" ? post.original.author.name : post.author.name}</span></div>
             <p className="line-clamp-4 whitespace-pre-wrap break-words">{post.kind === "share" ? post.original.content || t("imagePost") : post.content || t("imagePost")}</p>
-            {(post.kind === "share" ? (post.original.images || (post.original.image ? [post.original.image] : [])) : (post.images || (post.image ? [post.image] : []))).slice(0, 1).map((image) => <img key={image.src} src={image.src} alt={image.name || t("postImage")} className="max-h-40 w-full rounded-md object-cover" />)}
+            {(post.kind === "share" ? (post.original.images || (post.original.image ? [post.original.image] : [])) : (post.images || (post.image ? [post.image] : []))).slice(0, 1).map((image) => <div key={image.src} className="relative h-40 w-full overflow-hidden rounded-md"><Image src={image.src} alt={image.name || t("postImage")} fill sizes="400px" className="object-cover" unoptimized={image.src.startsWith("data:") || image.src.startsWith("blob:")} /></div>)}
           </div>
           <label htmlFor={`share-caption-${post.id}`} className="text-sm font-medium">{t("captionOptional")}</label>
           <Textarea id={`share-caption-${post.id}`} value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={1000} placeholder={t("captionPlaceholder")} />
