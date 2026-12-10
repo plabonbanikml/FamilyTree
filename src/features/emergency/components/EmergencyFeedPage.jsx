@@ -38,6 +38,7 @@ const QUICK_CATEGORY_PILLS = [
   { key: "accident", icon: Car, color: "text-amber-600" },
   { key: "blood", icon: Droplet, color: "text-rose-600" },
   { key: "medicine", icon: Pill, color: "text-sky-600" },
+  { key: "transport", icon: Car, color: "text-indigo-600" },
   { key: "manpower", icon: UsersRound, color: "text-emerald-600" },
 ];
 
@@ -192,26 +193,26 @@ export function EmergencyFeedPage() {
 
   return (
     <main id="main-content" className="mx-auto min-w-0 max-w-6xl space-y-5 pb-10">
-      {/* Header matching crisp EmergencyFeed mockup */}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-red-500/12 text-red-600">
-            <Siren aria-hidden="true" className="size-6" />
+      {/* Cohesive Heirloom Emergency Header Card */}
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs xl:flex-nowrap">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-red-500/12 text-red-600">
+            <Siren aria-hidden="true" className="size-5" />
           </span>
-          <div>
-            <h1 className="text-page font-bold tracking-tight text-foreground">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-foreground">
               {t("title")}
             </h1>
-            <p className="text-caption text-muted-foreground">
+            <p className="mt-0.5 max-w-xl text-caption text-muted-foreground">
               {t("metaDescription")}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Select value={currentMemberId} onValueChange={setCurrentMemberId}>
             <SelectTrigger
-              className="h-9 w-44 rounded-xl bg-surface text-caption"
+              className="h-9 w-44 rounded-xl bg-background text-xs"
               aria-label={t("demoRole")}
             >
               <SelectValue />
@@ -229,7 +230,7 @@ export function EmergencyFeedPage() {
       </header>
 
       {/* Icon-Rich Category Filter Pills Row */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {QUICK_CATEGORY_PILLS.map(({ key, icon: Icon, color }) => {
           const isSelected = category === key;
           return (
@@ -237,7 +238,7 @@ export function EmergencyFeedPage() {
               key={key}
               type="button"
               onClick={() => setCategory(key)}
-              className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-caption font-medium transition-colors ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
                 isSelected
                   ? "border-primary bg-primary text-primary-foreground shadow-xs"
                   : "border-border bg-surface text-foreground hover:border-primary/40 hover:bg-primary-soft/30"
@@ -245,7 +246,7 @@ export function EmergencyFeedPage() {
             >
               <Icon
                 aria-hidden="true"
-                className={`size-4 ${isSelected ? "text-primary-foreground" : color}`}
+                className={`size-3.5 ${isSelected ? "text-primary-foreground" : color}`}
               />
               {key === "all" ? t("allCategories") : t(`categories.${key}`)}
             </button>
@@ -340,24 +341,23 @@ export function EmergencyFeedPage() {
               <CalendarClock aria-hidden="true" className="size-4 text-primary" />
             </div>
             {myDuties.length ? (
-              <ul className="mt-3 divide-y divide-border/75">
+              <div className="mt-2.5 space-y-2">
                 {myDuties.map((duty) => (
-                  <li key={duty.id} className="py-2.5 first:pt-0 last:pb-0">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(duty.emergencyId)}
-                      className="w-full text-left"
-                    >
-                      <span className="block text-caption font-semibold text-foreground hover:text-primary">
-                        {duty.title}
-                      </span>
-                      <span className="mt-0.5 block text-timestamp text-muted-foreground">
-                        {fmt(duty.when)} · {t(`kind.${duty.kind}`)}
-                      </span>
-                    </button>
-                  </li>
+                  <button
+                    key={duty.id}
+                    type="button"
+                    onClick={() => setSelectedId(duty.emergencyId)}
+                    className="block w-full rounded-xl bg-secondary-surface/70 px-3 py-2 text-left transition-colors hover:bg-secondary-surface"
+                  >
+                    <span className="block truncate text-caption font-semibold text-foreground hover:text-primary">
+                      {duty.title}
+                    </span>
+                    <span className="mt-0.5 block text-timestamp text-muted-foreground">
+                      {fmt(duty.when)} · {t(`kind.${duty.kind}`)}
+                    </span>
+                  </button>
                 ))}
-              </ul>
+              </div>
             ) : (
               <p className="mt-3 text-caption text-muted-foreground">
                 {t("noResponsibilities")}

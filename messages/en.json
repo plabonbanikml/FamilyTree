@@ -787,10 +787,10 @@
   },
   "Events": {
     "metaTitle": "Family Events | FamilyTree",
-    "metaDescription": "Plan celebrations and family gatherings together in a fictional events preview.",
+    "metaDescription": "Plan family gatherings, birthdays, anniversaries, and shared milestones together.",
     "eyebrow": "TOGETHER, ON THE CALENDAR",
     "title": "Family Events",
-    "description": "Description",
+    "description": "Plan family gatherings, birthdays, anniversaries, and shared milestones together.",
     "createEvent": "Create event",
     "featuredEvent": "Coming up together",
     "daysToGo": "days to go",
@@ -1775,7 +1775,7 @@
   },
   "EmergencyFeed": {
     "metaTitle": "Family Emergency Feed | FamilyTree",
-    "metaDescription": "Coordinate practical family support in a fictional emergency preview.",
+    "metaDescription": "Urgent family alerts, medical help requests, and real-time support coordination.",
     "eyebrow": "FAMILY SUPPORT",
     "title": "Emergency Feed",
     "description": "What support is needed?",
@@ -2477,10 +2477,10 @@
     }
   },
   "Settings": {
-    "eyebrow": "Your preferences",
+    "eyebrow": "YOUR PREFERENCES",
     "title": "Settings",
-    "description": "Manage preferences in this frontend demonstration. Changes are temporary and do not update a real account.",
-    "saved": "Preferences updated in this demo.",
+    "description": "Manage your account, family privacy, security safeguards, and display preferences.",
+    "saved": "Preferences saved.",
     "categories": {
       "account": "Account",
       "privacy": "Privacy",
@@ -2491,10 +2491,10 @@
       "data": "Data & account",
       "support": "About & support"
     },
-    "accountDescription": "Fictional demo account details.",
+    "accountDescription": "Manage your login contact details and account safeguards.",
     "email": "Email",
     "phone": "Phone",
-    "verifiedEmail": "Demo email marked verified",
+    "verifiedEmail": "Verified email address",
     "changePassword": "Change password",
     "deactivate": "Deactivate account",
     "deleteAccount": "Delete account",
@@ -3020,13 +3020,13 @@
       "tributePosted": "Your tribute has been added to the memorial wall."
     },
     "archive": {
-      "readinessTitle": "Personal Memorial Dataset Readiness",
+      "readinessTitle": "Life Archive Readiness",
       "readinessSubtitle": "{memorialCount} items marked for Memorial · {aiCount} items opted into AI Life Story",
       "readinessScore": "{percent}% Ready",
-      "promptsTitle": "Guided Prompts to Grow Your Dataset",
+      "promptsTitle": "Guided Memory Prompts",
       "searchPlaceholder": "Search notes, achievements, photos, or chapters...",
       "filterLabel": "Filter by category",
-      "allCategories": "All dataset categories",
+      "allCategories": "All archive categories",
       "videoAttached": "Video clip attached",
       "includedInMemorial": "Included in Memorial",
       "privateDraft": "Private Draft Only",

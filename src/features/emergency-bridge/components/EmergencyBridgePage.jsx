@@ -121,21 +121,27 @@ export function EmergencyBridgePage() {
   }
 
   return (
-    <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-6 pb-8">
-      {/* Page Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-caption font-semibold text-brand-accent-foreground">
-            {t("eyebrow")}
-          </p>
-          <h1 className="mt-1 text-page font-bold">{t("title")}</h1>
-          <p className="mt-2 max-w-2xl text-body text-muted-foreground">
-            {t("description")}
-          </p>
+    <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-5 pb-8">
+      {/* Compact Cohesive Heirloom Header */}
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs xl:flex-nowrap">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+            <QrCode aria-hidden="true" className="size-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-bold tracking-tight text-foreground">{t("title")}</h1>
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                <ShieldCheck aria-hidden="true" className="size-3" />
+                {t("eyebrow")}
+              </span>
+            </div>
+            <p className="mt-0.5 max-w-xl text-caption text-muted-foreground">{t("description")}</p>
+          </div>
         </div>
 
         {/* Family Member Selector */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {profiles.map((member) => (
             <Button
               key={member.id}
@@ -143,58 +149,47 @@ export function EmergencyBridgePage() {
               size="sm"
               variant={member.id === profile.id ? "default" : "outline"}
               onClick={() => setSelectedId(member.id)}
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs"
             >
               <UserRound aria-hidden="true" className="size-3.5" />
               {member.name}
-              <span className="ml-1 opacity-75">
-                ({t(member.relationKey)})
-              </span>
             </Button>
           ))}
         </div>
       </header>
 
-      {/* Consent Notice */}
-      <p className="rounded-xl border border-primary/20 bg-primary-soft/50 px-4 py-3 text-caption text-foreground">
-        <ShieldCheck
-          aria-hidden="true"
-          className="mr-2 inline size-4 text-primary"
-        />
-        {t("consentBanner")}
-      </p>
-
       {notice && (
         <p
           role="status"
-          className="rounded-lg bg-success-soft px-4 py-2.5 text-caption font-medium text-success"
+          className="rounded-xl bg-success-soft px-4 py-2.5 text-caption font-medium text-success"
         >
           {notice}
         </p>
       )}
 
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <div className="overflow-x-auto">
-          <TabsList className="w-max">
-            <TabsTrigger value="card">
-              <QrCode aria-hidden="true" className="mr-1.5 size-4" />
+          <TabsList className="h-auto w-max rounded-xl bg-secondary-surface/80 p-1">
+            <TabsTrigger value="card" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+              <QrCode aria-hidden="true" className="mr-1.5 size-3.5" />
               {t("tabs.card")}
             </TabsTrigger>
-            <TabsTrigger value="settings">
-              <SlidersHorizontal aria-hidden="true" className="mr-1.5 size-4" />
+            <TabsTrigger value="settings" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+              <SlidersHorizontal aria-hidden="true" className="mr-1.5 size-3.5" />
               {t("tabs.settings")}
             </TabsTrigger>
-            <TabsTrigger value="scans">
-              <Activity aria-hidden="true" className="mr-1.5 size-4" />
+            <TabsTrigger value="scans" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+              <Activity aria-hidden="true" className="mr-1.5 size-3.5" />
               {t("tabs.scans", { count: profile.scans.length })}
             </TabsTrigger>
           </TabsList>
         </div>
 
         {/* TAB 1: QR CARD & LIVE RESPONDER PREVIEW */}
-        <TabsContent value="card" className="mt-5">
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+        <TabsContent value="card" className="mt-0">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
             {/* Printable QR Card Panel */}
-            <section className="space-y-5 rounded-2xl border bg-card p-5 sm:p-6">
+            <section className="space-y-4 rounded-2xl border border-border/80 bg-surface p-5 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-card-heading font-semibold">
@@ -294,14 +289,14 @@ export function EmergencyBridgePage() {
               </div>
             </section>
 
-            {/* Live Responder Phone Preview */}
-            <section className="space-y-3">
+            {/* Live Responder Phone Preview — symmetrical Heirloom framing */}
+            <section className="space-y-4 rounded-2xl border border-border/80 bg-surface p-5 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-card-heading font-semibold">
                     {t("responder.previewHeading")}
                   </h2>
-                  <p className="text-caption text-muted-foreground">
+                  <p className="mt-0.5 text-caption text-muted-foreground">
                     {t("responder.previewSubtitle")}
                   </p>
                 </div>

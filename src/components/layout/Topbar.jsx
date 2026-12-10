@@ -65,10 +65,18 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
   const nav = useTranslations("AppNav");
   const unreadMessages = useUnreadMessages();
   const current = APP_NAVIGATION.find((item) => item.href === pathname);
+  const EXTRA_ROUTE_KEYS = {
+    "/notifications": "notifications",
+    "/profile": "profile",
+    "/privacy-security": "privacySecurity",
+    "/rooms": "messages",
+    "/groups": "messages",
+  };
+  const extraKey = EXTRA_ROUTE_KEYS[pathname];
   const currentTitle =
     title ||
-    (pathname === "/notifications"
-      ? nav("notifications")
+    (extraKey
+      ? nav(extraKey)
       : current
         ? nav(current.key)
         : nav("home"));

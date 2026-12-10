@@ -287,17 +287,17 @@ export function EmergencyCard({
 
           {/* Green Responsibility Progress Bar */}
           {need > 0 && (
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <span className="text-timestamp font-semibold text-foreground">
+            <div className="flex items-center gap-2.5 pt-1">
+              <span className="shrink-0 text-timestamp font-semibold text-foreground">
                 {t("coveredCount", { covered, needed: need })}
               </span>
-              <div className="h-2.5 min-w-32 flex-1 overflow-hidden rounded-full bg-secondary-surface">
+              <div className="h-2.5 min-w-20 flex-1 overflow-hidden rounded-full bg-secondary-surface">
                 <div
                   className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                   style={{ width: `${percent}%` }}
                 />
               </div>
-              <span className="text-timestamp font-semibold tabular-nums text-muted-foreground">
+              <span className="shrink-0 text-timestamp font-semibold tabular-nums text-muted-foreground">
                 {percent}%
               </span>
             </div>
@@ -307,11 +307,15 @@ export function EmergencyCard({
           <div className="flex flex-wrap items-center gap-4 pt-1 text-timestamp text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <MessageSquare aria-hidden="true" className="size-3.5" />
-              {t("cardUi.responsesCount", { count: responseCount })}
+              {locale === "en" && responseCount === 1
+                ? "1 Response"
+                : t("cardUi.responsesCount", { count: responseCount })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <UsersRound aria-hidden="true" className="size-3.5" />
-              {t("participantCount", { count: emergency.participants.length })}
+              {locale === "en" && emergency.participants.length === 1
+                ? "1 family member involved"
+                : t("participantCount", { count: emergency.participants.length })}
             </span>
           </div>
         </div>

@@ -17,11 +17,8 @@ export function Brand({ compact = false, className }) {
     >
       <Image src={BRAND_ICON_SRC} width={40} height={40} alt="" aria-hidden="true" unoptimized className="size-10 shrink-0 rounded-lg" />
       {!compact && (
-        <span className="text-card-heading">
+        <span className="text-card-heading tracking-tight">
           FamilyTree
-          <span className="ml-1 text-brand-accent" aria-hidden="true">
-            .
-          </span>
         </span>
       )}
     </Link>
