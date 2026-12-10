@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { GitFork, Layers, ListChecks, Search, Settings2, UsersRound } from "lucide-react";
+import { ListChecks, Search, Settings2, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -140,10 +140,6 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
   const hiddenCounts = useMemo(
     () => new Map(visibleMembers.map((person) => [person.id, hiddenDescendantCount(space, person.id, collapsedIds)])),
     [visibleMembers, space, collapsedIds],
-  );
-  const generationCount = useMemo(
-    () => new Set(members.map((member) => member.generation)).size,
-    [members],
   );
   const descendantCount = selected ? visibleBranchIds(space, selected.id, "descendants").size - 1 : 0;
   const results = query.trim()
@@ -296,87 +292,59 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
 
   return (
     <div className="space-y-4">
-      {/* Compact Single-Row Action Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface px-4 py-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-            <GitFork aria-hidden="true" className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold tracking-tight text-foreground">{tree("title")}</h1>
-              <Select value={space.id} onValueChange={onSwitchSpace}>
-                <SelectTrigger
-                  id="current-family-space"
-                  aria-label={t("switchSpace")}
-                  className="h-7 w-auto gap-1.5 rounded-full border-border/80 bg-secondary-surface px-3 text-xs font-semibold text-foreground shadow-none"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {spaces.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      <span lang={item.lang}>{item.name}</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <UsersRound aria-hidden="true" className="size-3.5 text-primary/70" />
-                {tree("statsMembers", { count: format.number(members.length) })}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1">
-                <Layers aria-hidden="true" className="size-3.5 text-amber-600/80" />
-                {tree("statsGenerations", { count: format.number(generationCount) })}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onOpenSpaces} className="h-9 gap-1.5 rounded-xl text-xs">
-            <Settings2 aria-hidden="true" className="size-3.5" />
-            <span className="hidden sm:inline">{t("manageSpaces")}</span>
-          </Button>
-          <AddMemberDialog
-            space={space}
-            onAction={onAction}
-            targetPerson={selected}
-            onAdded={(newId) => selectPerson(newId, true, true)}
-          />
-        </div>
-      </header>
-
       {space.imported && <p className="rounded-xl bg-secondary-surface p-3 text-caption">{t("importedNotice")}</p>}
 
       <Tabs value={view} onValueChange={setView} className="min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList aria-label={t("viewMode")} className="h-auto rounded-xl bg-secondary-surface/80 p-1">
-            <TabsTrigger value="tree" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
-              {t("treeView")}
-            </TabsTrigger>
-            <TabsTrigger value="list" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
-              {t("listView")}
-            </TabsTrigger>
-            <TabsTrigger id="family-manage-tab" value="manage" className="gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold">
-              <ListChecks aria-hidden="true" className="size-3.5" />
-              {t("manageTree")}
-              {pendingTotal > 0 && (
-                <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] font-bold text-primary">
-                  {format.number(pendingTotal)}
-                </span>
-              )}
-            </TabsTrigger>
-          </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <TabsList aria-label={t("viewMode")} className="h-auto rounded-xl bg-secondary-surface/80 p-1">
+              <TabsTrigger value="tree" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                {t("treeView")}
+              </TabsTrigger>
+              <TabsTrigger value="list" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                {t("listView")}
+              </TabsTrigger>
+              <TabsTrigger id="family-manage-tab" value="manage" className="gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                <ListChecks aria-hidden="true" className="size-3.5" />
+                {t("manageTree")}
+                {pendingTotal > 0 && (
+                  <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                    {format.number(pendingTotal)}
+                  </span>
+                )}
+              </TabsTrigger>
+            </TabsList>
 
-          {view === "tree" && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t("showingPeople", { visible: format.number(visibleMembers.length), total: format.number(members.length) })}
-            </p>
-          )}
+            <Select value={space.id} onValueChange={onSwitchSpace}>
+              <SelectTrigger
+                id="current-family-space"
+                aria-label={t("switchSpace")}
+                className="h-8 w-auto gap-1.5 rounded-full border-border/80 bg-surface px-3 text-xs font-semibold text-foreground shadow-none"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {spaces.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    <span lang={item.lang}>{item.name}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onOpenSpaces} className="h-9 gap-1.5 rounded-xl text-xs">
+              <Settings2 aria-hidden="true" className="size-3.5" />
+              <span className="hidden sm:inline">{t("manageSpaces")}</span>
+            </Button>
+            <AddMemberDialog
+              space={space}
+              onAction={onAction}
+              targetPerson={selected}
+              onAdded={(newId) => selectPerson(newId, true, true)}
+            />
+          </div>
         </div>
 
         <TabsContent value="tree" className="mt-3">

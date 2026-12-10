@@ -18,7 +18,6 @@ import {
   Plus,
   Search,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Users,
 } from "lucide-react";
@@ -35,7 +34,6 @@ import {
   computeReadiness,
   generateAccessKey,
   getPerson,
-  getProtocolStage,
 } from "@/features/death-vault/utils";
 import { resetDeathVault, updateDeathVault, useDeathVaultStore } from "@/features/death-vault/vaultStore";
 import { getCategoryMeta } from "@/features/death-vault/components/vaultTheme";
@@ -59,7 +57,6 @@ export function DeathVaultPage() {
   const [readingItem, setReadingItem] = useState(null);
   const [accessKeyOpen, setAccessKeyOpen] = useState(false);
 
-  const stage = getProtocolStage(state);
   const readiness = useMemo(() => computeReadiness(state), [state]);
 
   const filteredItems = useMemo(() => {
@@ -172,71 +169,7 @@ export function DeathVaultPage() {
   const familyCandidates = VAULT_PEOPLE.filter((p) => p.id !== "owner" && p.role !== "reviewer");
 
   return (
-    <main id="main-content" className="min-w-0 space-y-5">
-      {/* Compact Heirloom Sanctuary Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs xl:flex-nowrap">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-700/12 text-amber-800 dark:text-amber-300">
-            <Archive aria-hidden="true" className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-foreground">{t("title")}</h1>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                <Sparkles aria-hidden="true" className="size-3" />
-                {t("trustBadge")}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  stage === "frozen"
-                    ? "bg-red-500/12 text-red-700"
-                    : stage === "released"
-                      ? "bg-emerald-500/12 text-emerald-700"
-                      : "bg-primary-soft text-primary"
-                }`}
-              >
-                <ShieldCheck aria-hidden="true" className="size-3" />
-                {t(`stages.${stage}.badge`)}
-              </span>
-            </div>
-            <p className="mt-0.5 max-w-xl text-caption text-muted-foreground">{t("sanctuarySubtitle")}</p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setAccessKeyOpen(true)}
-            className="h-9 gap-1.5 rounded-xl text-xs"
-          >
-            <KeyRound aria-hidden="true" className="size-3.5 text-amber-700" />
-            <span className="hidden sm:inline">{t("accessKey.shortBtn")}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setLocked((prev) => !prev)}
-            className="h-9 gap-1.5 rounded-xl text-xs"
-          >
-            <LockKeyhole aria-hidden="true" className="size-3.5" />
-            <span>{locked ? t("unlockVault") : t("lockVault")}</span>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={locked}
-            onClick={openNewItem}
-            className="h-9 gap-1.5 rounded-xl text-xs"
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            {t("addItem")}
-          </Button>
-        </div>
-      </header>
-
+    <main id="main-content" className="min-w-0 space-y-4">
       {/* Locked State Overlay OR Full 4-Tab Sanctuary */}
       {locked ? (
         <VaultLockScreen
@@ -272,13 +205,37 @@ export function DeathVaultPage() {
               </TabsTrigger>
             </TabsList>
 
-            <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 rounded-xl text-xs text-primary hover:bg-primary-soft/60">
-              <Link href="/beneficiary-access">
-                <KeyRound className="size-3.5" />
-                {t("linkedBeneficiaryPortal")}
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAccessKeyOpen(true)}
+                className="h-9 gap-1.5 rounded-xl text-xs"
+              >
+                <KeyRound aria-hidden="true" className="size-3.5 text-amber-700" />
+                <span className="hidden sm:inline">{t("accessKey.shortBtn")}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setLocked((prev) => !prev)}
+                className="h-9 gap-1.5 rounded-xl text-xs"
+              >
+                <LockKeyhole aria-hidden="true" className="size-3.5" />
+                <span>{t("lockVault")}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={openNewItem}
+                className="h-9 gap-1.5 rounded-xl text-xs"
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                {t("addItem")}
+              </Button>
+            </div>
           </div>
 
           {/* TAB 1: MY VAULT */}

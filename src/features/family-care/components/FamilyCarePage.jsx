@@ -332,49 +332,38 @@ export function FamilyCarePage() {
   ];
 
   return (
-    <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-5 pb-8">
-      {/* Cohesive Single-Row Heirloom Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs xl:flex-nowrap">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-500/12 text-teal-700 dark:text-teal-400">
-            <HeartHandshake aria-hidden="true" className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">{t("title")}</h1>
-            <p className="mt-0.5 max-w-xl text-caption text-muted-foreground">{t("description")}</p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Select value={care.currentRole} onValueChange={(currentRole) => setCare((current) => ({ ...current, currentRole }))}>
-            <SelectTrigger className="h-9 w-44 rounded-xl bg-background text-xs" aria-label={t("demoPerspective")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="caregiver">{t("caregiverView")}</SelectItem>
-              <SelectItem value="recipient">{t("recipientView")}</SelectItem>
-            </SelectContent>
-          </Select>
-          <CareTaskDialog
-            onSave={saveTask}
-            eligiblePeople={authorizedRecipients}
-            eligibleCaregivers={[{ id: actorId, name: t("you") }, ...CARE_PEOPLE]}
-            canAssign={(caregiverId, recipientId, category) =>
-              caregiverId === actorId || canAccessCare(grants, caregiverId, recipientId, category)
-            }
-          />
-        </div>
-      </header>
-
+    <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-4 pb-8">
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-        <div className="overflow-x-auto">
-          <TabsList className="h-auto w-max rounded-xl bg-secondary-surface/80 p-1">
-            {["today", "tasks", "people", "medical", "calendar", "history"].map((key) => (
-              <TabsTrigger key={key} value={key} className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
-                {t(`tabs.${key}`)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="overflow-x-auto">
+            <TabsList className="h-auto w-max rounded-xl bg-secondary-surface/80 p-1">
+              {["today", "tasks", "people", "medical", "calendar", "history"].map((key) => (
+                <TabsTrigger key={key} value={key} className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                  {t(`tabs.${key}`)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Select value={care.currentRole} onValueChange={(currentRole) => setCare((current) => ({ ...current, currentRole }))}>
+              <SelectTrigger className="h-9 w-44 rounded-xl bg-surface text-xs" aria-label={t("demoPerspective")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="caregiver">{t("caregiverView")}</SelectItem>
+                <SelectItem value="recipient">{t("recipientView")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <CareTaskDialog
+              onSave={saveTask}
+              eligiblePeople={authorizedRecipients}
+              eligibleCaregivers={[{ id: actorId, name: t("you") }, ...CARE_PEOPLE]}
+              canAssign={(caregiverId, recipientId, category) =>
+                caregiverId === actorId || canAccessCare(grants, caregiverId, recipientId, category)
+              }
+            />
+          </div>
         </div>
 
         <TabsContent value="today" className="mt-0 space-y-5">

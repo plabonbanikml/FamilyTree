@@ -210,38 +210,6 @@ export function MemorialPage() {
 
   return (
     <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-5 pb-8">
-      {/* Compact Cohesive Heirloom Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs xl:flex-nowrap">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-fuchsia-500/12 text-fuchsia-700 dark:text-fuchsia-400">
-            <BookHeart aria-hidden="true" className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-foreground">{t("title")}</h1>
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                <ShieldCheck aria-hidden="true" className="size-3" />
-                {t("eyebrow")}
-              </span>
-            </div>
-            <p className="mt-0.5 max-w-xl text-caption text-muted-foreground">{t("description")}</p>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          size="sm"
-          className="h-9 shrink-0 gap-1.5 rounded-xl px-4 text-xs"
-          onClick={() => {
-            setEditingItem(null);
-            setDialogOpen(true);
-          }}
-        >
-          <Plus aria-hidden="true" className="size-4" />
-          {t("actions.addMemory")}
-        </Button>
-      </header>
-
       {statusMessage && (
         <p
           role="status"
@@ -252,21 +220,36 @@ export function MemorialPage() {
       )}
 
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-        <div className="overflow-x-auto">
-          <TabsList className="h-auto w-max rounded-xl bg-secondary-surface/80 p-1">
-            <TabsTrigger value="archive" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
-              <BookHeart aria-hidden="true" className="mr-1.5 size-3.5" />
-              {t("tabs.archive")}
-            </TabsTrigger>
-            <TabsTrigger value="consent" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
-              <ShieldCheck aria-hidden="true" className="mr-1.5 size-3.5" />
-              {t("tabs.consent")}
-            </TabsTrigger>
-            <TabsTrigger value="family" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
-              <Users aria-hidden="true" className="mr-1.5 size-3.5" />
-              {t("tabs.family")}
-            </TabsTrigger>
-          </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="overflow-x-auto">
+            <TabsList className="h-auto w-max rounded-xl bg-secondary-surface/80 p-1">
+              <TabsTrigger value="archive" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                <BookHeart aria-hidden="true" className="mr-1.5 size-3.5" />
+                {t("tabs.archive")}
+              </TabsTrigger>
+              <TabsTrigger value="consent" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                <ShieldCheck aria-hidden="true" className="mr-1.5 size-3.5" />
+                {t("tabs.consent")}
+              </TabsTrigger>
+              <TabsTrigger value="family" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                <Users aria-hidden="true" className="mr-1.5 size-3.5" />
+                {t("tabs.family")}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            className="h-9 shrink-0 gap-1.5 rounded-xl px-4 text-xs"
+            onClick={() => {
+              setEditingItem(null);
+              setDialogOpen(true);
+            }}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            {t("actions.addMemory")}
+          </Button>
         </div>
 
         {/* TAB 1: MY LIFE ARCHIVE */}

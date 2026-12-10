@@ -140,49 +140,7 @@ export function EmergencyBridgePage() {
   }
 
   return (
-    <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-5 pb-8">
-      {/* Compact Cohesive Heirloom Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs xl:flex-nowrap">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
-            <QrCode aria-hidden="true" className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-foreground">{t("title")}</h1>
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                <ShieldCheck aria-hidden="true" className="size-3" />
-                {t("eyebrow")}
-              </span>
-            </div>
-            <p className="mt-0.5 max-w-xl text-caption text-muted-foreground">{t("description")}</p>
-          </div>
-        </div>
-
-        {/* Family Member Selector */}
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          {profiles.map((member) => (
-            <Button
-              key={member.id}
-              type="button"
-              size="sm"
-              variant={member.id === profile.id ? "default" : "outline"}
-              onClick={() => setSelectedId(member.id)}
-              className="h-8 gap-1.5 rounded-xl px-3 text-xs"
-            >
-              {member.portrait ? (
-                <span className="relative size-4 overflow-hidden rounded-full">
-                  <Image src={member.portrait} alt={member.name} fill sizes="16px" className="object-cover" />
-                </span>
-              ) : (
-                <UserRound aria-hidden="true" className="size-3.5" />
-              )}
-              {member.name}
-            </Button>
-          ))}
-        </div>
-      </header>
-
+    <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-4 pb-8">
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="overflow-x-auto">
@@ -206,13 +164,34 @@ export function EmergencyBridgePage() {
             </TabsList>
           </div>
 
-          <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 rounded-xl border-rose-200 bg-rose-50/50 text-xs font-semibold text-rose-700 hover:bg-rose-100/60">
-            <Link href="/bridge/identify">
-              <ScanFace className="size-3.5" />
-              {t("photoId.openPortalShort")}
-              <ArrowRight className="size-3.5" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {profiles.map((member) => (
+              <Button
+                key={member.id}
+                type="button"
+                size="sm"
+                variant={member.id === profile.id ? "default" : "outline"}
+                onClick={() => setSelectedId(member.id)}
+                className="h-8 gap-1.5 rounded-xl px-2.5 text-xs"
+              >
+                {member.portrait ? (
+                  <span className="relative size-4 overflow-hidden rounded-full">
+                    <Image src={member.portrait} alt={member.name} fill sizes="16px" className="object-cover" />
+                  </span>
+                ) : (
+                  <UserRound aria-hidden="true" className="size-3.5" />
+                )}
+                {member.name.split(" ")[0]}
+              </Button>
+            ))}
+            <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 rounded-xl border-rose-200 bg-rose-50/50 text-xs font-semibold text-rose-700 hover:bg-rose-100/60">
+              <Link href="/bridge/identify">
+                <ScanFace className="size-3.5" />
+                {t("photoId.openPortalShort")}
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
         </div>
 
         {/* TAB 1: QR CARD & LIVE RESPONDER PREVIEW */}

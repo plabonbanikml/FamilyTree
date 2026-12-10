@@ -19,7 +19,6 @@ import {
   Globe2,
   LockKeyhole,
   Palette,
-  Settings,
   Shield,
   Smartphone,
   UserRound,
@@ -113,23 +112,13 @@ export function SettingsPage({ initial = "account" }) {
   }
 
   return (
-    <main id="main-content" className="mx-auto max-w-6xl space-y-5 pb-10">
-      {/* Cohesive Single-Row Heirloom Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-            <Settings aria-hidden="true" className="size-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">{t("title")}</h1>
-            <p className="mt-0.5 text-caption text-muted-foreground">{t("description")}</p>
-          </div>
-        </div>
+    <main id="main-content" className="mx-auto max-w-6xl space-y-4 pb-10">
+      <div className="flex justify-end">
         <Button size="sm" onClick={save} className="h-9 gap-1.5 rounded-xl px-4 text-xs">
           <Check aria-hidden="true" className="size-4" />
           {t("savePreferences")}
         </Button>
-      </header>
+      </div>
 
       <Tabs value={tab} onValueChange={setTab} className="grid items-start gap-5 md:grid-cols-[14.5rem_minmax(0,1fr)]">
         <div className="overflow-x-auto md:sticky md:top-20 md:overflow-visible">

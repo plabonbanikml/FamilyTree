@@ -11,7 +11,6 @@ import {
   Clock3,
   Eye,
   FileText,
-  KeyRound,
   Lock,
   ShieldCheck,
   Sparkles,
@@ -69,79 +68,66 @@ export function BeneficiaryAccessPage() {
 
   return (
     <main id="main-content" className="min-w-0 space-y-5">
-      {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600/12 text-emerald-700 dark:text-emerald-400">
-            <KeyRound aria-hidden="true" className="size-5" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-foreground">{t("title")}</h1>
-              <span className="rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                {t("linkedBadge")}
-              </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  stage === "released"
-                    ? "bg-emerald-500/15 text-emerald-700"
-                    : stage === "frozen"
-                      ? "bg-red-500/12 text-red-700"
-                      : "bg-primary-soft text-primary"
+      {/* Compact Top Action & Perspective Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-secondary-surface/80 p-1">
+          <button
+            type="button"
+            onClick={() => setActiveView("overview")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeView === "overview"
+                ? "bg-primary text-primary-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <ShieldCheck className="size-3.5" />
+            {t("views.overview")}
+          </button>
+
+          {beneficiaries.map((person) => {
+            const isSelected = activeView === person.id;
+            return (
+              <button
+                key={person.id}
+                type="button"
+                onClick={() => setActiveView(person.id)}
+                className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  isSelected
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {vaultT(`stages.${stage}.badge`)}
-              </span>
-            </div>
-            <p className="mt-0.5 max-w-2xl text-caption text-muted-foreground">{t("description")}</p>
-          </div>
+                <span className="relative size-4 overflow-hidden rounded-full bg-primary-soft">
+                  {person.portrait && (
+                    <Image src={person.portrait} alt={person.name} fill sizes="16px" className="object-cover" />
+                  )}
+                </span>
+                {t("views.asBeneficiary", { name: person.name.split(" ")[0] })}
+              </button>
+            );
+          })}
         </div>
-        <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs">
-          <Link href="/death-vault">
-            <Archive aria-hidden="true" className="size-4" />
-            {t("openDeathVault")}
-            <ArrowRight aria-hidden="true" className="size-3.5" />
-          </Link>
-        </Button>
-      </header>
 
-      {/* Perspective Switcher Bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/80 bg-surface p-2 shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setActiveView("overview")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-            activeView === "overview"
-              ? "bg-primary text-primary-foreground shadow-2xs"
-              : "text-muted-foreground hover:bg-secondary-surface hover:text-foreground"
-          }`}
-        >
-          <ShieldCheck className="size-3.5" />
-          {t("views.overview")}
-        </button>
-
-        {beneficiaries.map((person) => {
-          const isSelected = activeView === person.id;
-          return (
-            <button
-              key={person.id}
-              type="button"
-              onClick={() => setActiveView(person.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                isSelected
-                  ? "bg-primary text-primary-foreground shadow-2xs"
-                  : "text-muted-foreground hover:bg-secondary-surface hover:text-foreground"
-              }`}
-            >
-              <span className="relative size-5 overflow-hidden rounded-full bg-primary-soft">
-                {person.portrait && (
-                  <Image src={person.portrait} alt={person.name} fill sizes="20px" className="object-cover" />
-                )}
-              </span>
-              {t("views.asBeneficiary", { name: person.name.split(" ")[0] })}
-            </button>
-          );
-        })}
+        <div className="flex items-center gap-2">
+          <span
+            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              stage === "released"
+                ? "bg-emerald-500/15 text-emerald-700"
+                : stage === "frozen"
+                  ? "bg-red-500/12 text-red-700"
+                  : "bg-primary-soft text-primary"
+            }`}
+          >
+            {vaultT(`stages.${stage}.badge`)}
+          </span>
+          <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs">
+            <Link href="/death-vault">
+              <Archive aria-hidden="true" className="size-4" />
+              {t("openDeathVault")}
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* OVERVIEW MODE */}
