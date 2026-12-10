@@ -1610,12 +1610,17 @@
     "invitationRelationship": "সম্পর্ক: {relationship}",
     "mockStateNote": "শুধু ডেমো। গৃহীত সদস্য ও সম্পাদনা এই ব্রাউজারে থাকে; অন্য কারও সঙ্গে ভাগ হয় না।",
     "roles": {
+      "self": "আপনি",
       "grandmother": "দাদি",
       "grandfather": "দাদা",
       "mother": "মা",
       "father": "বাবা",
       "daughter": "মেয়ে",
       "son": "ছেলে",
+      "parent": "মা-বাবা",
+      "partner": "জীবনসঙ্গী",
+      "child": "সন্তান",
+      "sibling": "ভাই-বোন",
       "relative": "পরিবারের সদস্য"
     },
     "relationships": {
@@ -1644,7 +1649,35 @@
     "editMemberDescription": "এই কাল্পনিক সদস্যের নাম ও পারিবারিক সম্পর্ক হালনাগাদ করুন।",
     "memberName": "সদস্যের নাম",
     "nameRequired": "একটি নাম লিখুন।",
-    "saveMember": "পরিবর্তন সংরক্ষণ"
+    "saveMember": "পরিবর্তন সংরক্ষণ",
+    "youBadge": "আপনি",
+    "statsMembers": "{count} জন সদস্য",
+    "statsGenerations": "{count} প্রজন্ম",
+    "printExport": "প্রিন্ট / PDF",
+    "viewMemorial": "ডিজিটাল মেমোরিয়াল দেখুন",
+    "legendItems": {
+      "parent": "মা-বাবা",
+      "partner": "জীবনসঙ্গী",
+      "other": "অন্যান্য"
+    },
+    "quickAddTitle": "দ্রুত আত্মীয় যোগ করুন",
+    "quickAddSubtitle": "{name}-এর জন্য সরাসরি {relation} যোগ করা হচ্ছে।",
+    "connectToPerson": "{name}-এর সাথে সম্পর্ক",
+    "quickRelations": {
+      "none": "স্বতন্ত্র (পরে যুক্ত করুন)",
+      "parent": "মা বা বাবা",
+      "partner": "জীবনসঙ্গী",
+      "child": "সন্তান",
+      "sibling": "ভাই বা বোন"
+    },
+    "uploadPhoto": "ছবি আপলোড",
+    "namePlaceholder": "যেমন: করিম রহমান",
+    "birthYearOptional": "জন্ম সাল",
+    "deathYearOptional": "মৃত্যু সাল",
+    "deceasedLabel": "মরহুম",
+    "bioOptional": "সংক্ষিপ্ত নোট বা পরিচিতি",
+    "bioPlaceholder": "গ্রামের বাড়ি, প্রিয় স্মৃতি বা পারিবারিক নোট...",
+    "memberAddedToast": "{name}-কে পারিবারিক বৃক্ষে যুক্ত করা হয়েছে।"
   },
   "SocialFeed": {
     "metaTitle": "পারিবারিক ফিড | FamilyTree",

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { GitFork, Layers, ListChecks, Search, Settings2, UsersRound } from "lucide-react";
+import { GitFork, Layers, ListChecks, Printer, Search, Settings2, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -119,6 +119,7 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
   const selfId = members.find((person) => person.accountId === DEMO_ACCOUNT_ID)?.id;
   const [selectedId, setSelectedId] = useState(selfId || members[0]?.id);
   const [editingMember, setEditingMember] = useState(null);
+  const [quickAddState, setQuickAddState] = useState({ open: false, target: null, relation: "none" });
   const [view, setView] = useState("tree");
   const [focusId, setFocusId] = useState(null);
   const [branch, setBranch] = useState("all");
@@ -304,23 +305,32 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <UsersRound aria-hidden="true" className="size-3.5 text-primary/70" />
-                {format.number(members.length)} {members.length === 1 ? "member" : "members"}
+                {tree("statsMembers", { count: format.number(members.length) })}
               </span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1">
                 <Layers aria-hidden="true" className="size-3.5 text-amber-600/80" />
-                {format.number(generationCount)} {generationCount === 1 ? "generation" : "generations"}
+                {tree("statsGenerations", { count: format.number(generationCount) })}
               </span>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => window.print()} className="h-9 gap-1.5 rounded-xl text-xs">
+            <Printer aria-hidden="true" className="size-3.5" />
+            <span className="hidden sm:inline">{tree("printExport")}</span>
+          </Button>
           <Button type="button" variant="outline" size="sm" onClick={onOpenSpaces} className="h-9 gap-1.5 rounded-xl text-xs">
             <Settings2 aria-hidden="true" className="size-3.5" />
             <span className="hidden sm:inline">{t("manageSpaces")}</span>
           </Button>
-          <AddMemberDialog space={space} onAction={onAction} />
+          <AddMemberDialog
+            space={space}
+            onAction={onAction}
+            targetPerson={selected}
+            onAdded={(newId) => selectPerson(newId, true, true)}
+          />
         </div>
       </header>
 
@@ -369,9 +379,11 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
                 <MemberDetails
                   members={members}
                   memberId={selected?.id}
+                  selfId={selfId}
                   onEdit={setEditingMember}
                   onManageRelationships={openRelationships}
                   onSelectMember={(id) => selectPerson(id, true, true)}
+                  onQuickAdd={(person, rel) => setQuickAddState({ open: true, target: person, relation: rel })}
                   descendantCount={branch === "ancestors" ? 0 : descendantCount}
                   descendantsCollapsed={collapsedIds.has(selected?.id)}
                   onToggleDescendants={toggleDescendants}
@@ -383,14 +395,16 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
 
         <TabsContent value="list" className="mt-3">
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_19.5rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
-            <MemberList members={members} selectedId={selected?.id} onSelect={selectPerson} />
+            <MemberList members={members} selectedId={selected?.id} selfId={selfId} onSelect={selectPerson} />
             <aside className="hidden min-w-0 lg:block" aria-label={t("personDetails")}>
               <MemberDetails
                 members={members}
                 memberId={selected?.id}
+                selfId={selfId}
                 onEdit={setEditingMember}
                 onManageRelationships={openRelationships}
                 onSelectMember={(id) => selectPerson(id, true, true)}
+                onQuickAdd={(person, rel) => setQuickAddState({ open: true, target: person, relation: rel })}
                 descendantCount={descendantCount}
                 descendantsCollapsed={collapsedIds.has(selected?.id)}
                 onToggleDescendants={toggleDescendants}
@@ -470,12 +484,41 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
         </SheetContent>
       </Sheet>
 
+      <AddMemberDialog
+        key={`${quickAddState.target?.id || "none"}-${quickAddState.relation}-${quickAddState.open ? "open" : "closed"}`}
+        space={space}
+        onAction={onAction}
+        open={quickAddState.open}
+        onOpenChange={(open) => setQuickAddState((prev) => ({ ...prev, open }))}
+        targetPerson={quickAddState.target}
+        defaultRelation={quickAddState.relation}
+        showTrigger={false}
+        onAdded={(newId) => selectPerson(newId, true, true)}
+      />
+
       <EditMemberDialog
         key={editingMember?.id || "closed"}
         member={editingMember}
         onClose={() => setEditingMember(null)}
-        onSave={(id, name, revision) =>
-          onAction(() => updateActiveSpace(space.id, "personEdited", (current) => editPerson(current, id, name, revision)))
+        onSave={(id, name, revision, details = {}) =>
+          onAction(() =>
+            updateActiveSpace(space.id, "personEdited", (current) => {
+              const updated = editPerson(current, id, name, revision);
+              return {
+                ...updated,
+                persons: updated.persons.map((p) =>
+                  p.id === id
+                    ? {
+                        ...p,
+                        birthYear: details.birthYear,
+                        deathYear: details.deathYear,
+                        biography: details.biography,
+                      }
+                    : p,
+                ),
+              };
+            }),
+          )
         }
       />
     </div>

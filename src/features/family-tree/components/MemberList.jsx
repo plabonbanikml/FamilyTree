@@ -8,9 +8,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { getMemberPortrait } from "@/features/family-tree/utils/memberPortraits";
+import { getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
 
-export function MemberList({ members, selectedId, onSelect }) {
+export function MemberList({ members, selectedId, selfId = null, onSelect }) {
   const t = useTranslations("FamilyTree");
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(50);
@@ -51,8 +51,10 @@ export function MemberList({ members, selectedId, onSelect }) {
         <div className="grid max-h-[30rem] gap-2 overflow-y-auto sm:grid-cols-2">
           {visible.length ? (
             visible.slice(0, visibleCount).map((member) => {
-              const portrait = getMemberPortrait(member.id);
+              const portrait = getMemberPortrait(member.id, member.customPhoto);
               const active = selectedId === member.id;
+              const roleKey = getSmartRoleKey(member, members, selfId);
+              const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
               return (
                 <button
                   key={member.id}
@@ -77,7 +79,7 @@ export function MemberList({ members, selectedId, onSelect }) {
                       {member.name}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {t(`roles.${member.roleKey}`)}
+                      {roleLabel}
                     </span>
                     {member.uid && (
                       <span lang="en" className="block truncate font-mono text-[10px] text-muted-foreground/80">

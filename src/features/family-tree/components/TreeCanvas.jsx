@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Heart, LocateFixed, Maximize2, Minus, Plus, ScanSearch } from "lucide-react";
 import { MIN_ZOOM, clampZoom, fitTransform, getTreeConnections, getTreeLayout, getTreeParentRoutes } from "@/features/family-tree/utils/familyTree";
-import { getGenerationTheme, getMemberPortrait } from "@/features/family-tree/utils/memberPortraits";
+import { getGenerationTheme, getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
 import { Button } from "@/components/ui/button";
 
 export function TreeCanvas({
@@ -216,7 +216,7 @@ export function TreeCanvas({
             actions[event.key]();
           }
         }}
-        className={`relative h-[33rem] min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-[#FAF7F2] shadow-xs sm:h-[38rem] xl:h-[42rem] ${
+        className={`relative h-[29rem] min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-[#FAF7F2] shadow-xs sm:h-[32rem] xl:h-[35rem] ${
           dragging ? "cursor-grabbing select-none" : "cursor-grab"
         }`}
         style={{
@@ -328,12 +328,14 @@ export function TreeCanvas({
           {/* Heirloom Portrait Member Cards */}
           {visibleMembers.map((member) => {
             const position = positions.get(member.id);
-            const portrait = getMemberPortrait(member.id);
+            const portrait = getMemberPortrait(member.id, member.customPhoto);
             const genIdx = generationIndexMap.get(member.generation) ?? 0;
             const theme = getGenerationTheme(genIdx);
             const isSelected = selectedId === member.id;
             const isSelf = selfId && member.id === selfId;
             const hiddenCount = hiddenCounts?.get(member.id) || 0;
+            const roleKey = getSmartRoleKey(member, members, selfId);
+            const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
 
             return (
               <button
@@ -377,14 +379,15 @@ export function TreeCanvas({
                   </span>
                   {isSelf && (
                     <span className="shrink-0 rounded-full bg-primary-soft px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">
-                      You
+                      {t("youBadge")}
                     </span>
                   )}
                 </div>
 
                 {/* Role */}
                 <span className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
-                  {t(`roles.${member.roleKey}`)}
+                  {roleLabel}
+                  {member.deathYear ? ` · ${member.birthYear ? `${member.birthYear}–` : ""}${member.deathYear}` : ""}
                 </span>
 
                 {/* Collapsed Descendants Badge */}
@@ -451,15 +454,15 @@ export function TreeCanvas({
         >
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-4 rounded-full bg-primary" />
-            Parent
+            {t("legendItems.parent")}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-4 rounded-full bg-amber-500" />
-            Partner
+            {t("legendItems.partner")}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-muted-foreground/60" />
-            Other
+            {t("legendItems.other")}
           </span>
         </div>
       </div>

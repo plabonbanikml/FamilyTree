@@ -1,18 +1,20 @@
 ﻿import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
-import { ChevronRight, GitBranch, Link2, Pencil, UserRound } from "lucide-react";
+import { BookHeart, ChevronRight, GitBranch, Link2, Pencil, UserPlus, UserRound } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FAMILY_MEMBERS } from "@/mocks/familyTree";
-import { getGenerationTheme, getMemberPortrait } from "@/features/family-tree/utils/memberPortraits";
+import { getGenerationTheme, getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
 
 export function MemberDetails({
   memberId,
   members,
+  selfId = null,
   onEdit,
   onManageRelationships,
   onSelectMember,
+  onQuickAdd,
   canEdit = true,
   showProfileLink = false,
   hideHeading = false,
@@ -65,7 +67,9 @@ export function MemberDetails({
       ]
     : [];
 
-  const portrait = member ? getMemberPortrait(member.id) : null;
+  const portrait = member ? getMemberPortrait(member.id, member.customPhoto) : null;
+  const roleKey = member ? getSmartRoleKey(member, members, selfId) : "relative";
+  const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
   const hasProfileRoute =
     member && (showProfileLink || FAMILY_MEMBERS.some((person) => person.id === member.id && person.name === member.name));
 
@@ -96,7 +100,7 @@ export function MemberDetails({
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${theme.badge}`}>
-                    {t(`roles.${member.roleKey}`)}
+                    {roleLabel}
                   </span>
                   {hasKnownGeneration && (
                     <span className="rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-medium text-muted-foreground ring-1 ring-border/70">
@@ -137,7 +141,39 @@ export function MemberDetails({
                   {workspace(descendantsCollapsed ? "expandDescendants" : "collapseDescendants", { count: descendantCount })}
                 </Button>
               )}
+              {member.deathYear && (
+                <Button asChild variant="outline" size="sm" className="h-8 w-full gap-1.5 rounded-xl border-fuchsia-200 bg-fuchsia-50/50 text-xs text-fuchsia-700 hover:bg-fuchsia-100/60">
+                  <Link href="/memorial">
+                    <BookHeart aria-hidden="true" className="size-3.5" />
+                    {t("viewMemorial")}
+                  </Link>
+                </Button>
+              )}
             </div>
+
+            {/* 1-Click Quick-Add Relative */}
+            {onQuickAdd && (
+              <div className="space-y-2 rounded-xl border border-border/70 bg-secondary-surface/50 p-3">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <UserPlus aria-hidden="true" className="size-3.5 text-primary" />
+                  {t("quickAddTitle")}
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {["parent", "partner", "child", "sibling"].map((rel) => (
+                    <Button
+                      key={rel}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onQuickAdd(member, rel)}
+                      className="h-8 justify-start gap-1 rounded-lg bg-white px-2.5 text-[11px] font-semibold hover:border-primary/40 hover:text-primary"
+                    >
+                      + {t(`quickRelations.${rel}`)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Metadata Grid */}
             <dl className="grid grid-cols-2 gap-2.5 rounded-xl bg-secondary-surface/65 p-3 text-xs">

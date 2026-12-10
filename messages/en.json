@@ -1617,12 +1617,17 @@
     "nameRequired": "Enter a name.",
     "saveMember": "Save changes",
     "roles": {
+      "self": "You",
       "grandmother": "Grandmother",
       "grandfather": "Grandfather",
       "mother": "Mother",
       "father": "Father",
       "daughter": "Daughter",
       "son": "Son",
+      "parent": "Parent",
+      "partner": "Partner",
+      "child": "Child",
+      "sibling": "Sibling",
       "relative": "Family member"
     },
     "relationships": {
@@ -1644,7 +1649,35 @@
       "duplicate": "An invitation for this person is already pending or accepted."
     },
     "cancel": "Cancel",
-    "viewProfile": "View profile"
+    "viewProfile": "View profile",
+    "youBadge": "You",
+    "statsMembers": "{count} members",
+    "statsGenerations": "{count} generations",
+    "printExport": "Print / PDF",
+    "viewMemorial": "View Digital Memorial",
+    "legendItems": {
+      "parent": "Parent",
+      "partner": "Partner",
+      "other": "Other"
+    },
+    "quickAddTitle": "Quick add relative",
+    "quickAddSubtitle": "Adding {relation} for {name} directly onto the tree.",
+    "connectToPerson": "Relationship to {name}",
+    "quickRelations": {
+      "none": "Standalone (connect later)",
+      "parent": "Parent",
+      "partner": "Partner",
+      "child": "Child",
+      "sibling": "Sibling"
+    },
+    "uploadPhoto": "Upload photo",
+    "namePlaceholder": "e.g., Karim Rahman",
+    "birthYearOptional": "Birth year",
+    "deathYearOptional": "Passing year",
+    "deceasedLabel": "Deceased",
+    "bioOptional": "Short note or bio",
+    "bioPlaceholder": "Hometown, favorite memory, or family note...",
+    "memberAddedToast": "{name} added to the family tree."
   },
   "SocialFeed": {
     "metaTitle": "Social Feed | FamilyTree",

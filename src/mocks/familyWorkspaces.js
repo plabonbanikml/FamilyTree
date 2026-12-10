@@ -13,9 +13,12 @@ function sampleSpace(id, name, side, code) {
   );
   const parentPairs = side === "maternal" ? [["mariam", "amina"], ["jalal", "amina"]] : [["hasan-grandmother", "rafiq"], ["hasan-grandfather", "rafiq"]];
   for (const child of ["nila", "sami", "tara", "demo-person"]) for (const parent of ["amina", "rafiq"]) parentPairs.push([parent, child]);
+  const partnerPairs = side === "maternal"
+    ? [{ id: "partners", from: "amina", to: "rafiq", type: "partner" }, { id: "partners-gen1", from: "mariam", to: "jalal", type: "partner" }]
+    : [{ id: "partners", from: "amina", to: "rafiq", type: "partner" }, { id: "partners-hasan", from: "hasan-grandmother", to: "hasan-grandfather", type: "partner" }];
   return {
     id, name, lang: "en", ownerId: "mock-owner", memberships: [], persons,
-    relationships: [...parentPairs.map(([from, to]) => ({ id: from + ":" + to, from, to, type: "parent" })), { id: "partners", from: "amina", to: "rafiq", type: "partner" }],
+    relationships: [...parentPairs.map(([from, to]) => ({ id: from + ":" + to, from, to, type: "parent" })), ...partnerPairs],
     graphRevision: 0, proposals: [], audit: [], claims: [],
     invites: [{ id: id + "-sample", code, targetAccountId: DEMO_ACCOUNT_ID, expiresAt: "2099-01-01T00:00:00.000Z", status: "open", sample: true }],
   };
