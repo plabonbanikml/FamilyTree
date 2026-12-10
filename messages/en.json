@@ -3142,8 +3142,9 @@
     "consentBanner": "Consent-first responder access: Only the medical fields you explicitly toggle on appear when scanned. Private posts, home address, and Death Vault items are never exposed.",
     "tabs": {
       "card": "QR Card & Preview",
+      "automation": "Auto-Alert & AI Photo ID",
       "settings": "Medical Info & Consent",
-      "scans": "Scan Activity ({count})"
+      "scans": "Scan & Alert Log ({count})"
     },
     "relations": {
       "self": "Self",
@@ -3227,14 +3228,108 @@
       }
     },
     "scans": {
-      "title": "QR Scan & Alert Activity Log",
-      "subtitle": "Track when this Emergency QR card was scanned or an alert was triggered.",
-      "simulateScan": "Simulate Emergency Scan",
+      "title": "QR Scan & Live GPS Alert Log",
+      "subtitle": "Every QR scan or AI Photo Identification logs responder GPS coordinates, map pin, and automated SMS/Call receipts.",
+      "simulateScan": "Test Automated GPS Scan",
       "simulatedLocation": "Simulated QR Scan (Preview)",
       "responderButtonLocation": "Responder 'Alert Family' Button",
       "familyAlerted": "Family Alerted",
       "silentScan": "Logged Only",
+      "sourceQr": "QR Scan",
+      "sourcePhoto": "AI Photo Match",
       "empty": "No emergency scans recorded for this card yet."
+    },
+    "gps": {
+      "locating": "Capturing responder live GPS...",
+      "locked": "Live GPS Location Locked",
+      "fallback": "Approximate Area Ready (GPS fallback)",
+      "ready": "Live GPS Ready to Share",
+      "openMap": "Open Map",
+      "refresh": "Update GPS",
+      "captureNow": "Capture GPS",
+      "notePlaceholder": "Optional landmark or hospital ER (e.g., Square Hospital ER)"
+    },
+    "dispatch": {
+      "triggerButton": "Alert Family Now · Send Live GPS, SMS & Auto-Call",
+      "sending": "Dispatching GPS, SMS & Automated Calls...",
+      "alertSentTitle": "Family Alerted · Live GPS & Automated Calls Dispatched",
+      "smsSent": "SMS + Map Sent",
+      "callRinging": "Auto-Call Ringing",
+      "callQueued": "Auto-Call Queued",
+      "resendUpdate": "Send Updated Location & Note"
+    },
+    "automation": {
+      "title": "Automated Scan Alert Cascade",
+      "subtitle": "Choose what happens automatically the instant anyone scans this QR code in an emergency.",
+      "savedToast": "Automated emergency settings saved.",
+      "cascadeTitle": "Real-Time Carrier Dispatch Ready",
+      "cascadeDesc": "When scanned, FamilyTree captures the responder's live GPS pin, logs it in the family alert feed, and triggers automated SMS + Voice Call alerts to Priority 1 & Priority 2 contacts (Twilio Voice/SMS API ready via .env).",
+      "toggles": {
+        "autoCaptureGpsOnScan": {
+          "label": "Auto-Capture Responder GPS on Scan",
+          "desc": "Immediately request device GPS coordinates & Google Maps pin when the QR link opens."
+        },
+        "autoSmsContacts": {
+          "label": "Auto-Send Emergency SMS with Live Map Pin",
+          "desc": "Dispatch instant SMS containing exact location coordinates and situation to family contacts."
+        },
+        "autoVoiceCallContacts": {
+          "label": "Auto-Place Emergency Voice Call Cascade",
+          "desc": "Automatically dial Priority 1 family contact first, then escalate to Priority 2 if unanswered."
+        },
+        "autoPostEmergencyFeed": {
+          "label": "Auto-Post Critical Alert to Family Emergency Feed",
+          "desc": "Create a real-time incident card inside FamilyTree so all relatives can coordinate transport & hospital support."
+        }
+      }
+    },
+    "photoId": {
+      "portalBrand": "Emergency AI Photo ID",
+      "emergencyOnlyBadge": "Emergency Responders Only",
+      "consentFirstBadge": "Consent-First AI",
+      "portalTitle": "Identify Accident Victim & Unlock Emergency QR",
+      "portalSubtitle": "If a person is unconscious or hospitalized without a visible QR card, upload or snap a photo. For opted-in members, FamilyTree instantly unlocks their Emergency QR Card and automatically dispatches your live GPS, SMS, and voice calls to their family.",
+      "openPortal": "Open Public AI Photo ID Portal",
+      "openPortalShort": "AI Photo ID Portal",
+      "noQrPrompt": "Found an unconscious person without a QR card?",
+      "cardTitle": "Emergency AI Photo Identification",
+      "cardSubtitle": "Allow paramedics or ER staff to retrieve your Emergency QR Card from a face photo if your card is lost or unreachable.",
+      "optInLabel": "Allow Consent-First Emergency Photo Match (Opt-In)",
+      "optInDesc": "Only your Emergency QR medical essentials unlock—private posts, home address, and Death Vault remain strictly hidden.",
+      "enrolledActive": "Reference portrait enrolled · Consent recorded {date}",
+      "enrolledOff": "Opted out — AI Photo Identification will block all lookups for this member.",
+      "enabledBadge": "Opted In",
+      "disabledBadge": "Opted Out",
+      "step1Title": "1. Capture or Upload Emergency Photo",
+      "dropHint": "Snap a clear face photo or upload from hospital ER device",
+      "privacyNotice": "Photo is used strictly for emergency verification and never posted publicly.",
+      "takePhoto": "Take Photo",
+      "uploadPhoto": "Upload Image",
+      "sampleTestTitle": "Quick Preview · Test with Family Portraits",
+      "optOutTag": "Opted out",
+      "situationLabel": "Emergency Situation",
+      "landmarkLabel": "Hospital / Landmark",
+      "autoGpsOnMatch": "Live GPS will attach automatically on match",
+      "identifyAndAlert": "Identify Member & Auto-Alert Family",
+      "scanning": "Matching opted-in emergency index (≥85% threshold)...",
+      "matchConfirmed": "Verified Opt-In Match: {name} ({confidence}% confidence)",
+      "autoNotifiedNote": "Live GPS pin, SMS, and automated family calls have been dispatched.",
+      "qrUnlockedTitle": "Emergency QR Bridge Unlocked",
+      "qrUnlockedDesc": "Doctors or relatives can scan this QR directly for blood group, allergies, and medical contacts.",
+      "openDirectQrPage": "Open Full Public QR Page",
+      "blockedTitle": "No Opted-In Emergency Record Unlocked",
+      "blockedDesc": "Consent safeguard active: This person has NOT opted into Emergency Photo Identification (or their card is paused). No personal details are disclosed.",
+      "awaitingTitle": "Ready for Emergency Photo Identification",
+      "awaitingDesc": "Upload a photo or select a sample portrait on the left to test how FamilyTree unlocks the Emergency QR Card and dispatches live GPS alerts to the family.",
+      "guard1": "Opt-in only: members who do not consent are strictly excluded.",
+      "guard2": "Zero profile leak: only blood group, allergies, and emergency contacts appear.",
+      "guard3": "Full audit log: responder GPS coordinates and timestamp are always sent to the family.",
+      "situations": {
+        "accident": "Road Accident",
+        "hospital": "Hospital ER Admission",
+        "unconscious": "Found Unconscious",
+        "elder": "Lost Elder / Disoriented"
+      }
     },
     "notices": {
       "tokenRotated": "Old QR token revoked and a new QR code has been generated.",
