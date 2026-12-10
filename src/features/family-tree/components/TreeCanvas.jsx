@@ -67,6 +67,11 @@ export function TreeCanvas({
     [members, positions, bounds],
   );
   const visibleIds = useMemo(() => new Set(visibleMembers.map((member) => member.id)), [visibleMembers]);
+  const watermarkMember = useMemo(
+    () => members.find((m) => m.id === selectedId) || members.find((m) => m.id === selfId) || members[0] || null,
+    [members, selectedId, selfId],
+  );
+  const watermarkPortrait = watermarkMember ? getMemberPortrait(watermarkMember.id, watermarkMember.customPhoto) : null;
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -231,14 +236,57 @@ export function TreeCanvas({
         }`}
         style={{
           touchAction: "pan-y",
-          backgroundImage: "radial-gradient(rgba(103, 70, 111, 0.14) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
+        {/* Soft Ambient Profile-Picture Color Wash + Username Watermark */}
+        {watermarkMember && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 select-none overflow-hidden">
+            {watermarkPortrait && (
+              <Image
+                src={watermarkPortrait}
+                alt=""
+                fill
+                sizes="100vw"
+                className="scale-110 object-cover opacity-[0.14] blur-2xl saturate-125"
+                unoptimized={watermarkPortrait.startsWith("data:")}
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-br from-[#FAF7F2]/75 via-[#FAF7F2]/55 to-primary-soft/40" />
+            <div
+              className="absolute inset-0 opacity-60"
+              style={{
+                backgroundImage: "radial-gradient(rgba(103, 70, 111, 0.14) 1px, transparent 1px)",
+                backgroundSize: "24px 24px",
+              }}
+            />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center">
+              {watermarkPortrait && (
+                <div className="relative size-28 overflow-hidden rounded-full border-4 border-white/60 opacity-[0.16] shadow-sm sm:size-36">
+                  <Image
+                    src={watermarkPortrait}
+                    alt=""
+                    fill
+                    sizes="144px"
+                    className="object-cover"
+                    unoptimized={watermarkPortrait.startsWith("data:")}
+                  />
+                </div>
+              )}
+              <p className="max-w-[80%] truncate text-3xl font-black tracking-tight text-primary/[0.09] sm:text-5xl">
+                {watermarkMember.name}
+              </p>
+              {watermarkMember.uid && (
+                <p className="font-mono text-xs font-semibold tracking-[0.22em] text-primary/[0.14] uppercase">
+                  {watermarkMember.uid}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
         {/* Top floating search / filter overlay */}
         {topOverlay && (
           <div data-canvas-ui="true" className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
