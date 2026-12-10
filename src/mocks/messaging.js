@@ -1,7 +1,6 @@
 const portrait = (name, initials, hue) => ({ name, initials, color: hue });
 
-export const CURRENT_CHAT_USER = portrait("Demo User", "DU", "bg-primary-soft text-primary");
-export const FAMILY_CONTACTS = [
+const FAMILY_CONTACTS = [
   { id: "mariam", ...portrait("Mariam Rahman", "MR", "bg-brand-accent-soft text-brand-accent-foreground"), online: true },
   { id: "amina", ...portrait("Amina Rahman", "AR", "bg-success-soft text-success"), online: true },
   { id: "jalal", ...portrait("Jalal Rahman", "JR", "bg-information-soft text-information"), online: false },
@@ -32,5 +31,3 @@ export const INITIAL_CONVERSATIONS = [
     { id: "r1", senderId: "demo-user-001", content: "Thanks for helping me with the bookshelf!", time: "2026-11-24T11:10:00+06:00", status: "read", reactions: [] },
   ] },
 ];
-
-export const QUICK_EMOJI = ["😊", "❤️", "😂", "🥰", "👍", "🎉", "🙏", "🌿", "✨", "😋", "💜", "😄"];
