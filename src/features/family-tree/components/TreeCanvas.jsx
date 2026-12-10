@@ -114,6 +114,16 @@ export function TreeCanvas({
   }, [canvasWidth, canvasHeight, positions, focusId]);
 
   useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || focusId) return;
+    const timer = setTimeout(() => {
+      const fitted = fitTransform(viewport.clientWidth, viewport.clientHeight - 56, canvasWidth, canvasHeight);
+      setTransform({ ...fitted, y: fitted.y + 32 });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [members.length, canvasWidth, canvasHeight, focusId]);
+
+  useEffect(() => {
     if (!focusId) return;
     const viewport = viewportRef.current;
     const position = positions.get(focusId);

@@ -243,22 +243,42 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
 
       <span aria-hidden="true" className="hidden h-5 w-px bg-border sm:inline-block" />
 
-      <Select value={branch} onValueChange={setBranch}>
-        <SelectTrigger
-          id="tree-branch"
-          aria-label={t("branchLabel")}
-          className="h-8 w-auto min-w-[8.5rem] border-0 bg-secondary-surface/70 px-2.5 text-xs font-medium shadow-none"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {["all", "ancestors", "descendants"].map((value) => (
-            <SelectItem key={value} value={value}>
+      <div
+        role="group"
+        aria-label={t("branchLabel")}
+        className="flex items-center gap-0.5 rounded-lg bg-secondary-surface/80 p-0.5"
+      >
+        {["all", "ancestors", "descendants"].map((value) => {
+          const active = branch === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setBranch(value);
+                if (value !== "all" && selected) {
+                  const count = visibleBranchIds(space, selected.id, value).size;
+                  if (count <= 1) {
+                    toast.info(
+                      value === "descendants"
+                        ? `${selected.name} has no descendants yet — select a parent or grandparent to see descendants.`
+                        : `${selected.name} is at the top generation (no recorded ancestors).`,
+                    );
+                  }
+                }
+              }}
+              className={`h-7 rounded-md px-2.5 text-[11px] font-semibold transition-colors ${
+                active
+                  ? "bg-primary text-primary-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
               {t(`branches.${value}`)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+            </button>
+          );
+        })}
+      </div>
 
       <Button
         type="button"
