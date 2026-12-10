@@ -1,52 +1,733 @@
 "use client";
+
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Archive, ShieldCheck, Clock3, Search, Plus, Trash2, LockKeyhole, HeartPulse, FileText, Pencil } from "lucide-react";
+import {
+  Archive,
+  ArrowRight,
+  BookHeart,
+  CheckCircle2,
+  Circle,
+  Eye,
+  FileText,
+  FlaskConical,
+  KeyRound,
+  LockKeyhole,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { VAULT_PEOPLE, INITIAL_VAULT, quorumStatus, canRelease } from "@/features/death-vault/utils";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  VAULT_CATEGORIES,
+  VAULT_PEOPLE,
+  computeReadiness,
+  generateAccessKey,
+  getPerson,
+  getProtocolStage,
+} from "@/features/death-vault/utils";
+import { resetDeathVault, updateDeathVault, useDeathVaultStore } from "@/features/death-vault/vaultStore";
+import { getCategoryMeta } from "@/features/death-vault/components/vaultTheme";
+import { VaultItemDialog } from "@/features/death-vault/components/VaultItemDialog";
+import { VaultReaderDialog } from "@/features/death-vault/components/VaultReaderDialog";
+import { VaultLockScreen } from "@/features/death-vault/components/VaultLockScreen";
+import { AccessKeyDialog } from "@/features/death-vault/components/AccessKeyDialog";
+import { VaultSafetyTab } from "@/features/death-vault/components/VaultSafetyTab";
+import { VaultSimulationTab } from "@/features/death-vault/components/VaultSimulationTab";
 
-const makeId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 export function DeathVaultPage() {
   const t = useTranslations("DeathVault");
-  const [items, setItems] = useState(INITIAL_VAULT);
-  const [role, setRole] = useState("owner");
-  const [title, setTitle] = useState(""); const [note, setNote] = useState(""); const [category, setCategory] = useState("letters");
-  const [beneficiaries, setBeneficiaries] = useState(["tara"]); const [acceptances, setAcceptances] = useState({}); const [rule, setRule] = useState("verified"); const [releaseDate, setReleaseDate] = useState("2026-12-15"); const [query, setQuery] = useState(""); const [filter, setFilter] = useState("all"); const [editor, setEditor] = useState(false); const [editingId, setEditingId] = useState(null); const [file, setFile] = useState(null);
-  const [reporter, setReporter] = useState("member"); const [reportSubmitted, setReportSubmitted] = useState(false); const [evidenceName, setEvidenceName] = useState(""); const [confirmations, setConfirmations] = useState([]); const [review, setReview] = useState("pending"); const [disputed, setDisputed] = useState(false); const [now, setNow] = useState("2026-11-28"); const [locked, setLocked] = useState(true); const [notice, setNotice] = useState("");
-  const hasQuorum = quorumStatus(confirmations, reporter);
-  const verified = hasQuorum && review === "approved";
-  const waitUntil = "2026-12-05";
-  const visibleItems = useMemo(() => items.filter((item) => ((role === "owner" && !locked) || (verified && !disputed && item.beneficiaries.includes(role) && acceptances[role] === "accepted" && canRelease({ verified, disputed, now, waitUntil, rule: item.rule, releaseDate: item.releaseDate || "", manualApproved: item.rule !== "manual" || review === "approved" }))) && (filter === "all" || item.category === filter) && `${item.title} ${item.note}`.toLowerCase().includes(query.toLowerCase())), [items, role, verified, disputed, now, filter, query, review, locked, acceptances]);
-  function addItem(e) { e.preventDefault(); if (!title.trim() || !beneficiaries.length) return; const item={id:editingId||makeId(),title:title.trim(),note:note.trim(),category,beneficiaries,rule,releaseDate:rule==="date"?releaseDate:null,file}; setItems((all)=>editingId?all.map((entry)=>entry.id===editingId?item:entry):[...all,item]); setEditingId(null); setTitle(""); setNote(""); setFile(null); setBeneficiaries(["tara"]); setEditor(false); setNotice(t("saved")); }
-  function confirmDeath(personId, status) { if (!reportSubmitted || confirmations.some((item) => item.personId === personId) || personId === reporter || !["amina", "jalal", "farah"].includes(personId)) return; setConfirmations((all) => [...all, { personId, status }]); }
-  function received(item) { return role !== "owner" && visibleItems.some((entry) => entry.id === item.id); }
-  return <main id="main-content" className="space-y-6">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-caption font-semibold text-brand-accent-foreground">{t("eyebrow")}</p><h1 className="mt-1 text-page font-bold">{t("title")}</h1><p className="mt-2 max-w-2xl text-body text-muted-foreground">{t("description")}</p></div><Button disabled={role !== "owner" || locked} onClick={() => setEditor(true)}><Plus aria-hidden="true" className="size-4" />{t("addItem")}</Button></header>
-    <p className="rounded-lg border border-warning bg-warning-soft p-3 text-caption text-warning"><ShieldCheck aria-hidden="true" className="mr-2 inline size-4" />{t("simulationNotice")}</p>
-    {notice && <p role="status" className="rounded-lg bg-success-soft p-3 text-caption text-success">{notice}</p>}
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(18rem,.7fr)]"><section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">{(role==="tara"||role==="nila")&&<div className="rounded-lg bg-primary-soft p-3"><p className="text-caption">{t("invitationNote")}</p>{acceptances[role]?<p className="mt-2 text-caption font-medium">{t(`invitation.${acceptances[role]}`)}</p>:<div className="mt-2 flex gap-2"><Button size="sm" onClick={()=>setAcceptances((all)=>({...all,[role]:"accepted"}))}>{t("accept")}</Button><Button size="sm" variant="outline" onClick={()=>setAcceptances((all)=>({...all,[role]:"rejected"}))}>{t("decline")}</Button></div>}</div>}<div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-section font-semibold">{role === "owner" ? t("yourVault") : t("receivedLegacy")}</h2><Select value={role} onValueChange={setRole}><SelectTrigger className="w-56" aria-label={t("perspective")}><SelectValue /></SelectTrigger><SelectContent>{VAULT_PEOPLE.map((person) => <SelectItem key={person.id} value={person.id}>{t(`people.${person.id}`)}</SelectItem>)}</SelectContent></Select></div>
-      <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-muted p-3"><Archive className="size-5 text-primary"/><p className="mt-2 text-nav font-semibold">{items.length}</p><p className="text-caption text-muted-foreground">{t("preparedItems")}</p></div><div className="rounded-lg bg-muted p-3"><ShieldCheck className="size-5 text-primary"/><p className="mt-2 text-nav font-semibold">{verified ? t("verified") : t("notVerified")}</p><p className="text-caption text-muted-foreground">{t("verificationStatus")}</p></div><div className="rounded-lg bg-muted p-3"><Clock3 className="size-5 text-primary"/><p className="mt-2 text-nav font-semibold">{waitUntil}</p><p className="text-caption text-muted-foreground">{t("safetyPeriod")}</p></div></div>
-      {role === "owner" && locked && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><p className="flex items-center gap-2 text-caption"><LockKeyhole className="size-4"/>{t("lockedDescription")}</p><Button variant="outline" onClick={() => setLocked(false)}>{t("reauthenticate")}</Button></div>}
-      <div className="flex flex-col gap-2 sm:flex-row"><label className="relative min-w-0 flex-1"><Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-muted-foreground"/><Input className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")}/></label><Select value={filter} onValueChange={setFilter}><SelectTrigger className="sm:w-48" aria-label={t("filter")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("allCategories")}</SelectItem>{["letters","documents","photos","memories","audio","video","instructions","property","business"].map((key)=><SelectItem key={key} value={key}>{t(`categories.${key}`)}</SelectItem>)}</SelectContent></Select></div>
-      {visibleItems.length ? <div className="grid gap-3 md:grid-cols-2">{visibleItems.map((item) => <article key={item.id} className="min-w-0 rounded-lg border p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><span className="text-timestamp text-primary">{t(`categories.${item.category}`)}</span><h3 className="mt-1 text-card-heading font-semibold">{item.title}</h3></div>{role === "owner" && <div className="flex"><Button variant="ghost" size="icon" aria-label={t("editItem", { title: item.title })} onClick={()=>{setEditingId(item.id);setTitle(item.title);setNote(item.note);setCategory(item.category);setBeneficiaries(item.beneficiaries);setRule(item.rule);setReleaseDate(item.releaseDate||"2026-12-15");setFile(item.file);setEditor(true);}}><Pencil className="size-4"/></Button><Button variant="ghost" size="icon" aria-label={t("deleteItem", { title: item.title })} onClick={() => setItems((all) => all.filter((entry) => entry.id !== item.id))}><Trash2 className="size-4"/></Button></div>}</div><p className="mt-2 text-caption text-muted-foreground">{item.note}</p>{item.file && (item.file.type?.startsWith("image/") ? <img src={item.file.url} alt={item.file.name} className="mt-3 max-h-44 w-full rounded-md object-cover"/> : <p className="mt-3 flex items-center gap-2 text-caption"><FileText className="size-4"/>{item.file.name}</p>)}<p className="mt-3 text-timestamp text-muted-foreground">{t("beneficiaries")}: {item.beneficiaries.map((id)=>t(`people.${id}`)).join(", ")}</p><p className="text-timestamp text-muted-foreground">{t("releaseRule")}: {t(`rules.${item.rule}`)}{item.rule === "date" ? ` · ${item.releaseDate}` : ""}</p></article>)}</div> : <div className="rounded-lg border border-dashed p-8 text-center"><Archive className="mx-auto size-8 text-muted-foreground"/><p className="mt-3 text-nav font-semibold">{t(role === "owner" ? (locked ? "lockedTitle" : "emptyTitle") : "notReleased")}</p><p className="mt-1 text-caption text-muted-foreground">{t(role === "owner" ? (locked ? "lockedDescription" : "emptyDescription") : "notReleasedDescription")}</p></div>}
-      </section><aside className="space-y-4"><section className="rounded-xl border bg-card p-4"><h2 className="text-card-heading font-semibold">{t("preparation")}</h2>{["addLetter","chooseBeneficiaries","setReleaseRules","appointTrusted"].map((key,i)=><label key={key} className="flex min-h-11 items-center gap-3 border-b py-2 text-caption last:border-0"><input type="checkbox" className="size-4 accent-primary" defaultChecked={i<2}/>{t(`checklist.${key}`)}</label>)}</section>
-      <section className="space-y-3 rounded-xl border bg-card p-4"><h2 className="text-card-heading font-semibold">{t("verification")}</h2><label className="block text-caption">{t("reporter")}<Select value={reporter} disabled={reportSubmitted} onValueChange={setReporter}><SelectTrigger className="mt-2 w-full"><SelectValue/></SelectTrigger><SelectContent>{VAULT_PEOPLE.filter((person)=>person.id!=="owner"&&person.role!=="reviewer").map((person)=><SelectItem key={person.id} value={person.id}>{t(`people.${person.id}`)}</SelectItem>)}</SelectContent></Select></label><p className="text-caption text-muted-foreground">{reportSubmitted?t("quorum",{count:new Set(confirmations.filter((item)=>item.status==="accepted").map((item)=>item.personId)).size}):t("noReport")}</p>{!reportSubmitted&&role==="member"&&<div className="space-y-2"><label className="block text-caption">{t("evidence")}<Input className="mt-1" type="file" accept="image/*,.pdf" onChange={(e)=>setEvidenceName(e.target.files?.[0]?.name||"")}/></label><Button variant="outline" onClick={()=>{setReportSubmitted(true);setDisputed(false);setReview("pending");}}>{t("submitReport")}</Button>{evidenceName&&<p className="text-timestamp">{t("evidenceSelected",{name:evidenceName})}</p>}</div>}{reportSubmitted&&["amina","jalal","farah","nila"].filter((id)=>id!==reporter&&id!=="nila").map((id)=><div key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted p-2"><span className="text-caption">{t(`people.${id}`)}</span>{confirmations.some((item)=>item.personId===id)?<span className="text-timestamp">{t(`confirmation.${confirmations.find((item)=>item.personId===id).status}`)}</span>:<div className="flex gap-1"><Button size="sm" variant="outline" disabled={role!==id} onClick={()=>confirmDeath(id,"accepted")}>{t("confirm")}</Button><Button size="sm" variant="ghost" disabled={role!==id} onClick={()=>confirmDeath(id,"rejected")}>{t("reject")}</Button></div>}</div>)}<label className="block text-caption">{t("reviewerDecision")}<Select value={review} disabled={role!=="reviewer"||!reportSubmitted} onValueChange={setReview}><SelectTrigger className="mt-2 w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="pending">{t("review.pending")}</SelectItem><SelectItem value="approved">{t("review.approved")}</SelectItem><SelectItem value="rejected">{t("review.rejected")}</SelectItem><SelectItem value="evidence">{t("review.evidence")}</SelectItem></SelectContent></Select></label><p className="rounded-md bg-warning-soft p-2 text-timestamp text-warning">{t("reviewerOnly")}</p><div className="rounded-md bg-muted p-3"><h3 className="text-nav font-semibold">{t("verificationHistory")}</h3>{reportSubmitted?<div className="mt-2 space-y-1 text-timestamp"><p>{t("submitReport")}: {t("review.pending")}</p>{evidenceName&&<p>{t("evidenceSelected",{name:evidenceName})}</p>}{confirmations.map((entry)=><p key={entry.personId}>{t(`people.${entry.personId}`)}: {t(`confirmation.${entry.status}`)}</p>)}<p>{t("reviewerDecision")}: {t(`review.${review}`)}</p></div>:<p className="mt-1 text-timestamp text-muted-foreground">{t("noReport")}</p>}</div></section>
-      <section className="space-y-3 rounded-xl border border-emergency bg-emergency-soft p-4"><h2 className="flex items-center gap-2 text-card-heading font-semibold"><HeartPulse className="size-5"/>{t("safety")}</h2><p className="text-caption">{disputed?t("releaseFrozen"):t("safetyNote")}</p><Button variant="outline" disabled={role!=="owner"} onClick={()=>setDisputed((value)=>!value)}>{t(disputed?"resolveDispute":"dispute")}</Button><Button variant="outline" disabled={role!=="owner"} onClick={()=>{setDisputed(true);setNotice(t("aliveAlert"));}}>{t("iAmAlive")}</Button><label className="block text-caption">{t("simulatedClock")}<Input className="mt-2" type="date" value={now} onChange={(e)=>setNow(e.target.value)}/></label><Button variant="outline" disabled={role!=="owner"} onClick={()=>setLocked((value)=>!value)}>{locked?t("reauthenticate"):t("lockVault")}</Button></section></aside></div>
-    <Dialog open={editor} onOpenChange={setEditor}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>{t(editingId?"editItemTitle":"newItem")}</DialogTitle><DialogDescription>{t("localOnly")}</DialogDescription></DialogHeader><form onSubmit={addItem} className="space-y-3"><label className="block text-caption">{t("itemTitle")}<Input className="mt-1" value={title} onChange={(e)=>setTitle(e.target.value)} required maxLength={100}/></label><label className="block text-caption">{t("category")}<Select value={category} onValueChange={setCategory}><SelectTrigger className="mt-1 w-full"><SelectValue/></SelectTrigger><SelectContent>{["letters","documents","photos","memories","audio","video","instructions","property","business"].map((key)=><SelectItem key={key} value={key}>{t(`categories.${key}`)}</SelectItem>)}</SelectContent></Select></label><label className="block text-caption">{t("note")}<Textarea className="mt-1" value={note} onChange={(e)=>setNote(e.target.value)} maxLength={1000}/></label><label className="block text-caption">{t("attachment")}<Input className="mt-1" type="file" accept="image/*,audio/*,video/*,.pdf,.txt" onChange={(e)=>{const selected=e.target.files?.[0];if(selected)setFile({name:selected.name,type:selected.type,url:URL.createObjectURL(selected)});}}/></label><fieldset><legend className="text-caption">{t("beneficiaries")}</legend>{VAULT_PEOPLE.filter((person)=>person.role.includes("beneficiary")).map((person)=><label key={person.id} className="flex min-h-11 items-center gap-3 text-caption"><input type="checkbox" className="size-4 accent-primary" checked={beneficiaries.includes(person.id)} onChange={(e)=>setBeneficiaries((all)=>e.target.checked?[...all,person.id]:all.filter((id)=>id!==person.id))}/>{t(`people.${person.id}`)}</label>)}</fieldset><label className="block text-caption">{t("releaseRule")}<Select value={rule} onValueChange={setRule}><SelectTrigger className="mt-1 w-full"><SelectValue/></SelectTrigger><SelectContent>{["verified","date","manual","never"].map((key)=><SelectItem key={key} value={key}>{t(`rules.${key}`)}</SelectItem>)}</SelectContent></Select></label>{rule==="date"&&<label className="block text-caption">{t("releaseDate")}<Input type="date" className="mt-1" value={releaseDate} onChange={(e)=>setReleaseDate(e.target.value)}/></label>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setEditor(false)}>{t("cancel")}</Button><Button type="submit">{t("save")}</Button></div></form></DialogContent></Dialog>
-  </main>;
+  const state = useDeathVaultStore();
+
+  const [tab, setTab] = useState("vault");
+  const [locked, setLocked] = useState(false);
+  const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [readingItem, setReadingItem] = useState(null);
+  const [accessKeyOpen, setAccessKeyOpen] = useState(false);
+
+  const stage = getProtocolStage(state);
+  const readiness = useMemo(() => computeReadiness(state), [state]);
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return state.items.filter((item) => {
+      if (categoryFilter !== "all" && item.category !== categoryFilter) return false;
+      if (!q) return true;
+      return `${item.title} ${item.note}`.toLowerCase().includes(q);
+    });
+  }, [state.items, categoryFilter, query]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = { all: state.items.length };
+    for (const key of VAULT_CATEGORIES) counts[key] = 0;
+    for (const item of state.items) {
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, [state.items]);
+
+  function openNewItem() {
+    setEditingItem(null);
+    setEditorOpen(true);
+  }
+
+  function openEditItem(item) {
+    setEditingItem(item);
+    setEditorOpen(true);
+  }
+
+  function handleSaveItem(savedItem) {
+    updateDeathVault((current) => {
+      const exists = current.items.some((entry) => entry.id === savedItem.id);
+      const nextItems = exists
+        ? current.items.map((entry) => (entry.id === savedItem.id ? savedItem : entry))
+        : [savedItem, ...current.items];
+      return { ...current, items: nextItems };
+    });
+    toast.success(editingItem ? t("itemUpdatedToast") : t("saved"));
+    setEditingItem(null);
+  }
+
+  function handleDeleteItem(id) {
+    updateDeathVault((current) => ({
+      ...current,
+      items: current.items.filter((entry) => entry.id !== id),
+    }));
+    toast.success(t("itemDeletedToast"));
+  }
+
+  function toggleBeneficiaryPerson(personId) {
+    updateDeathVault((current) => {
+      const isAlready = current.beneficiaryIds.includes(personId);
+      const nextBeneficiaries = isAlready
+        ? current.beneficiaryIds.filter((id) => id !== personId)
+        : [...current.beneficiaryIds, personId];
+      // Conflict-of-interest safeguard: remove from independent verifiers if added as beneficiary
+      const nextVerifiers = !isAlready
+        ? current.trustedVerifierIds.filter((id) => id !== personId)
+        : current.trustedVerifierIds;
+      const nextAcceptances = { ...current.acceptances };
+      if (!isAlready && !nextAcceptances[personId]) nextAcceptances[personId] = "pending";
+      return {
+        ...current,
+        beneficiaryIds: nextBeneficiaries,
+        trustedVerifierIds: nextVerifiers,
+        acceptances: nextAcceptances,
+      };
+    });
+    toast.success(t("peopleTab.updatedToast"));
+  }
+
+  function toggleTrustedVerifier(personId) {
+    updateDeathVault((current) => {
+      if (current.beneficiaryIds.includes(personId)) {
+        toast.error(t("peopleTab.conflictToast"));
+        return current;
+      }
+      const isAlready = current.trustedVerifierIds.includes(personId);
+      const nextVerifiers = isAlready
+        ? current.trustedVerifierIds.filter((id) => id !== personId)
+        : [...current.trustedVerifierIds, personId];
+      return { ...current, trustedVerifierIds: nextVerifiers };
+    });
+  }
+
+  function handleHeartbeatCheckIn() {
+    const today = new Date().toISOString().slice(0, 10);
+    updateDeathVault((current) => ({
+      ...current,
+      lastCheckIn: today,
+      protocol: {
+        ...current.protocol,
+        disputed: current.protocol.reportSubmitted ? true : current.protocol.disputed,
+        auditLog: [
+          { id: `log-${Date.now()}`, date: today, actionKey: "audit.heartbeatOk", actor: "Sami Hasan" },
+          ...current.protocol.auditLog,
+        ],
+      },
+    }));
+    toast.success(t("safetyTab.heartbeatToast"));
+  }
+
+  function handleRotateAccessKey() {
+    const nextKey = generateAccessKey();
+    updateDeathVault((current) => ({ ...current, accessKey: nextKey }));
+    toast.success(t("accessKey.rotatedToast"));
+  }
+
+  const familyCandidates = VAULT_PEOPLE.filter((p) => p.id !== "owner" && p.role !== "reviewer");
+
+  return (
+    <main id="main-content" className="min-w-0 space-y-5">
+      {/* Compact Heirloom Sanctuary Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-2xs xl:flex-nowrap">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-700/12 text-amber-800 dark:text-amber-300">
+            <Archive aria-hidden="true" className="size-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-bold tracking-tight text-foreground">{t("title")}</h1>
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                <Sparkles aria-hidden="true" className="size-3" />
+                {t("trustBadge")}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  stage === "frozen"
+                    ? "bg-red-500/12 text-red-700"
+                    : stage === "released"
+                      ? "bg-emerald-500/12 text-emerald-700"
+                      : "bg-primary-soft text-primary"
+                }`}
+              >
+                <ShieldCheck aria-hidden="true" className="size-3" />
+                {t(`stages.${stage}.badge`)}
+              </span>
+            </div>
+            <p className="mt-0.5 max-w-xl text-caption text-muted-foreground">{t("sanctuarySubtitle")}</p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAccessKeyOpen(true)}
+            className="h-9 gap-1.5 rounded-xl text-xs"
+          >
+            <KeyRound aria-hidden="true" className="size-3.5 text-amber-700" />
+            <span className="hidden sm:inline">{t("accessKey.shortBtn")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setLocked((prev) => !prev)}
+            className="h-9 gap-1.5 rounded-xl text-xs"
+          >
+            <LockKeyhole aria-hidden="true" className="size-3.5" />
+            <span>{locked ? t("unlockVault") : t("lockVault")}</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={locked}
+            onClick={openNewItem}
+            className="h-9 gap-1.5 rounded-xl text-xs"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            {t("addItem")}
+          </Button>
+        </div>
+      </header>
+
+      {/* Locked State Overlay OR Full 4-Tab Sanctuary */}
+      {locked ? (
+        <VaultLockScreen
+          expectedPin={state.pin}
+          itemCount={state.items.length}
+          onUnlock={() => {
+            setLocked(false);
+            toast.success(t("unlockedToast"));
+          }}
+        />
+      ) : (
+        <Tabs value={tab} onValueChange={setTab} className="min-w-0 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <TabsList aria-label={t("title")} className="h-auto flex-wrap rounded-xl bg-secondary-surface/80 p-1">
+              <TabsTrigger value="vault" className="gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                <Archive className="size-3.5" />
+                {t("tabs.vault")}
+                <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                  {state.items.length}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger value="people" className="gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                <Users className="size-3.5" />
+                {t("tabs.people")}
+              </TabsTrigger>
+              <TabsTrigger value="safety" className="gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                <ShieldCheck className="size-3.5" />
+                {t("tabs.safety")}
+              </TabsTrigger>
+              <TabsTrigger value="simulate" className="gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold">
+                <FlaskConical className="size-3.5" />
+                {t("tabs.simulate")}
+              </TabsTrigger>
+            </TabsList>
+
+            <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 rounded-xl text-xs text-primary hover:bg-primary-soft/60">
+              <Link href="/beneficiary-access">
+                <KeyRound className="size-3.5" />
+                {t("linkedBeneficiaryPortal")}
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
+
+          {/* TAB 1: MY VAULT */}
+          <TabsContent value="vault" className="mt-0">
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(18.5rem,0.75fr)]">
+              <section className="space-y-4">
+                {/* Search + Category Pills */}
+                <div className="space-y-3 rounded-2xl border border-border/80 bg-surface p-4 shadow-2xs">
+                  <div className="relative">
+                    <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={t("search")}
+                      aria-label={t("search")}
+                      className="h-9 rounded-xl pl-9 text-xs"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("filter")}>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFilter("all")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        categoryFilter === "all"
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border/80 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                      }`}
+                    >
+                      {t("allCategories")}
+                      <span className="opacity-75">({categoryCounts.all})</span>
+                    </button>
+                    {VAULT_CATEGORIES.map((key) => {
+                      const meta = getCategoryMeta(key);
+                      const Icon = meta.icon;
+                      const active = categoryFilter === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setCategoryFilter(key)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                            active
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border/80 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                          }`}
+                        >
+                          <Icon aria-hidden="true" className="size-3.5" />
+                          {t(`categories.${key}`)}
+                          {categoryCounts[key] > 0 && <span className="opacity-75">({categoryCounts[key]})</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Vault Items Grid */}
+                {filteredItems.length ? (
+                  <div className="grid gap-3.5 md:grid-cols-2">
+                    {filteredItems.map((item) => {
+                      const meta = getCategoryMeta(item.category);
+                      const Icon = meta.icon;
+                      return (
+                        <article
+                          key={item.id}
+                          className="group flex flex-col justify-between rounded-2xl border border-border/80 bg-surface p-4 shadow-2xs transition-all hover:border-primary/40 hover:shadow-sm"
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.badge}`}
+                                >
+                                  <Icon aria-hidden="true" className="size-3" />
+                                  {t(`categories.${item.category}`)}
+                                </span>
+                                {item.priority === "immediate" && (
+                                  <span className="rounded-full bg-orange-500/12 px-2 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-300">
+                                    {t("priorities.immediateShort")}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-0.5">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("readItem", { title: item.title })}
+                                  onClick={() => setReadingItem(item)}
+                                  className="text-muted-foreground hover:text-primary"
+                                >
+                                  <Eye className="size-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("editItem", { title: item.title })}
+                                  onClick={() => openEditItem(item)}
+                                  className="text-muted-foreground hover:text-foreground"
+                                >
+                                  <Pencil className="size-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("deleteItem", { title: item.title })}
+                                  onClick={() => handleDeleteItem(item.id)}
+                                  className="text-muted-foreground hover:text-destructive"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setReadingItem(item)}
+                              className="mt-2.5 block w-full text-left focus-visible:outline-2 focus-visible:outline-ring"
+                            >
+                              <h3 className="text-sm font-bold leading-snug text-foreground group-hover:text-primary">
+                                {item.title}
+                              </h3>
+                              <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                                {item.note}
+                              </p>
+                            </button>
+
+                            {item.file && (
+                              <div className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-secondary-surface/80 px-2.5 py-1 text-[11px] font-medium text-foreground">
+                                <FileText aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+                                <span className="truncate">{item.file.name}</span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/65 pt-3">
+                            <div className="flex items-center -space-x-1.5">
+                              {item.beneficiaries.map((id) => {
+                                const person = getPerson(id);
+                                if (!person) return null;
+                                return (
+                                  <span
+                                    key={id}
+                                    title={person.name}
+                                    className="relative size-6 overflow-hidden rounded-full bg-primary-soft ring-2 ring-surface"
+                                  >
+                                    {person.portrait && (
+                                      <Image src={person.portrait} alt={person.name} fill sizes="24px" className="object-cover" />
+                                    )}
+                                  </span>
+                                );
+                              })}
+                              <span className="pl-2.5 text-[11px] font-medium text-muted-foreground">
+                                {item.beneficiaries
+                                  .map((id) => getPerson(id)?.name.split(" ")[0])
+                                  .filter(Boolean)
+                                  .join(", ")}
+                              </span>
+                            </div>
+
+                            <span className="shrink-0 rounded-md bg-secondary-surface px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                              {t(`ruleShort.${item.rule}`)}
+                            </span>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-border bg-surface p-10 text-center">
+                    <Archive className="mx-auto size-8 text-muted-foreground/70" />
+                    <p className="mt-3 text-sm font-semibold text-foreground">{t("emptyTitle")}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{t("emptyDescription")}</p>
+                    <Button type="button" size="sm" onClick={openNewItem} className="mt-4 gap-1.5 rounded-xl">
+                      <Plus className="size-4" />
+                      {t("addItem")}
+                    </Button>
+                  </div>
+                )}
+              </section>
+
+              {/* Right Sidebar: Vault Readiness + Connected Legacy Modules */}
+              <aside className="space-y-4">
+                <Card className="rounded-2xl border border-border/80 bg-surface shadow-2xs">
+                  <CardContent className="space-y-4 p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-bold text-foreground">{t("readinessTitle")}</h2>
+                      <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary">
+                        {readiness.percent}%
+                      </span>
+                    </div>
+                    <Progress value={readiness.percent} className="h-2" />
+                    <ul className="space-y-2.5">
+                      {readiness.checks.map((check) => (
+                        <li key={check.key} className="flex items-center gap-2.5 text-xs">
+                          {check.done ? (
+                            <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-600" />
+                          ) : (
+                            <Circle aria-hidden="true" className="size-4 shrink-0 text-muted-foreground/50" />
+                          )}
+                          <span className={check.done ? "text-foreground" : "text-muted-foreground"}>
+                            {t(`readinessChecks.${check.key}`)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+
+                {/* Connected Legacy Ecosystem Card */}
+                <Card className="rounded-2xl border border-border/80 bg-surface shadow-2xs">
+                  <CardContent className="space-y-3 p-5">
+                    <h2 className="text-sm font-bold text-foreground">{t("ecosystem.title")}</h2>
+                    <Link
+                      href="/beneficiary-access"
+                      className="flex items-center gap-3 rounded-xl border border-border/75 bg-background/70 p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/25"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600/12 text-emerald-700">
+                        <KeyRound className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-foreground">{t("ecosystem.beneficiaryTitle")}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {t("ecosystem.beneficiaryDesc", { count: state.beneficiaryIds.length })}
+                        </p>
+                      </div>
+                      <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
+
+                    <Link
+                      href="/memorial"
+                      className="flex items-center gap-3 rounded-xl border border-border/75 bg-background/70 p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/25"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-fuchsia-500/12 text-fuchsia-700">
+                        <BookHeart className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-foreground">{t("ecosystem.memorialTitle")}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">{t("ecosystem.memorialDesc")}</p>
+                      </div>
+                      <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  </CardContent>
+                </Card>
+              </aside>
+            </div>
+          </TabsContent>
+
+          {/* TAB 2: PEOPLE & QUORUM */}
+          <TabsContent value="people" className="mt-0">
+            <div className="grid gap-5 lg:grid-cols-2">
+              {/* Beneficiaries */}
+              <Card className="rounded-2xl border border-border/80 bg-surface shadow-2xs">
+                <CardContent className="space-y-4 p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-section font-semibold text-foreground">{t("peopleTab.beneficiariesTitle")}</h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t("peopleTab.beneficiariesSubtitle")}</p>
+                    </div>
+                    <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                      {state.beneficiaryIds.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {familyCandidates.map((person) => {
+                      const active = state.beneficiaryIds.includes(person.id);
+                      const count = state.items.filter((i) => i.beneficiaries.includes(person.id)).length;
+                      const acceptance = state.acceptances[person.id] || "pending";
+                      return (
+                        <div
+                          key={person.id}
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${
+                            active ? "border-emerald-300/70 bg-emerald-50/35 dark:bg-emerald-950/15" : "border-border/75 bg-background/50"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="relative size-10 overflow-hidden rounded-full bg-primary-soft ring-2 ring-border/70">
+                              {person.portrait && (
+                                <Image src={person.portrait} alt={person.name} fill sizes="40px" className="object-cover" />
+                              )}
+                            </span>
+                            <div>
+                              <p className="text-xs font-bold text-foreground">{person.name}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {t(`relations.${person.relationKey}`)}
+                                {active ? ` · ${t("peopleTab.assignedCount", { count })}` : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {active && (
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  acceptance === "accepted"
+                                    ? "bg-emerald-500/15 text-emerald-700"
+                                    : "bg-amber-500/15 text-amber-800"
+                                }`}
+                              >
+                                {t(`peopleTab.status.${acceptance}`)}
+                              </span>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={active ? "outline" : "secondary"}
+                              onClick={() => toggleBeneficiaryPerson(person.id)}
+                              className="h-8 rounded-lg text-xs"
+                            >
+                              {active ? t("peopleTab.remove") : t("peopleTab.addBeneficiary")}
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Independent Trusted Quorum Verifiers */}
+              <Card className="rounded-2xl border border-border/80 bg-surface shadow-2xs">
+                <CardContent className="space-y-4 p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-section font-semibold text-foreground">{t("peopleTab.verifiersTitle")}</h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t("peopleTab.verifiersSubtitle")}</p>
+                    </div>
+                    <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary">
+                      {state.trustedVerifierIds.length}
+                    </span>
+                  </div>
+
+                  <p className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-950">
+                    {t("reviewerOnly")}
+                  </p>
+
+                  <div className="space-y-2.5">
+                    {familyCandidates.map((person) => {
+                      const isVerifier = state.trustedVerifierIds.includes(person.id);
+                      const isBeneficiary = state.beneficiaryIds.includes(person.id);
+                      return (
+                        <div
+                          key={person.id}
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${
+                            isVerifier ? "border-primary/40 bg-primary-soft/35" : "border-border/75 bg-background/50"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="relative size-10 overflow-hidden rounded-full bg-primary-soft ring-2 ring-border/70">
+                              {person.portrait && (
+                                <Image src={person.portrait} alt={person.name} fill sizes="40px" className="object-cover" />
+                              )}
+                            </span>
+                            <div>
+                              <p className="text-xs font-bold text-foreground">{person.name}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {t(`relations.${person.relationKey}`)}
+                                {isBeneficiary ? ` · ${t("peopleTab.beneficiaryConflict")}` : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={isVerifier ? "outline" : "secondary"}
+                            disabled={isBeneficiary}
+                            onClick={() => toggleTrustedVerifier(person.id)}
+                            className="h-8 rounded-lg text-xs"
+                          >
+                            {isVerifier ? t("peopleTab.remove") : t("peopleTab.appointVerifier")}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          {/* TAB 3: SAFETY & PROTOCOL */}
+          <TabsContent value="safety" className="mt-0">
+            <VaultSafetyTab
+              state={state}
+              onHeartbeatCheckIn={handleHeartbeatCheckIn}
+              onChangeHeartbeatDays={(days) => updateDeathVault((curr) => ({ ...curr, heartbeatDays: days }))}
+              onChangeCoolingDays={(days) => updateDeathVault((curr) => ({ ...curr, coolingDays: days }))}
+              onToggleFreeze={() =>
+                updateDeathVault((curr) => ({
+                  ...curr,
+                  protocol: {
+                    ...curr.protocol,
+                    disputed: !curr.protocol.disputed,
+                    coolingComplete: !curr.protocol.disputed ? false : curr.protocol.coolingComplete,
+                  },
+                }))
+              }
+              onOpenAccessKey={() => setAccessKeyOpen(true)}
+            />
+          </TabsContent>
+
+          {/* TAB 4: TEST RELEASE FLOW */}
+          <TabsContent value="simulate" className="mt-0">
+            <VaultSimulationTab
+              state={state}
+              onUpdateProtocol={(updater) =>
+                updateDeathVault((curr) => ({ ...curr, protocol: updater(curr.protocol) }))
+              }
+              onResetProtocol={() => {
+                resetDeathVault();
+                toast.success(t("simTab.resetToast"));
+              }}
+            />
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {/* Modals */}
+      <VaultItemDialog
+        key={`${editingItem?.id || "new"}-${editorOpen ? "open" : "closed"}`}
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        editingItem={editingItem}
+        beneficiaryIds={state.beneficiaryIds}
+        onSave={handleSaveItem}
+      />
+
+      <VaultReaderDialog
+        item={readingItem}
+        open={Boolean(readingItem)}
+        onOpenChange={(open) => {
+          if (!open) setReadingItem(null);
+        }}
+        canModify
+        onEdit={openEditItem}
+        onDelete={handleDeleteItem}
+      />
+
+      <AccessKeyDialog
+        open={accessKeyOpen}
+        onOpenChange={setAccessKeyOpen}
+        accessKey={state.accessKey}
+        vaultTitle={state.vaultTitle}
+        onRotateKey={handleRotateAccessKey}
+      />
+    </main>
+  );
 }
-
-
-
-
-
-
-
-
-
-
-

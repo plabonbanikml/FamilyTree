@@ -2003,13 +2003,16 @@
     "allCategories": "All categories",
     "categories": {
       "letters": "Letters",
+      "wishes": "Final Wishes",
       "documents": "Documents",
       "photos": "Photos",
       "memories": "Memories",
       "audio": "Audio",
       "video": "Video",
-      "instructions": "Instructions",
-      "property": "Property notes",
+      "instructions": "48h Guide",
+      "property": "Property & Deeds",
+      "financial": "Bank & Insurance",
+      "digital": "Digital Access",
       "business": "Business notes"
     },
     "deleteItem": "Delete {title}",
@@ -2092,7 +2095,202 @@
     },
     "verificationHistory": "Verification history",
     "editItem": "Edit item: {title}",
-    "editItemTitle": "Edit vault item"
+    "editItemTitle": "Edit vault item",
+    "readItem": "Read item: {title}",
+    "trustBadge": "+30 Trust Points · Golden Vault",
+    "sanctuarySubtitle": "A private heirloom sanctuary for letters, final wishes, property deeds, and nominee guidance—released only through verified family safeguards.",
+    "itemUpdatedToast": "Vault item updated.",
+    "itemDeletedToast": "Vault item removed.",
+    "unlockedToast": "Vault unlocked.",
+    "unlockVault": "Unlock vault",
+    "lockedPinDescription": "{count} sealed items are protected behind your private vault PIN.",
+    "enterPinPlaceholder": "Enter 4-digit PIN",
+    "wrongPin": "Incorrect PIN. Try the preview PIN below.",
+    "demoPinHint": "Preview PIN: {pin}",
+    "quickUnlock": "Quick unlock",
+    "linkedBeneficiaryPortal": "Beneficiary Access",
+    "dialogSubtitle": "Choose a guided template or write in your own words. Assign specific beneficiaries and release safeguards.",
+    "guidedTemplates": "Guided starter templates",
+    "itemTitlePlaceholder": "e.g., Final letter to my children or Flat deed reference",
+    "notePlaceholder": "Write personal wishes, key locations, nominee details, or step-by-step instructions...",
+    "priorityLabel": "Urgency tier",
+    "priorities": {
+      "immediate": "First 48 Hours (Urgent guidance)",
+      "immediateShort": "First 48h",
+      "estate": "Estate & Legal Records",
+      "keepsake": "Personal Keepsake"
+    },
+    "chooseFile": "Attach local file",
+    "removeAttachment": "Remove attachment",
+    "selectBeneficiaryHint": "Select at least one beneficiary to receive this item.",
+    "emptyNoteFallback": "No written note added to this item.",
+    "sealedAttachmentNote": "Stored with your vault item metadata (local preview).",
+    "assignedTo": "Assigned beneficiaries",
+    "sealedInYourVault": "Sealed privately inside your Death Vault",
+    "verifiedReleaseLabel": "Released via verified protocol",
+    "editShort": "Edit",
+    "deleteShort": "Delete",
+    "readinessTitle": "Vault readiness",
+    "readinessChecks": {
+      "hasLetters": "Personal letter or final wishes written",
+      "hasEstateDocs": "Property or financial nominee notes added",
+      "hasBeneficiaries": "Beneficiaries assigned to every item",
+      "hasQuorum": "At least 2 independent trusted verifiers",
+      "hasHeartbeat": "Active proof-of-life heartbeat schedule"
+    },
+    "ecosystem": {
+      "title": "Connected Legacy modules",
+      "beneficiaryTitle": "Beneficiary Access",
+      "beneficiaryDesc": "{count} family beneficiaries live-synced",
+      "memorialTitle": "Digital Memorial",
+      "memorialDesc": "Consent-first public family remembrance"
+    },
+    "tabs": {
+      "vault": "My Vault",
+      "people": "People & Quorum",
+      "safety": "Safety & Protocol",
+      "simulate": "Test Release Flow"
+    },
+    "ruleShort": {
+      "verified": "After quorum + wait",
+      "date": "Specific date",
+      "manual": "Manual review",
+      "never": "Private only"
+    },
+    "relations": {
+      "owner": "Vault owner",
+      "mother": "Mother",
+      "father": "Father",
+      "grandfather": "Grandfather",
+      "aunt": "Aunt",
+      "sister": "Sister",
+      "cousin": "Cousin",
+      "reviewer": "Trust Desk"
+    },
+    "templates": {
+      "letter": {
+        "title": "A personal letter for my family",
+        "note": "Dear family, whenever you read this, remember how grateful I am for every moment we shared. Please take care of one another and keep our traditions alive."
+      },
+      "wishes": {
+        "title": "Final wishes, prayers & charity (Wasiyat)",
+        "note": "Please keep arrangements simple, notify elders right away, and set aside a small charity contribution in our family's name."
+      },
+      "property": {
+        "title": "Property deeds & physical document locations",
+        "note": "Original flat/land deeds, mutation copies, and locker keys are stored at: [Location & Bank Locker #]."
+      },
+      "financial": {
+        "title": "Bank accounts, DPS & insurance nominees",
+        "note": "Primary bank branch, nominee name, insurance policy number, and advisor contact details:"
+      },
+      "digital": {
+        "title": "Digital accounts, photos & recovery instructions",
+        "note": "Instructions for exporting family photos, managing domain renewals, and locating the sealed password recovery sheet."
+      }
+    },
+    "accessKey": {
+      "shortBtn": "Access Key",
+      "viewKit": "View kit",
+      "title": "Printable Legacy Access Key",
+      "subtitle": "Store a printed copy alongside physical legal documents so your family can verify vault continuity when needed.",
+      "kitBadge": "Emergency Kit",
+      "copy": "Copy key",
+      "print": "Print kit",
+      "rotate": "Rotate",
+      "copied": "Legacy Access Key copied to clipboard.",
+      "rotatedToast": "Generated a new Legacy Access Key.",
+      "guardrail": "Security guardrail: This key alone can NEVER unlock your vault. Independent 2-of-3 trusted verifier quorum, trust review, and your mandatory cooling-off period are always enforced."
+    },
+    "stages": {
+      "active": {
+        "badge": "Active · Sealed",
+        "title": "Living Heartbeat",
+        "desc": "Vault stays strictly private while periodic check-ins confirm you are active."
+      },
+      "verifying": {
+        "badge": "Quorum Review",
+        "title": "2-of-3 Quorum",
+        "desc": "Independent trusted verifiers & Trust Desk validate passing reports."
+      },
+      "cooling": {
+        "badge": "Cooling-Off Window",
+        "title": "{days}-Day Cooling Period",
+        "desc": "High-priority alerts let you freeze and cancel any false trigger in 1 tap."
+      },
+      "released": {
+        "badge": "Verified & Released",
+        "title": "Beneficiary Handoff",
+        "desc": "Granular items unlock inside Beneficiary Access for each named recipient."
+      },
+      "frozen": {
+        "badge": "Frozen by Owner",
+        "title": "Release Halted",
+        "desc": "Owner confirmed they are alive; all release actions are permanently frozen."
+      }
+    },
+    "peopleTab": {
+      "beneficiariesTitle": "Designated Beneficiaries",
+      "beneficiariesSubtitle": "Receive only the specific items assigned to them after verified release.",
+      "verifiersTitle": "Independent Trusted Verifiers",
+      "verifiersSubtitle": "At least 2 independent family guardians must confirm before any release begins.",
+      "assignedCount": "{count} items assigned",
+      "addBeneficiary": "Add beneficiary",
+      "appointVerifier": "Appoint verifier",
+      "remove": "Remove",
+      "beneficiaryConflict": "Beneficiary (cannot vote)",
+      "updatedToast": "Vault roles updated & synced with Beneficiary Access.",
+      "conflictToast": "Beneficiaries cannot act as independent quorum verifiers.",
+      "status": {
+        "accepted": "Accepted",
+        "pending": "Invited",
+        "declined": "Declined"
+      }
+    },
+    "safetyTab": {
+      "timelineTitle": "4-Stage Release Safeguard Protocol",
+      "timelineSubtitle": "Multi-layered verification prevents both accidental early release and stressful family lockouts.",
+      "heartbeatTitle": "Proof-of-Life Heartbeat",
+      "heartbeatSubtitle": "Gentle periodic check-in to confirm you are active and safe.",
+      "lastCheckIn": "Last confirmed check-in",
+      "checkInNow": "I'm Alive · Check In",
+      "heartbeatToast": "Proof-of-life check-in recorded. Vault stays safely sealed.",
+      "inactivityWindow": "Inactivity reminder window",
+      "daysOption": "Every {days} days",
+      "heartbeatExplainer": "If no check-in is recorded for {days} days, escalating reminders notify you before alerting trusted verifiers.",
+      "coolingTitle": "Cooling-Off Safety Net",
+      "coolingSubtitle": "Mandatory grace window after quorum verification where you can halt release anytime.",
+      "coolingWindow": "Mandatory cooling-off duration",
+      "coolingOption": "{days} days mandatory wait",
+      "emergencyBrake": "Owner emergency freeze"
+    },
+    "simTab": {
+      "banner": "Interactive preview sandbox: Test the full passing report → 2-of-3 quorum → cooling period → Beneficiary Access handoff safely.",
+      "reset": "Reset test",
+      "resetToast": "Vault protocol reset to active living state.",
+      "openBeneficiaryPortal": "Open Beneficiary Access",
+      "step1Title": "Submit passing report & supporting evidence",
+      "submitted": "Submitted",
+      "step2Title": "Collect 2 independent trusted verifier confirmations",
+      "independentVerifier": "Independent guardian",
+      "step3Title": "Trust Desk review & cooling-off release",
+      "completeCooling": "Complete cooling period & release",
+      "releasedBanner": "Verified release complete! Named beneficiaries can now view their assigned items inside Beneficiary Access.",
+      "viewUnlockedPortal": "View unlocked Beneficiary Portal"
+    },
+    "audit": {
+      "vaultCreated": "Legacy vault initialized and sealed",
+      "heartbeatOk": "Owner confirmed proof-of-life check-in",
+      "reportSubmitted": "Passing report submitted with evidence",
+      "verifierConfirmed": "Independent trusted verifier confirmed report",
+      "verifierRejected": "Trusted verifier rejected report",
+      "reviewer_approved": "Trust Desk approved verification review",
+      "reviewer_rejected": "Trust Desk rejected verification review",
+      "reviewer_evidence": "Trust Desk requested additional evidence",
+      "reviewer_pending": "Trust Desk review set to pending",
+      "releasedToBeneficiaries": "Cooling-off complete · items released to Beneficiary Access",
+      "ownerAliveFreeze": "Owner clicked 'I Am Alive' — all releases frozen"
+    }
   },
   "RealProfile": {
     "loading": "Loading profile…",
@@ -3085,8 +3283,43 @@
     "openDeathVault": "Open Death Vault",
     "stats": {
       "assignedVaults": "Assigned vaults",
+      "sealedItems": "Sealed vault items",
       "pendingInvitations": "Pending invitations",
       "activeDesignations": "Active designations"
+    },
+    "views": {
+      "overview": "Synced Overview",
+      "asBeneficiary": "Portal: {name}"
+    },
+    "unlockedCount": "{count} unlocked",
+    "openPortal": "Preview portal",
+    "portalEyebrow": "Beneficiary Portal · {owner}'s Vault",
+    "unlockedTitle": "Your Unlocked Legacy Items",
+    "openLetter": "Read sealed item",
+    "howItWorks": {
+      "title": "How Beneficiary Access syncs",
+      "step1Title": "Created with Death Vault",
+      "step1Desc": "Every beneficiary named in Death Vault automatically appears here with their assigned count.",
+      "step2Title": "Strict Zero-Leak Sealing",
+      "step2Desc": "Accepting a designation confirms willingness—it never exposes private items early.",
+      "step3Title": "Compassionate Handoff",
+      "step3Desc": "Once quorum and cooling-off complete, only each person's assigned items unlock with a 48-hour guide."
+    },
+    "triage": {
+      "title": "First 48 Hours Checklist",
+      "subtitle": "Calm step-by-step triage for your family",
+      "steps": {
+        "contactDoctor": "Contact family physician & close elders listed in instructions",
+        "notifyFamily": "Share immediate wishes with trusted family coordinators",
+        "reviewWishes": "Read Final Wishes (Wasiyat) before making arrangements",
+        "secureDocs": "Locate physical deeds, keys, and nominee folders safely"
+      }
+    },
+    "sealedState": {
+      "title": "Vault items are safely sealed",
+      "needAccept": "Please accept your beneficiary designation above. Even after accepting, private contents stay strictly locked until the full verification protocol completes.",
+      "protectedDesc": "{count} items are reserved for you, but remain encrypted and locked while the owner's vault is active or under safeguard protection.",
+      "testInVault": "Test release flow in Death Vault"
     },
     "incomingTitle": "Vaults naming you as beneficiary",
     "incomingSubtitle": "Items stay strictly sealed until the owner's verified release protocol completes.",
