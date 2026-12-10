@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { GitFork, Layers, ListChecks, Printer, Search, Settings2, UsersRound } from "lucide-react";
+import { GitFork, Layers, ListChecks, Search, Settings2, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -337,10 +337,6 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => window.print()} className="h-9 gap-1.5 rounded-xl text-xs">
-            <Printer aria-hidden="true" className="size-3.5" />
-            <span className="hidden sm:inline">{tree("printExport")}</span>
-          </Button>
           <Button type="button" variant="outline" size="sm" onClick={onOpenSpaces} className="h-9 gap-1.5 rounded-xl text-xs">
             <Settings2 aria-hidden="true" className="size-3.5" />
             <span className="hidden sm:inline">{t("manageSpaces")}</span>
