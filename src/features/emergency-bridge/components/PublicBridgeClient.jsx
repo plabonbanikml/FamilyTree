@@ -1,0 +1,60 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { ArrowLeft, ScanFace, ShieldAlert } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import { Button } from "@/components/ui/button";
+import { findBridgeProfileByToken } from "@/features/emergency-bridge/data/bridgeSeed";
+import { useBridgeStore } from "@/features/emergency-bridge/bridgeStore";
+import { ResponderCardPreview } from "@/features/emergency-bridge/components/ResponderCardPreview";
+
+export function PublicBridgeClient({ token }) {
+  const t = useTranslations("EmergencyBridge");
+  const profiles = useBridgeStore();
+  const profile = findBridgeProfileByToken(token, profiles);
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-4 py-8">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-caption font-bold text-primary">
+          <ShieldAlert aria-hidden="true" className="size-4 text-emergency" />
+          FamilyTree · Emergency Bridge
+        </span>
+        <Link
+          href="/emergency-bridge"
+          className="inline-flex items-center gap-1 text-timestamp font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft aria-hidden="true" className="size-3.5" />
+          {t("responder.backToApp")}
+        </Link>
+      </div>
+
+      {profile ? (
+        <>
+          <ResponderCardPreview profile={profile} publicMode source="qr_scan" />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-surface px-4 py-3 text-xs">
+            <span className="text-muted-foreground">{t("photoId.noQrPrompt")}</span>
+            <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 rounded-xl text-xs">
+              <Link href="/bridge/identify">
+                <ScanFace className="size-3.5 text-primary" />
+                {t("photoId.openPortalShort")}
+              </Link>
+            </Button>
+          </div>
+        </>
+      ) : (
+        <section className="rounded-2xl border bg-card p-8 text-center">
+          <ShieldAlert className="mx-auto size-9 text-emergency" />
+          <h1 className="mt-3 text-section font-bold">{t("responder.invalidTokenTitle")}</h1>
+          <p className="mt-2 text-caption text-muted-foreground">{t("responder.invalidTokenDesc")}</p>
+          <Button asChild size="sm" className="mt-4 gap-1.5 rounded-xl">
+            <Link href="/bridge/identify">
+              <ScanFace className="size-4" />
+              {t("photoId.openPortal")}
+            </Link>
+          </Button>
+        </section>
+      )}
+    </main>
+  );
+}

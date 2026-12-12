@@ -6,13 +6,15 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { AuthCard } from "@/features/auth/components/AuthCard";
 import { FormField } from "@/features/auth/components/FormField";
+import { authClient } from "@/features/auth/authClient";
+import { useDemoContext } from "@/features/auth/context/DemoUserContext";
 import { validateEmail } from "@/features/auth/validations/authValidation";
-import { mockRequestRecovery } from "@/features/auth/utils/mockAuth";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function ForgotPasswordForm() {
   const t = useTranslations("Auth");
+  const { setPendingEmail } = useDemoContext();
   const [email, setEmail] = useState("");
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -26,9 +28,13 @@ export function ForgotPasswordForm() {
     if (nextError) return document.getElementById("email")?.focus();
     setLoading(true);
     try {
-      await mockRequestRecovery();
+      const result = await authClient.emailOtp.requestPasswordReset({ email: email.trim() });
+      if (result.error) throw new Error("recoveryFailed");
+      setPendingEmail(email.trim());
       setEmail("");
       setComplete(true);
+    } catch {
+      setError(t("common.unavailable"));
     } finally {
       setLoading(false);
     }
@@ -38,7 +44,7 @@ export function ForgotPasswordForm() {
     <AuthCard title={t("forgot.title")} description={t("forgot.description")}>
       {complete ? (
         <div className="space-y-5">
-          <Alert className="border-success bg-success-soft text-success"><CheckCircle2 aria-hidden="true" /><AlertTitle>{t("forgot.confirmationTitle")}</AlertTitle><AlertDescription>{t("forgot.confirmation")}</AlertDescription></Alert>
+          <Alert className="border-success bg-success-soft text-success"><CheckCircle2 aria-hidden="true" /><AlertTitle>{t("forgot.confirmationTitle")}</AlertTitle><AlertDescription>{t(process.env.NODE_ENV === "development" ? "forgot.devConfirmation" : "forgot.confirmation")}</AlertDescription></Alert>
           <Button asChild className="w-full"><Link href="/reset-password">{t("forgot.tryReset")}</Link></Button>
         </div>
       ) : (

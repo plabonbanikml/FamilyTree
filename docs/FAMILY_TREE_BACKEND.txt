@@ -1,0 +1,221 @@
+FAMILY TREE BACKEND: SCHEMA AND WORK STATUS
+===========================================
+
+Schema design (MySQL, Prisma)
+-----------------------------
+Shared foundation:
+- User: id (PK), email (unique), displayName, createdAt, updatedAt. Real account
+  identity; one user may own or join many family spaces. Authentication now
+  uses Better Auth with a separate account, session, verification and rate-limit
+  table. User also has emailVerified, optional image and dateOfBirth fields.
+- FamilySpace: id (PK), name, lang, ownerId (FK User), graphRevision, timestamps.
+  One private tree/workspace.
+- Membership: id (PK), spaceId (FK), userId (FK), role, status, timestamps.
+  One row per user/space pair; role OWNER/ADMIN/MEMBER and status
+  PENDING/APPROVED/ACTIVE/DECLINED/LEFT/REVOKED.
+
+Family Tree:
+- Person: id (PK), spaceId (FK), linkedUserId (nullable FK), createdById
+  (nullable FK), uid (optional), name, lang, status
+  (DRAFT/PUBLISHED/MERGED), visibility (FAMILY/RESTRICTED), optional birth and
+  death years, biography, merge target, revision and timestamps. It may have
+  no login account; one user can be linked to one Person per space. The creator
+  can see their own draft.
+- Relationship: id (PK), spaceId (FK), fromPersonId and toPersonId (composite
+  FK to Person), type, createdAt. A typed edge between two Person rows in the SAME space.
+  Both foreign keys include spaceId. Parent is directional; partner is symmetric
+  in application rules. Child and sibling can be derived from parent edges.
+- RelationshipProposal: id (PK), spaceId (FK), fromPersonId, toPersonId, type,
+  operation, replacesId, baseRevision, status, proposedById (FK), reviewedById
+  (nullable FK), timestamps. Requested addition, correction, or removal.
+- PersonClaim: id (PK), spaceId (FK), personId (same-space FK), userId (FK),
+  status, reviewedById (nullable FK), timestamps. Claimant requests linkage;
+  an owner/admin reviews it. The claimant initiated the request.
+- Invitation: id (PK), spaceId (FK), codeHash (unique), targetUserId (FK),
+  sentById (FK), status, expiresAt, usedAt, createdAt. Targeted, expiring,
+  revocable 16-digit join code; only its HMAC-SHA256 digest is stored.
+- JoinAttemptBucket: userId (PK/FK User), attempts, windowStartedAt. Limits
+  each authenticated account to five invitation-code submissions per 15-minute
+  window, including invalid codes. The counter is stored in MySQL so restarts
+  do not reset it. This does not replace network-level abuse controls.
+- AuditEvent: id (PK), spaceId (FK), actorId (FK), action, detail, createdAt.
+
+Relationship diagram:
+  User 1--many Membership many--1 FamilySpace
+  User 1--many FamilySpace (owner)
+  FamilySpace 1--many Person
+  FamilySpace 1--many Relationship
+  Person 1--many Relationship (from and to)
+  User 0--many Person (linked account, at most one in each space)
+  FamilySpace 1--many Invitation / PersonClaim / RelationshipProposal / AuditEvent
+
+Key database constraints:
+- Membership: unique(spaceId, userId).
+- Person: unique(spaceId, linkedUserId) and unique(spaceId, uid).
+- Relationship: composite foreign keys to Person(spaceId, id), so endpoints
+  cannot be in different spaces; unique(spaceId, fromPersonId, toPersonId, type).
+- RelationshipProposal: same-space composite foreign keys to both Person rows.
+- Invitation: globally unique codeHash.
+- Application rules must also reject self links, ancestry cycles, symmetric
+  duplicates, and claims by users without active membership.
+- The 16-digit join code is randomly generated and is not derived from an
+  account number or the family's internal ID. The final four digits are not
+  used to identify an account because that would leak identifying information.
+
+Implemented in this backend phase
+---------------------------------
+- Better Auth 1.7 with Prisma adapter now owns password hashing, email OTP
+  verification, database-backed sessions, password reset and logout. A
+  server-verified and email-verified session supplies getCurrentUserId to
+  protected Family Tree APIs. The development demo identity remains separate.
+- For development only, signup sends no email and the verification screen
+  accepts fixed code 123456. Auth rate limits are disabled in development for
+  repeat testing. Production uses generated codes and requires configured SMTP.
+- Authentication rate limits are persisted in AuthRateLimit. Until a trusted
+  reverse proxy is configured, clients share a conservative rate-limit bucket
+  rather than trusting a spoofable X-Forwarded-For header.
+- npm run auth:verify exercises signup, the development-only 123456 code,
+  login, protected Family API, logout and password reset with fictional records.
+  Test users are deleted afterward. Browser validation and locale/theme/viewport
+  checks are in scripts/verify-auth.cjs.
+- Prisma 7 schema and initial SQL migration; Prisma client and MySQL adapter.
+- Follow-up migration 20261201152644_person_draft_creator adds creator tracking
+  to Person. Its table-name case was corrected for Linux portability. With
+  the user's explicit approval, the empty local familytree_dev database was
+  reset and both migrations were reapplied. No application rows were present.
+- Migration 20261201153953_join_attempt_bucket adds the persistent per-account
+  invitation-code attempt counter and was applied locally.
+- Local XAMPP MariaDB 10.11.19 is installed at C:\xampp and running on
+  127.0.0.1:3306. Created dedicated
+  familytree_dev and familytree_shadow databases plus familytree_app, with
+  privileges limited to those two databases. Credentials and invitation secret
+  are in ignored local .env; they are not in this document or source control.
+- Applied 20261201000100_init_family_tree with prisma migrate dev. Prisma Client
+  successfully queried User, FamilySpace, Person, and Relationship (all empty).
+- The earlier D:\New folder (2) installation was replaced. On the new C:\xampp
+  installation the two empty databases and local credentials were recreated,
+  the initial migration was applied again, and prisma migrate status reported
+  "Database schema is up to date!". There are 9 application tables plus
+  _prisma_migrations; the User/FamilySpace/Person/Relationship tables are empty.
+- Server-only database connection and Family Tree API/service foundation.
+- Server-side validation, per-space membership checks, and transactional writes.
+- Prisma generate on dev/build, plus migration commands.
+- API operations: list/create spaces; read a tree; add/publish/rename people;
+  propose/review relationships; create/accept targeted invitations;
+  approve/decline membership and activate it; request/review person claims.
+- Read APIs now expose the current user's membership states, administrator
+  membership/invitation/claim lists, and a member's published people plus
+  their own drafts. Invitation codes and raw code hashes are never returned
+  by list APIs. New operations revoke an open invitation and let a non-owner
+  member leave a space. Only an owner may review an admin's membership.
+- GET /api/family-invitations exposes only unexpired, directly targeted
+  invitations to the signed-in recipient. It returns a family name and expiry,
+  never a code or code hash. The Family Tree page uses this to show a dynamic
+  invitation line. This is an explicit invitation, not an inferred kinship
+  match; guessing relatives from names or birth dates would expose private
+  information and cause false matches.
+- Administrator invitation lists report expired open codes as EXPIRED without
+  changing stored rows. An expired code is rejected when entered.
+- npm run db:verify checks unique membership and same-space relationship
+  constraints, atomic attempt increments, and single-winner concurrent
+  membership/invitation/claim decisions against MySQL. Fictional rows are
+  deleted after the checks; any pre-existing local rows remain unchanged.
+
+Latest development completion
+-----------------------------
+- The 20261203092117 migration adds optional birth/death years, a short person
+  biography, per-person FAMILY/RESTRICTED visibility, adoptive/step-parent
+  relationship types, and a retained MERGED person state. Existing person
+  records default to FAMILY visibility. The source record remains in history;
+  it is not deleted when an administrator merges two people.
+- Only an owner/administrator may search possible duplicates or merge people.
+  Suggestions are limited to matching names and compatible birth years. Merge
+  requires both current revisions, refuses a source linked to an account or
+  one with pending identity/relationship requests, checks the resulting graph,
+  and records an audit event. It never runs automatically. A matching name is
+  only a review hint, not proof of identity. New merges store their removed
+  and created relationship IDs in the audit event. An owner/administrator can
+  undo a merge from Review while the graph and both person revisions still
+  match the merge snapshot. Undo restores the source and original edge IDs in
+  one transaction; a second undo or a later change returns a conflict.
+  Earlier merges without a snapshot cannot be undone through this workflow.
+- Restricted people and their links are omitted from ordinary member tree and
+  profile reads. The linked account and active administrators can still view
+  that person. Members cannot claim or propose links to someone hidden from
+  them. This is a per-person visibility rule, not individual-field consent.
+- When a member leaves or is revoked, their pending claims and relationship
+  proposals close, actionable notifications resolve, and any linked person is
+  unlinked. Unused invitation codes for that account and space are revoked.
+  The person and confirmed relationships stay in the family space.
+- Only one unexpired invitation to an account in a space may remain open.
+  Redeeming one code revokes any other unused codes for that account and
+  space. Declining a join request also closes stale member work and codes.
+- Changing a person's name, birth/death year or visibility declines pending
+  identity claims for that person; restricting their visibility also declines
+  pending relationship proposals touching them. Review notifications resolve
+  and the requesters receive a decline notification. A final claim review
+  checks that the person is still published, family-visible and unlinked.
+- Pending invitations, identity claims and relationship proposals remain
+  visible in review queues even after more than 100 closed records. Closed
+  invitation and personal-claim history remains limited to the latest 100.
+- Tree generation now walks confirmed ancestry in linear graph time. The
+  canvas mounts only nearby person cards; the member list reveals 50 at a
+  time. The initial tree API loads 200 published people; Load more increases
+  this to 2,000. Focused ancestor/descendant and connected branches are
+  traversed on the server with a 200-person cap. Server search can find people
+  beyond the loaded overview. Counts and truncation hints make partial views
+  explicit. Draft/review records remain available to authorized reviewers.
+- Verification covers new relationship rules, merge planning, migration
+  constraints, restricted reads, merge and leave API flows, and EN/BN forms.
+- A member can request a claim for an unlinked published person from the real
+  Family Tree page. Administrators can approve or decline pending claims; a
+  claimant cannot review their own request. Claims remain server-authorized.
+- The owner can transfer a family space to another active member. The former
+  owner becomes an administrator. Account deletion is blocked while the account
+  still owns a family space, so other members' family data is not deleted.
+- Migration 20261203010000 was applied to local familytree_dev. The full
+  auth:verify flow covered claims, ownership transfer and deletion; db:verify
+  passed and left pre-existing application rows unchanged.
+
+Not done / prerequisites
+------------------------
+- Local SMTP settings are not configured in the ignored .env. Production
+  signup remains unavailable until delivery is configured. Development uses
+  fixed code 123456 only for fictional testing; keep real family data out.
+- A verified, signed-in user sees the database-backed Family Tree. The real
+  view supports create/join, people and relationships, branch search/zoom,
+  administrator invitations and membership review. It never falls back to
+  browser data when an API request fails. The fictional preview remains at
+  /family-tree?demo=1 only during development.
+- Invitation codes are shown once to the administrator and must currently be
+  shared privately by hand. Automatic invitation email delivery is not set up.
+  A real SMTP account and delivery/error policy are required before adding it.
+- The invitation line lists only explicit invitations to this account. A
+  general family-pattern discovery system is not implemented; it needs an
+  opt-in matching policy, consent and privacy review before building.
+- The per-account invitation-entry limit is in place; deployment still needs
+  trusted proxy configuration and network-level abuse controls.
+- npm run auth:verify covers cross-account access, recipient-only invitation
+  discovery, member/admin permissions, invitation/join/approval, claim review,
+  relationship changes, stale-code invalidation, privacy review transitions,
+  and English/Bengali browser rendering with fictional records that are
+  deleted afterward. Production SMTP and proxy behavior are not covered by
+  this local test.
+- Other business modules keep their current fictional mock data. Family Tree
+  and Family Management now emit account-scoped in-app notifications.
+- This is a local development database, not a production database or backup.
+
+Local development workflow
+--------------------------
+1. Start MySQL in XAMPP before running database commands or the app backend.
+2. For later schema changes, edit prisma/schema.prisma and run:
+   npm run db:migrate -- --name describe_your_change
+   Then commit the schema and new migration together, without .env.
+3. Run npm run db:generate after pulling schema changes. predev and prebuild
+   also generate Prisma Client automatically.
+   Run npm run db:verify with MySQL started to check database constraints.
+4. For local testing, start MySQL and run npm run dev; use fictional data and
+   verification code 123456. npm run auth:verify runs the automated flow.
+   Before production use, configure SMTP and remove the temporary test flow.
+   The signed-in Family Tree view reads and writes through protected APIs.
+Do not commit .env, passwords, generated client, or real family records.

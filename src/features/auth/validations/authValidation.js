@@ -22,13 +22,14 @@ export function validateLogin(values, t) {
 export function validateRegistration(values, t) {
   const today = new Date();
   const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const parsed = new Date(`${values.dateOfBirth}T00:00:00`);
-  const dateError = !values.dateOfBirth
+  const dateOfBirth = getBirthDate(values);
+  const parsed = dateOfBirth ? new Date(`${dateOfBirth}T00:00:00`) : null;
+  const dateError = !values.birthDay || !values.birthMonth || !values.birthYear
     ? t("common.required")
-    : Number.isNaN(parsed.getTime()) ||
-        `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}` !== values.dateOfBirth
+    : !dateOfBirth || Number.isNaN(parsed.getTime()) ||
+        `${String(parsed.getFullYear()).padStart(4, "0")}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}` !== dateOfBirth
       ? t("register.invalidDate")
-      : values.dateOfBirth > localToday
+      : dateOfBirth > localToday
         ? t("register.futureDate")
         : null;
 
@@ -45,6 +46,13 @@ export function validateRegistration(values, t) {
         : null,
     terms: values.terms ? null : t("register.termsRequired"),
   };
+}
+
+export function getBirthDate(values) {
+  const { birthDay, birthMonth, birthYear } = values;
+  if (!/^\d{1,2}$/.test(birthDay || "") || !/^\d{1,2}$/.test(birthMonth || "") || !/^\d{4}$/.test(birthYear || "")) return null;
+  if (Number(birthYear) < 1) return null;
+  return `${birthYear}-${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`;
 }
 
 export function validateReset(values, t) {
@@ -64,6 +72,18 @@ export function validateOtp(code, t) {
 
 export function hasErrors(errors) {
   return Object.values(errors).some(Boolean);
+}
+
+export function refreshVisibleErrors(current, next) {
+  let changed = false;
+  const updated = { ...current };
+  for (const key of Object.keys(current)) {
+    if (current[key] && current[key] !== next[key]) {
+      updated[key] = next[key];
+      changed = true;
+    }
+  }
+  return changed ? updated : current;
 }
 
 export function focusFirstError(errors) {

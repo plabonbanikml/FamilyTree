@@ -5,12 +5,13 @@ import { notFound } from "next/navigation";
 import { Providers } from "@/components/shared/Providers";
 import { routing } from "@/i18n/routing";
 import { DemoUserProvider } from "@/features/auth/context/DemoUserContext";
+import { BRAND_ICON_SRC } from "@/config/brand";
 import "../globals.css";
 
 export const metadata = {
   title: "FamilyTree",
   description: "A university Software Engineering Lab project.",
-  icons: { icon: "/icons/familytree.svg" },
+  icons: { icon: { url: BRAND_ICON_SRC, type: "image/svg+xml", sizes: "any" } },
 };
 
 export function generateStaticParams() {
