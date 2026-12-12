@@ -138,6 +138,15 @@ export function FriendsPage() {
     });
   }, [connectedIds, dismissedIds, badgeFilter, query]);
 
+  const filteredIncoming = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return incoming.filter((req) => {
+      if (badgeFilter !== "all" && req.badge !== badgeFilter) return false;
+      if (!q) return true;
+      return `${req.name} ${req.mutualName || ""}`.toLowerCase().includes(q);
+    });
+  }, [incoming, badgeFilter, query]);
+
   const filteredFriends = useMemo(() => {
     const q = query.trim().toLowerCase();
     return friends.filter((f) => {
@@ -178,8 +187,8 @@ export function FriendsPage() {
       <h1 className="sr-only">{t("title")}</h1>
 
       {/* Sleek Top Control Strip: Tabs + Badge Filter + Search + Privacy Pill */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <section className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+        <div role="tablist" aria-label={t("title")} className="flex flex-wrap items-center gap-1.5">
           {[
             { key: "all", label: t("tabs.suggestions") },
             { key: "requests", label: t("tabs.requests", { count: incoming.length }) },
@@ -188,6 +197,8 @@ export function FriendsPage() {
             <Button
               key={item.key}
               type="button"
+              role="tab"
+              aria-selected={section === item.key}
               size="sm"
               variant={section === item.key ? "default" : "ghost"}
               className="h-9 rounded-xl px-3.5 text-caption"
@@ -198,12 +209,13 @@ export function FriendsPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex flex-wrap items-center gap-1">
             {["all", "golden", "blue"].map((key) => (
               <Button
                 key={key}
                 type="button"
+                aria-pressed={badgeFilter === key}
                 size="sm"
                 variant={badgeFilter === key ? "secondary" : "ghost"}
                 className="h-8 rounded-full px-3 text-timestamp"
@@ -214,7 +226,7 @@ export function FriendsPage() {
             ))}
           </div>
 
-          <label className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
+          <label className="relative block w-full min-w-0 sm:w-64 sm:flex-none">
             <Search
               aria-hidden="true"
               className="absolute left-3 top-2.5 size-4 text-muted-foreground"
@@ -224,7 +236,7 @@ export function FriendsPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("searchPlaceholder")}
               aria-label={t("searchPlaceholder")}
-              className="h-9 rounded-full bg-secondary-surface/80 pl-9 text-caption"
+              className="h-9 w-full rounded-full bg-secondary-surface/80 pl-9 text-caption"
             />
           </label>
         </div>
@@ -237,16 +249,17 @@ export function FriendsPage() {
       </p>
 
       {/* SECTION 1: INCOMING VERIFIED REQUESTS (Portrait Photo Grid) */}
-      {(section === "all" || section === "requests") && incoming.length > 0 && (
+      {(section === "requests" || (section === "all" && filteredIncoming.length > 0)) && (
         <section className="space-y-3.5">
           <div className="flex items-center justify-between">
             <h2 className="text-section font-semibold tracking-tight text-foreground">
-              {t("tabs.requests", { count: incoming.length })}
+              {t("tabs.requests", { count: filteredIncoming.length })}
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {incoming.map((req) => (
+          {filteredIncoming.length > 0 ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {filteredIncoming.map((req) => (
               <article
                 key={req.id}
                 className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md"
@@ -304,8 +317,13 @@ export function FriendsPage() {
                   </div>
                 </div>
               </article>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed bg-card p-10 text-center text-caption text-muted-foreground">
+              {incoming.length > 0 ? t("noMatches") : t("noRequests")}
+            </div>
+          )}
         </section>
       )}
 
@@ -316,10 +334,11 @@ export function FriendsPage() {
             <h2 className="text-section font-semibold tracking-tight text-foreground">
               {t("tabs.suggestions")}
             </h2>
-            <VerifiedBadge tier="blue" showLabel />
+            {badgeFilter !== "all" && <VerifiedBadge tier={badgeFilter} showLabel />}
           </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {allSuggestions.length > 0 ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {allSuggestions.map((person) => {
               const connected = connectedIds.includes(person.id);
               return (
@@ -384,9 +403,10 @@ export function FriendsPage() {
                           size="sm"
                           variant="secondary"
                           className="h-8 w-full rounded-xl text-caption"
-                          onClick={() =>
-                            setDismissedIds((all) => [...all, person.id])
-                          }
+                          onClick={() => {
+                            setDismissedIds((all) => [...all, person.id]);
+                            toast.info(t("requestDeclined"));
+                          }}
                         >
                           {t("decline")}
                         </Button>
@@ -396,7 +416,12 @@ export function FriendsPage() {
                 </article>
               );
             })}
-          </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed bg-card p-10 text-center text-caption text-muted-foreground">
+              {t("noMatches")}
+            </div>
+          )}
         </section>
       )}
 
@@ -450,18 +475,18 @@ export function FriendsPage() {
                         asChild
                         size="sm"
                         variant="outline"
-                        className="h-8 flex-1 rounded-xl text-caption"
+                        className="h-9 min-w-0 flex-1 rounded-xl px-2 text-caption whitespace-nowrap"
                       >
-                        <Link href="/messages">
-                          <MessagesSquare aria-hidden="true" className="size-3.5" />
-                          {nav("messages")}
+                        <Link href="/messages" className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
+                          <MessagesSquare aria-hidden="true" className="size-3.5 shrink-0" />
+                          <span className="truncate">{nav("messages")}</span>
                         </Link>
                       </Button>
                       <Button
                         type="button"
                         size="icon"
                         variant="ghost"
-                        className="size-8 rounded-xl"
+                        className="size-9 shrink-0 rounded-xl"
                         onClick={() => handleRemoveFriend(friend.id)}
                         aria-label={t("removeFriend", { name: friend.name })}
                       >
@@ -477,7 +502,7 @@ export function FriendsPage() {
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed bg-card p-10 text-center text-caption text-muted-foreground">
-              {t("noFriends")}
+              {friends.length > 0 ? t("noMatches") : t("noFriends")}
             </div>
           )}
         </section>

@@ -1,11 +1,14 @@
 ﻿import Image from "next/image";
+import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { BookHeart, ChevronRight, GitBranch, Link2, Pencil, UserPlus, UserRound } from "lucide-react";
+import { ArrowRight, BookHeart, ChevronRight, Compass, GitBranch, Link2, Pencil, Sparkles, UserPlus, UserRound } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 import { getGenerationTheme, getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
+import { findKinship } from "@/features/family-tree/utils/relationshipCalculator";
 
 export function MemberDetails({
   memberId,
@@ -15,6 +18,8 @@ export function MemberDetails({
   onManageRelationships,
   onSelectMember,
   onQuickAdd,
+  highlightedPathIds = [],
+  onHighlightPath,
   canEdit = true,
   showProfileLink = false,
   hideHeading = false,
@@ -26,6 +31,7 @@ export function MemberDetails({
   const workspace = useTranslations("FamilyWorkspace");
   const detailsText = useTranslations("RealFamilyTree");
   const format = useFormatter();
+  const [compareFromOverride, setCompareFromOverride] = useState(null);
 
   const member = members.find((item) => item.id === memberId);
   const sortedGenerations = [...new Set(members.map((item) => item.generation))].sort((a, b) => a - b);
@@ -72,6 +78,21 @@ export function MemberDetails({
   const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
   const hasProfileRoute =
     member && (showProfileLink || FAMILY_MEMBERS.some((person) => person.id === member.id && person.name === member.name));
+
+  const fallbackCompareId = selfId || members.find((m) => m.id !== member?.id)?.id || member?.id || "";
+  const compareFromId =
+    compareFromOverride && members.some((m) => m.id === compareFromOverride) ? compareFromOverride : fallbackCompareId;
+  const kinship = member && compareFromId ? findKinship(compareFromId, member.id, members) : null;
+  const kinshipRoleLabel =
+    kinship?.roleKey && t.has(`roles.${kinship.roleKey}`) ? t(`roles.${kinship.roleKey}`) : t("roles.relative");
+  const kinshipLineageLabel =
+    kinship?.lineage && t.has(`kinshipLineages.${kinship.lineage}`)
+      ? t(`kinshipLineages.${kinship.lineage}`)
+      : t("kinshipLineages.extended");
+  const isPathHighlighted =
+    Boolean(kinship?.pathIds?.length > 1) &&
+    highlightedPathIds.length === kinship.pathIds.length &&
+    kinship.pathIds.every((id, idx) => highlightedPathIds[idx] === id);
 
   return (
     <Card className="min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-xs">
@@ -150,6 +171,112 @@ export function MemberDetails({
                 </Button>
               )}
             </div>
+
+            {/* Smart South Asian / Bengali Relationship Calculator */}
+            {members.length > 1 && kinship && (
+              <div className="space-y-2.5 rounded-xl border border-primary/20 bg-gradient-to-br from-primary-soft/45 via-white to-amber-50/40 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary">
+                    <Compass aria-hidden="true" className="size-3.5" />
+                    {t("kinshipTitle")}
+                  </p>
+                  {kinship.connected && kinship.stepsCount > 0 && (
+                    <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground ring-1 ring-border/70">
+                      {t("kinshipSteps", { count: kinship.stepsCount })}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                    {t("kinshipCompareLabel")}
+                  </span>
+                  <Select value={compareFromId} onValueChange={setCompareFromOverride}>
+                    <SelectTrigger
+                      aria-label={t("kinshipCompareLabel")}
+                      className="h-7 min-w-0 flex-1 rounded-lg border-border/80 bg-white px-2 text-xs font-medium shadow-none"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {members.map((person) => (
+                        <SelectItem key={person.id} value={person.id}>
+                          <span lang={person.lang || "en"}>
+                            {person.name}
+                            {person.id === selfId ? ` (${t("youBadge")})` : ""}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {kinship.connected ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-white/90 px-2.5 py-2 ring-1 ring-border/60">
+                      <span className="text-xs font-bold text-primary">{kinshipRoleLabel}</span>
+                      {kinship.lineage !== "self" && (
+                        <span
+                          className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            kinship.lineage === "maternal"
+                              ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
+                              : kinship.lineage === "paternal"
+                                ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80"
+                                : "bg-secondary-surface text-muted-foreground"
+                          }`}
+                        >
+                          {kinshipLineageLabel}
+                        </span>
+                      )}
+                    </div>
+
+                    {kinship.pathSteps.length > 1 && (
+                      <div className="flex flex-wrap items-center gap-1 text-[11px] leading-snug">
+                        {kinship.pathSteps.map((step, idx) => (
+                          <span key={`${step.id}-${idx}`} className="inline-flex items-center gap-1">
+                            {idx > 0 && <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground/70" />}
+                            {onSelectMember ? (
+                              <button
+                                type="button"
+                                onClick={() => onSelectMember(step.id)}
+                                className={`rounded-md px-1.5 py-0.5 font-medium transition-colors ${
+                                  step.id === member.id
+                                    ? "bg-primary/10 font-semibold text-primary"
+                                    : "bg-white/80 text-foreground/85 hover:bg-primary-soft/60 hover:text-primary"
+                                }`}
+                              >
+                                {step.name}
+                              </button>
+                            ) : (
+                              <span className="rounded-md bg-white/80 px-1.5 py-0.5 font-medium text-foreground/85">
+                                {step.name}
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {onHighlightPath && kinship.pathIds.length > 1 && (
+                      <Button
+                        type="button"
+                        variant={isPathHighlighted ? "secondary" : "outline"}
+                        size="sm"
+                        onClick={() => onHighlightPath(isPathHighlighted ? [] : kinship.pathIds)}
+                        className="h-7 w-full gap-1.5 rounded-lg bg-white text-[11px] font-semibold hover:border-primary/40 hover:text-primary"
+                      >
+                        <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
+                        {isPathHighlighted ? t("kinshipClearPath") : t("kinshipHighlightPath")}
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <p className="rounded-lg bg-white/80 px-2.5 py-2 text-[11px] text-muted-foreground">
+                    {t("kinshipNotConnected")}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* 1-Click Quick-Add Relative */}
             {onQuickAdd && (

@@ -238,16 +238,8 @@ export function ResponderCardPreview({
                     : t("gps.ready")}
             </span>
             <div className="flex items-center gap-1.5">
-              {activeMapsUrl && (
-                <a
-                  href={activeMapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-sky-800 shadow-2xs hover:bg-sky-100"
-                >
-                  {t("gps.openMap")}
-                  <ExternalLink className="size-3" />
-                </a>
+              {!activeMapsUrl && (
+                <span className="text-[11px] text-sky-700/80">{t("gps.ready")}</span>
               )}
               <Button
                 type="button"

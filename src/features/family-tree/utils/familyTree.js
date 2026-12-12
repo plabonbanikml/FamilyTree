@@ -52,14 +52,71 @@ export function getTreeLayout(members) {
       row.sort((a, b) => score(a) - score(b) || previous.get(a.id) - previous.get(b.id));
     }
   }
+  // Keep same-generation partners adjacent and center remarried hubs between spouses
+  // ([Spouse1, Hub, Spouse2]) so children from each marriage align cleanly underneath without crossing.
+  for (const row of rows.values()) {
+    if (row.length < 3) continue;
+    const byId = new Map(row.map((member) => [member.id, member]));
+    const sameRowSpouses = (member) => (member.spouseIds || []).filter((id) => byId.has(id));
+    const placed = new Set();
+    const grouped = [];
+
+    // First place any multi-spouse hubs with Spouse1 on left and remaining spouses on right
+    const hubs = row.filter((member) => sameRowSpouses(member).length >= 2);
+    const hubIds = new Set(hubs.map((member) => member.id));
+    const hubSpouseIds = new Set(hubs.flatMap((member) => sameRowSpouses(member)));
+
+    for (const member of row) {
+      if (placed.has(member.id)) continue;
+      if (hubSpouseIds.has(member.id) && !hubIds.has(member.id)) continue;
+      if (hubIds.has(member.id)) {
+        const spouses = sameRowSpouses(member).filter((id) => !placed.has(id));
+        const leftSpouse = spouses[0];
+        const rightSpouses = spouses.slice(1);
+        if (leftSpouse) {
+          placed.add(leftSpouse);
+          grouped.push(byId.get(leftSpouse));
+        }
+        placed.add(member.id);
+        grouped.push(member);
+        for (const rightId of rightSpouses) {
+          placed.add(rightId);
+          grouped.push(byId.get(rightId));
+        }
+        continue;
+      }
+      placed.add(member.id);
+      grouped.push(member);
+      for (const spouseId of sameRowSpouses(member)) {
+        if (!placed.has(spouseId) && !hubIds.has(spouseId)) {
+          placed.add(spouseId);
+          grouped.push(byId.get(spouseId));
+        }
+      }
+    }
+    for (const member of row) {
+      if (!placed.has(member.id)) {
+        placed.add(member.id);
+        grouped.push(member);
+      }
+    }
+    row.splice(0, row.length, ...grouped);
+  }
+
+  // Final top-down barycentric alignment so half-sibling clusters sit directly beneath their parents
+  for (let index = 1; index < generations.length; index++) {
+    const before = generations.slice(0, index).flatMap((generation) => rows.get(generation).map((member) => member.id));
+    reorder(generations[index], before);
+  }
+
   const maxRowLength = Math.max(1, ...[...rows.values()].map((row) => row.length));
-  const width = Math.max(900, maxRowLength * 190 + 100);
-  const height = Math.max(500, generations.length * 190 + 100);
+  const width = Math.max(920, maxRowLength * 212 + 120);
+  const height = Math.max(520, generations.length * 196 + 110);
   const positions = new Map();
   generations.forEach((generation, rowIndex) => {
     const row = rows.get(generation);
     const gap = width / (row.length + 1);
-    row.forEach((member, index) => positions.set(member.id, { x: gap * (index + 1), y: 80 + rowIndex * 190 }));
+    row.forEach((member, index) => positions.set(member.id, { x: gap * (index + 1), y: 86 + rowIndex * 196 }));
   });
   return { width, height, positions };
 }
@@ -97,27 +154,64 @@ export function getTreeParentRoutes(members, positions, selectedId = null) {
     group.children.push(child.id);
     groups.set(key, group);
   }
-  const routes = [];
+  // Assign non-overlapping vertical bus lanes when multiple marriages/sibling groups share a generation row.
+  const groupsByGen = new Map();
   for (const group of groups.values()) {
+    const gen = group.key.split(":")[0];
+    const list = groupsByGen.get(gen) || [];
     const parents = group.parentIds.map((id) => ({ id, ...positions.get(id) }));
     const children = group.children.map((id) => ({ id, ...positions.get(id) }));
     const junctionX = parents.reduce((total, parent) => total + parent.x, 0) / parents.length;
-    const childTop = Math.min(...children.map((child) => child.y - 50));
-    const parentBottom = Math.max(...parents.map((parent) => parent.y + 50));
-    const junctionY = (parentBottom + childTop) / 2;
-    const busY = Math.max(junctionY, childTop - 24);
-    for (const parent of parents) routes.push({
-      key: `${group.key}:parent:${parent.id}`,
-      path: `M ${parent.x} ${parent.y + 50} L ${junctionX} ${junctionY}`,
-      memberIds: [parent.id, ...group.children],
-    });
     const childXs = children.map((child) => child.x);
-    routes.push({ key: `${group.key}:junction`, path: `M ${junctionX} ${junctionY} V ${busY} M ${Math.min(junctionX, ...childXs)} ${busY} H ${Math.max(junctionX, ...childXs)}`, memberIds: [...group.parentIds, ...group.children] });
-    for (const child of children) routes.push({
-      key: `${group.key}:child:${child.id}`,
-      path: `M ${child.x} ${busY} V ${child.y - 50}`,
-      memberIds: [child.id, ...group.parentIds],
+    list.push({
+      group,
+      parents,
+      children,
+      junctionX,
+      childXs,
+      minX: Math.min(junctionX, ...childXs),
+      maxX: Math.max(junctionX, ...childXs),
     });
+    groupsByGen.set(gen, list);
+  }
+
+  const routes = [];
+  for (const entries of groupsByGen.values()) {
+    entries.sort((a, b) => a.minX - b.minX || a.junctionX - b.junctionX);
+    const laneMaxX = [];
+    for (const entry of entries) {
+      let lane = 0;
+      while (lane < laneMaxX.length && laneMaxX[lane] + 14 > entry.minX) lane++;
+      laneMaxX[lane] = entry.maxX;
+
+      const { group, parents, children, junctionX, childXs } = entry;
+      const childTop = Math.min(...children.map((child) => child.y - 54));
+      const parentBottom = Math.max(...parents.map((parent) => parent.y + 54));
+      const baseJunctionY = (parentBottom + childTop) / 2;
+      const laneOffset = lane === 0 ? 0 : (lane % 2 === 1 ? -1 : 1) * Math.ceil(lane / 2) * 10;
+      const junctionY = Math.min(childTop - 16, Math.max(parentBottom + 14, baseJunctionY + laneOffset));
+      const busY = Math.min(childTop - 12, Math.max(junctionY, childTop - 22 + laneOffset * 0.5));
+
+      for (const parent of parents) {
+        routes.push({
+          key: `${group.key}:parent:${parent.id}`,
+          path: `M ${parent.x} ${parent.y + 54} L ${junctionX} ${junctionY}`,
+          memberIds: [parent.id, ...group.children],
+        });
+      }
+      routes.push({
+        key: `${group.key}:junction`,
+        path: `M ${junctionX} ${junctionY} V ${busY} M ${Math.min(junctionX, ...childXs)} ${busY} H ${Math.max(junctionX, ...childXs)}`,
+        memberIds: [...group.parentIds, ...group.children],
+      });
+      for (const child of children) {
+        routes.push({
+          key: `${group.key}:child:${child.id}`,
+          path: `M ${child.x} ${busY} V ${child.y - 54}`,
+          memberIds: [child.id, ...group.parentIds],
+        });
+      }
+    }
   }
   return routes;
 }

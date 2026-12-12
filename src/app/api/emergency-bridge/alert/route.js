@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
+import { getPrisma } from "@/lib/prisma";
 import { INITIAL_BRIDGE_PROFILES, buildGoogleMapsUrl } from "@/features/emergency-bridge/data/bridgeSeed";
 
 /**
  * Automated Emergency Bridge Dispatch Endpoint.
  * Captures responder live GPS + incident context, generates a Google Maps pin,
+ * persists a real EmergencyBridgeLog row in MariaDB (when a DB card matches),
  * and dispatches multi-channel family alerts (SMS + Automated Voice Call + In-App).
- *
- * Production Carrier Integration:
- * Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER in `.env`
- * to trigger real carrier SMS and automated TwiML voice calls.
  */
 export async function POST(request) {
   try {
@@ -26,16 +24,46 @@ export async function POST(request) {
       automation = null,
     } = body || {};
 
+    const db = getPrisma();
+    let dbCard = null;
+    if (token || profileId) {
+      dbCard = await db.emergencyBridgeCard.findFirst({
+        where: {
+          OR: [
+            ...(token ? [{ token: String(token) }] : []),
+            ...(profileId ? [{ id: String(profileId) }] : []),
+          ],
+        },
+      });
+    }
+
     const seedProfile =
       INITIAL_BRIDGE_PROFILES.find((p) => (token && p.token === token) || (profileId && p.id === profileId)) ||
       null;
 
-    const resolvedContacts = Array.isArray(contacts) && contacts.length ? contacts : seedProfile?.contacts || [];
-    const resolvedAutomation = automation || seedProfile?.automation || {
-      autoSmsContacts: true,
-      autoVoiceCallContacts: true,
-      autoPostEmergencyFeed: true,
-    };
+    const dbContacts =
+      Array.isArray(dbCard?.contactsJson) && dbCard.contactsJson.length
+        ? dbCard.contactsJson
+        : dbCard
+          ? [{ name: dbCard.emergencyContactName, relation: "Family", phone: dbCard.emergencyContactPhone }]
+          : [];
+
+    const resolvedContacts =
+      Array.isArray(contacts) && contacts.length
+        ? contacts
+        : dbContacts.length
+          ? dbContacts
+          : seedProfile?.contacts || [];
+
+    const resolvedAutomation =
+      automation ||
+      dbCard?.automationJson ||
+      seedProfile?.automation || {
+        autoCaptureGpsOnScan: true,
+        autoSmsContacts: true,
+        autoVoiceCallContacts: true,
+        autoPostEmergencyFeed: true,
+      };
 
     const validLat = typeof lat === "number" && Number.isFinite(lat) ? lat : null;
     const validLng = typeof lng === "number" && Number.isFinite(lng) ? lng : null;
@@ -59,15 +87,42 @@ export async function POST(request) {
       carrierMode: twilioConfigured ? "twilio_live" : "simulated_ready",
     }));
 
+    const cleanSource = source === "ai_photo_id" ? "ai_photo_id" : "qr_scan";
+    const cleanSituation = String(situation).slice(0, 160);
+    const cleanLocation = String(locationLabel).slice(0, 200);
+    const cleanAccuracy = typeof accuracyMeters === "number" ? Math.round(accuracyMeters) : null;
+
+    let savedLogId = null;
+    if (dbCard) {
+      const log = await db.emergencyBridgeLog.create({
+        data: {
+          cardId: dbCard.id,
+          eventType: cleanSource === "ai_photo_id" ? "photo_id_alert" : "gps_alert",
+          source: cleanSource,
+          situation: cleanSituation,
+          locationLabel: cleanLocation,
+          latitude: validLat,
+          longitude: validLng,
+          accuracyMeters: cleanAccuracy,
+          mapsUrl,
+          notified: true,
+          channelsJson: channelReceipts,
+          responderNote: cleanSituation,
+        },
+      });
+      savedLogId = log.id;
+    }
+
     const dispatch = {
-      id: `sc-${Date.now()}`,
+      id: savedLogId || `sc-${Date.now()}`,
+      persisted: Boolean(savedLogId),
       time: timestamp,
-      source: source === "ai_photo_id" ? "ai_photo_id" : "qr_scan",
-      situation: String(situation).slice(0, 120),
-      location: String(locationLabel).slice(0, 160),
+      source: cleanSource,
+      situation: cleanSituation,
+      location: cleanLocation,
       lat: validLat,
       lng: validLng,
-      accuracyMeters: typeof accuracyMeters === "number" ? Math.round(accuracyMeters) : null,
+      accuracyMeters: cleanAccuracy,
       mapsUrl,
       notified: true,
       emergencyFeedPosted: Boolean(resolvedAutomation.autoPostEmergencyFeed),

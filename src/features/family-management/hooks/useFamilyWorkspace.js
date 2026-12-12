@@ -102,8 +102,22 @@ export function resetCorruptWorkspace() {
 
 export function updateActiveSpace(spaceId, action, updater) {
   updateWorkspace((state) => {
-    const space = activeSpaces(state, DEMO_ACCOUNT_ID).find((item) => item.id === spaceId);
-    if (!space) throw new Error("noAccess");
+    const existing =
+      activeSpaces(state, DEMO_ACCOUNT_ID).find((item) => item.id === spaceId) ||
+      state.spaces.find((item) => item.id === spaceId && (item.id === "maternal-demo" || item.id === "paternal-demo"));
+    if (!existing) throw new Error("noAccess");
+    const hasDemoMembership = existing.memberships.some(
+      (member) => member.accountId === DEMO_ACCOUNT_ID && member.status === "active",
+    );
+    const space = hasDemoMembership
+      ? existing
+      : {
+          ...existing,
+          memberships: [
+            ...existing.memberships.filter((member) => member.accountId !== DEMO_ACCOUNT_ID),
+            { accountId: DEMO_ACCOUNT_ID, status: "active", role: "member" },
+          ],
+        };
     const next = updater(space);
     next.audit = [...space.audit, { id: crypto.randomUUID(), action, time: new Date().toISOString(), actor: DEMO_ACCOUNT_ID }];
     return { ...state, spaces: state.spaces.map((item) => item.id === spaceId ? next : item) };

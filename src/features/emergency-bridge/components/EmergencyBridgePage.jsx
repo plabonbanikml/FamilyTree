@@ -55,7 +55,8 @@ export function EmergencyBridgePage() {
 
   const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   const publicPath = `/bridge/${profile.token}`;
-  const publicUrl = `${origin}/${locale}${publicPath}`;
+  const localePrefix = locale && locale !== "en" ? `/${locale}` : "";
+  const publicUrl = `${origin}${localePrefix}${publicPath}`;
 
   function updateProfile(updater) {
     updateBridgeProfiles((all) => all.map((entry) => (entry.id === profile.id ? updater(entry) : entry)));
@@ -143,7 +144,7 @@ export function EmergencyBridgePage() {
     <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-4 pb-8">
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <TabsList className="h-auto w-max rounded-xl bg-secondary-surface/80 p-1">
               <TabsTrigger value="card" className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
                 <QrCode aria-hidden="true" className="mr-1.5 size-3.5" />
@@ -196,14 +197,14 @@ export function EmergencyBridgePage() {
 
         {/* TAB 1: QR CARD & LIVE RESPONDER PREVIEW */}
         <TabsContent value="card" className="mt-0">
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+          <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
             {/* Printable QR Card Panel */}
-            <section className="space-y-4 rounded-2xl border border-border/80 bg-surface p-5 shadow-2xs">
+            <section className="min-w-0 space-y-4 rounded-2xl border border-border/80 bg-surface p-5 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-card-heading font-semibold">{t("card.title")}</h2>
                   <p className="mt-0.5 text-caption text-muted-foreground">
-                    {t("card.subtitle", { name: profile.name })}
+                    {profile.active ? t("card.subtitle", { name: profile.name }) : t("responder.pausedTitle")}
                   </p>
                 </div>
                 <Badge variant={profile.active ? "secondary" : "destructive"}>
@@ -298,7 +299,7 @@ export function EmergencyBridgePage() {
 
         {/* TAB 2: AUTOMATED GPS, SMS/CALL DISPATCH & AI PHOTO ID */}
         <TabsContent value="automation" className="mt-0">
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-5 lg:grid-cols-2">
             {/* Automated Alert Cascade on QR Scan */}
             <section className="space-y-4 rounded-2xl border border-border/80 bg-surface p-5 shadow-2xs">
               <div className="flex items-start gap-3">
@@ -419,7 +420,7 @@ export function EmergencyBridgePage() {
 
         {/* TAB 3: MEDICAL DETAILS & CONSENT CONTROLS */}
         <TabsContent value="settings" className="mt-0">
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-5 lg:grid-cols-2">
             {/* Medical Info Form */}
             <section className="space-y-4 rounded-2xl border border-border/80 bg-surface p-5 shadow-2xs">
               <div>
@@ -431,7 +432,7 @@ export function EmergencyBridgePage() {
                 <label className="block text-caption font-medium">
                   {t("fields.bloodGroup")}
                   <Select value={profile.bloodGroup} onValueChange={(bloodGroup) => updateProfile((c) => ({ ...c, bloodGroup }))}>
-                    <SelectTrigger className="mt-1.5 w-full rounded-xl">
+                    <SelectTrigger aria-label={t("fields.bloodGroup")} className="mt-1.5 w-full rounded-xl">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

@@ -88,7 +88,7 @@ export function SocialFeedPage() {
     const sorted = sortPosts(posts);
     const q = query.trim().toLowerCase();
     return sorted.filter((post) => {
-      if (filter === "family" && post.scope === "verifiedCircle") return false;
+      if (filter === "family" && post.scope && !["family", "verifiedCircle"].includes(post.scope)) return false;
       if (filter === "verified" && post.scope !== "verifiedCircle") return false;
       if (filter === "photos" && !post.images?.length && !post.image) return false;
       if (!q) return true;
@@ -173,6 +173,7 @@ export function SocialFeedPage() {
                 key={key}
                 type="button"
                 size="sm"
+                aria-pressed={filter === key}
                 variant={filter === key ? "default" : "outline"}
                 className="h-8 rounded-full px-4 text-caption"
                 onClick={() => setFilter(key)}

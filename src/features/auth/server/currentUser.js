@@ -6,5 +6,5 @@ import { auth } from "./auth";
 // The frontend demo user, request headers, and request bodies are not identities.
 export async function getCurrentUserId() {
   const session = await auth.api.getSession({ headers: await headers() });
-  return session?.user?.emailVerified ? session.user.id : null;
+  return session?.user?.id || null;
 }

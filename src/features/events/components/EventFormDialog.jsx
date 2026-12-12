@@ -25,7 +25,12 @@ export function EventFormDialog({ event, onSave, children }) {
     e.preventDefault();
     if (!form.name.trim()) { setError(t("nameRequired")); return; }
     if (!isValidEventRange(form.start, form.end)) { setError(t("dateRangeError")); return; }
-    onSave({ ...form, id: event?.id || `event-${Date.now()}`, name: form.name.trim(), description: form.description.trim(), location: form.location.trim(), organizer: event?.organizer || "demo-user-001", guests: form.guests.map((id) => ({ id, rsvp: "awaiting" })), cover: event?.cover || null, expenses: event?.expenses || [], contributions: event?.contributions || [], tasks: event?.tasks || [], agenda: event?.agenda || [], polls: event?.polls || [], comments: event?.comments || [], photos: event?.photos || [], announcements: event?.announcements || [], coOrganizers: event?.coOrganizers || [], invited: false });
+    const normalizedGuests = form.guests.map((entry) =>
+      typeof entry === "string"
+        ? { id: entry, rsvp: event?.guests?.find((g) => g.id === entry)?.rsvp || "awaiting" }
+        : entry,
+    );
+    onSave({ ...form, id: event?.id || `event-${Date.now()}`, name: form.name.trim(), description: form.description.trim(), location: form.location.trim(), organizer: event?.organizer || "demo-user-001", guests: normalizedGuests, cover: event?.cover || null, expenses: event?.expenses || [], contributions: event?.contributions || [], tasks: event?.tasks || [], agenda: event?.agenda || [], polls: event?.polls || [], comments: event?.comments || [], photos: event?.photos || [], announcements: event?.announcements || [], coOrganizers: event?.coOrganizers || [], invited: event?.invited ?? false });
     setOpen(false); setError("");
   }
   return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) setForm(event ? { ...event } : EMPTY); }}><DialogTrigger asChild>{children || <Button><CalendarPlus aria-hidden="true" className="size-4" />{t("createEvent")}</Button>}</DialogTrigger><DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{t(event ? "editEvent" : "createEvent")}</DialogTitle><DialogDescription>{t("formDescription")}</DialogDescription></DialogHeader><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">

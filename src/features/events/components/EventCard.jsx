@@ -94,17 +94,31 @@ export function EventCard({ event, onOpen, onSave, onDuplicate, onCancel, compac
         <div className="mt-3.5 flex items-center justify-between border-t border-border/70 pt-3">
           <div className="flex -space-x-1.5">
             {event.guests.slice(0, 4).map((guest, idx) => {
-              const person = EVENT_MEMBERS.find((member) => member.id === (typeof guest === "string" ? guest : guest.id));
+              const guestId = typeof guest === "string" ? guest : guest.id;
+              const guestName = (typeof guest === "object" && guest?.name) || "";
+              const person = EVENT_MEMBERS.find((member) => member.id === guestId);
+              const displayName = guestName || person?.name || "";
+              const initials =
+                person?.initials ||
+                (displayName
+                  ? displayName
+                      .trim()
+                      .split(/\s+/)
+                      .map((part) => part[0])
+                      .slice(0, 2)
+                      .join("")
+                      .toUpperCase()
+                  : "FM");
               return (
                 <span
-                  key={person?.id || `guest-${idx}`}
-                  title={person?.name}
+                  key={guestId || `guest-${idx}`}
+                  title={displayName}
                   className="relative flex size-7 items-center justify-center overflow-hidden rounded-full border-2 border-surface bg-primary-soft text-[10px] font-semibold text-primary"
                 >
                   {person?.portrait ? (
-                    <Image src={person.portrait} alt={person.name} fill sizes="28px" className="object-cover" />
+                    <Image src={person.portrait} alt={displayName} fill sizes="28px" className="object-cover" />
                   ) : (
-                    person?.initials || "?"
+                    initials
                   )}
                 </span>
               );

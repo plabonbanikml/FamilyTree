@@ -31,7 +31,7 @@ function extractYoutubeId(raw) {
   return null;
 }
 
-export function LiveRoomStage({ room, onSendMessage }) {
+export function LiveRoomStage({ room, onSendMessage, overlayOpen = false }) {
   const t = useTranslations("Messaging");
 
   const [inVoice, setInVoice] = useState(true);
@@ -122,6 +122,7 @@ export function LiveRoomStage({ room, onSendMessage }) {
                 className="size-9 rounded-xl"
                 onClick={() => setDeafened((v) => !v)}
                 aria-label={t("living.rooms.deafen")}
+                aria-pressed={deafened}
                 title={t("living.rooms.deafen")}
               >
                 {deafened ? (
@@ -164,27 +165,29 @@ export function LiveRoomStage({ room, onSendMessage }) {
       </header>
 
       {/* Main Split: Left Cinema/Voice Stage + Right Live Room Chat */}
-      <div className="grid min-h-[26rem] lg:grid-cols-[minmax(0,1.45fr)_19rem]">
+      <div className="grid min-h-[26rem] xl:grid-cols-[minmax(0,1.45fr)_19rem]">
         {/* Left Stage */}
-        <div className="flex flex-col justify-between gap-4 border-b border-border/80 bg-background/50 p-5 lg:border-b-0 lg:border-r">
+        <div className="flex flex-col justify-between gap-4 border-b border-border/80 bg-background/50 p-5 xl:border-b-0 xl:border-r">
           {room.roomMode === "cinema" ? (
             <div className="space-y-3">
-              <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-black shadow-sm">
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0`}
-                  title={room.name}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="size-full border-0"
-                />
+              <div className="relative z-0 isolate aspect-video w-full overflow-hidden rounded-2xl border border-border bg-black shadow-sm">
+                {!overlayOpen && (
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0`}
+                    title={room.name}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="size-full border-0"
+                  />
+                )}
               </div>
 
-              <form onSubmit={handleLoadVideo} className="flex gap-2">
+              <form onSubmit={handleLoadVideo} className="flex flex-wrap gap-2">
                 <Input
                   value={videoInput}
                   onChange={(e) => setVideoInput(e.target.value)}
                   placeholder={t("living.rooms.youtubePlaceholder")}
-                  className="h-9 flex-1 rounded-xl bg-surface text-caption"
+                  className="h-9 min-w-[140px] flex-1 rounded-xl bg-surface text-caption"
                 />
                 <Button type="submit" size="sm" variant="outline" className="h-9 rounded-xl">
                   <Film aria-hidden="true" className="size-3.5" />
@@ -301,6 +304,7 @@ export function LiveRoomStage({ room, onSendMessage }) {
             <Button
               type="submit"
               size="icon"
+              disabled={!chatDraft.trim()}
               className="size-9 shrink-0 rounded-xl"
               aria-label={t("living.send")}
             >

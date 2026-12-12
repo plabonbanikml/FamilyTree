@@ -39,11 +39,12 @@ export function LoginForm({ demoEnabled }) {
     setLoading(true);
     try {
       const result = await authClient.signIn.email({ email: values.email.trim(), password: values.password });
-      if (result.error?.status === 403) {
-        setPendingEmail(values.email.trim());
-        router.push("/verify-email");
+      if (result.error) {
+        setStatus("error");
       } else {
-        setStatus(result.error ? "error" : "success");
+        setStatus("success");
+        router.push("/dashboard");
+        router.refresh();
       }
       setValues((current) => ({ ...current, password: "" }));
     } catch {

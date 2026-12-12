@@ -34,6 +34,7 @@ export function AddMemberDialog({
   const setOpen = controlledOnOpenChange || setInternalOpen;
 
   const [name, setName] = useState("");
+  const [gender, setGender] = useState("unspecified");
   const [relation, setRelation] = useState(defaultRelation);
   const [birthYear, setBirthYear] = useState("");
   const [isDeceased, setIsDeceased] = useState(false);
@@ -75,6 +76,7 @@ export function AddMemberDialog({
           revision: 0,
           birthYear: Number.isFinite(parsedBirth) ? parsedBirth : undefined,
           deathYear: Number.isFinite(parsedDeath) ? parsedDeath : undefined,
+          gender: gender === "male" || gender === "female" ? gender : undefined,
           biography: biography.trim() || undefined,
           customPhoto: customPhoto || undefined,
         };
@@ -110,8 +112,24 @@ export function AddMemberDialog({
     );
 
     if (ok) {
+      if (space.isDbSpace) {
+        fetch(`/api/family-spaces/${space.id}/people/quick-add`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: trimmedName,
+            gender: gender === "male" || gender === "female" ? gender : null,
+            birthYear: Number.isFinite(parsedBirth) ? parsedBirth : null,
+            deathYear: Number.isFinite(parsedDeath) ? parsedDeath : null,
+            biography: biography.trim() || null,
+            relation: relation !== "none" ? relation : null,
+            targetPersonId: targetPerson?.id || null,
+          }),
+        }).catch(() => {});
+      }
       toast.success(tree("memberAddedToast", { name: trimmedName }));
       setName("");
+      setGender("unspecified");
       setBirthYear("");
       setIsDeceased(false);
       setDeathYear("");
@@ -185,6 +203,27 @@ export function AddMemberDialog({
               </label>
             </div>
           )}
+
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">{tree("genderLabel")}</Label>
+            <div role="group" aria-label={tree("genderLabel")} className="grid grid-cols-3 gap-1.5 rounded-xl bg-secondary-surface/70 p-1">
+              {["male", "female", "unspecified"].map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={gender === opt}
+                  onClick={() => setGender(opt)}
+                  className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
+                    gender === opt
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:bg-white/70 hover:text-foreground"
+                  }`}
+                >
+                  {tree(`genderOptions.${opt}`)}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {targetPerson && (
             <div className="space-y-1.5">

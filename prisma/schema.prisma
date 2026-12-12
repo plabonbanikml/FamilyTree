@@ -63,6 +63,13 @@ enum InvitationStatus {
 enum ChatKind {
   DIRECT
   GROUP
+  ROOM
+}
+
+enum FriendStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }
 
 model User {
@@ -97,6 +104,21 @@ model User {
   chatMemberships      ChatParticipant[]     @relation("ChatMember")
   sentChatMessages     ChatMessage[]         @relation("ChatSender")
   chatSendBucket       ChatSendBucket?
+  organizedEvents      FamilyEvent[]         @relation("EventOrganizer")
+  eventComments        EventComment[]        @relation("EventCommentAuthor")
+  socialPosts          SocialPost[]          @relation("SocialPostAuthor")
+  socialComments       SocialComment[]       @relation("SocialCommentAuthor")
+  socialReactions      SocialReaction[]      @relation("SocialReactionUser")
+  sentFriendRequests   FriendConnection[]    @relation("FriendRequester")
+  recvFriendRequests   FriendConnection[]    @relation("FriendAddressee")
+  emergencyAlerts      EmergencyAlert[]      @relation("EmergencyAuthor")
+  emergencyUpdates     EmergencyUpdate[]     @relation("EmergencyUpdateAuthor")
+  emergencyComments    EmergencyComment[]    @relation("EmergencyCommentAuthor")
+  emergencyBridges     EmergencyBridgeCard[] @relation("BridgeOwner")
+  sentWishes           CelebrationWish[]     @relation("WishSender")
+  careAccessGrants     CareAccessGrant[]     @relation("CaregiverGrants")
+  assignedCareTasks    CareTask[]            @relation("CareTaskAssignee")
+  careOccurrences      CareOccurrence[]      @relation("CareOccurrenceActor")
 }
 
 model UserSettings {
@@ -119,6 +141,9 @@ model UserProfile {
   visibleToFamily Boolean  @default(false)
   showBirthday    Boolean  @default(false)
   showContact     Boolean  @default(false)
+  kycVerified     Boolean  @default(false)
+  trustPoints     Int      @default(30)
+  verifiedTier    String   @default("none") @db.VarChar(16)
   revision        Int      @default(0)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -207,6 +232,14 @@ model FamilySpace {
   auditEvents   AuditEvent[]
   notifications Notification[]
   chats         ChatThread[]
+  events        FamilyEvent[]
+  socialPosts   SocialPost[]
+  emergencies   EmergencyAlert[]
+  bridgeCards   EmergencyBridgeCard[]
+  wishes        CelebrationWish[]
+  careGrants    CareAccessGrant[]
+  careTasks     CareTask[]
+  careRx        CarePrescription[]
 
   @@index([ownerId])
 }
@@ -233,6 +266,7 @@ model Person {
   createdById           String?                @db.VarChar(36)
   uid                   String?                @db.VarChar(64)
   name                  String                 @db.VarChar(120)
+  gender                String?                @db.VarChar(16)
   lang                  String                 @default("en") @db.VarChar(2)
   status                PersonStatus           @default(DRAFT)
   visibility            PersonVisibility       @default(FAMILY)
@@ -379,6 +413,8 @@ model ChatThread {
   spaceId       String            @db.VarChar(36)
   kind          ChatKind
   title         String?           @db.VarChar(80)
+  roomMode      String?           @db.VarChar(16)
+  roomMediaUrl  String?           @db.VarChar(500)
   directKey     String?           @unique @db.Char(64)
   createdById   String?           @db.VarChar(36)
   lastMessageAt DateTime?
@@ -413,9 +449,11 @@ model ChatParticipant {
 model ChatMessage {
   id        String      @id @default(uuid()) @db.VarChar(36)
   threadId  String      @db.VarChar(36)
-  senderId  String      @db.VarChar(36)
-  body      String?     @db.Text
-  createdAt DateTime    @default(now())
+  senderId   String      @db.VarChar(36)
+  kind       String      @default("text") @db.VarChar(16)
+  body       String?     @db.Text
+  isKeepsake Boolean     @default(false)
+  createdAt  DateTime    @default(now())
   editedAt  DateTime?
   deletedAt DateTime?
   thread    ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
@@ -430,4 +468,422 @@ model ChatSendBucket {
   sentCount       Int      @default(0)
   windowStartedAt DateTime @default(now())
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model FamilyEvent {
+  id                String              @id @default(uuid()) @db.VarChar(36)
+  spaceId           String              @db.VarChar(36)
+  organizerId       String              @db.VarChar(36)
+  name              String              @db.VarChar(120)
+  category          String              @default("gathering") @db.VarChar(32)
+  mode              String              @default("simple") @db.VarChar(16)
+  description       String?             @db.Text
+  startAt           DateTime
+  endAt             DateTime
+  location          String?             @db.VarChar(200)
+  allDay            Boolean             @default(false)
+  visibility        String              @default("family") @db.VarChar(24)
+  reminder          String              @default("1day") @db.VarChar(24)
+  recurrence        String              @default("none") @db.VarChar(24)
+  budget            Int                 @default(0)
+  coverUrl          String?             @db.LongText
+  photosJson        Json?
+  agendaJson        Json?
+  announcementsJson Json?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  space             FamilySpace         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  organizer         User                @relation("EventOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  guests            EventGuest[]
+  tasks             EventTask[]
+  expenses          EventExpense[]
+  contributions     EventContribution[]
+  polls             EventPoll[]
+  comments          EventComment[]
+
+  @@index([spaceId, startAt])
+  @@index([organizerId])
+}
+
+model EventGuest {
+  id         String      @id @default(uuid()) @db.VarChar(36)
+  eventId    String      @db.VarChar(36)
+  personId   String?     @db.VarChar(36)
+  userId     String?     @db.VarChar(36)
+  guestName  String      @db.VarChar(120)
+  rsvp       String      @default("awaiting") @db.VarChar(16)
+  partySize  Int         @default(1)
+  updatedAt  DateTime    @updatedAt
+  event      FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, rsvp])
+}
+
+model EventTask {
+  id           String      @id @default(uuid()) @db.VarChar(36)
+  eventId      String      @db.VarChar(36)
+  title        String      @db.VarChar(200)
+  assigneeName String      @db.VarChar(120)
+  dueDate      String?     @db.VarChar(16)
+  priority     String      @default("medium") @db.VarChar(16)
+  done         Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  event        FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model EventExpense {
+  id         String      @id @default(uuid()) @db.VarChar(36)
+  eventId    String      @db.VarChar(36)
+  name       String      @db.VarChar(160)
+  category   String      @default("other") @db.VarChar(32)
+  amount     Int
+  paidByName String      @db.VarChar(120)
+  status     String      @default("pending") @db.VarChar(16)
+  createdAt  DateTime    @default(now())
+  event      FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model EventContribution {
+  id         String      @id @default(uuid()) @db.VarChar(36)
+  eventId    String      @db.VarChar(36)
+  memberName String      @db.VarChar(120)
+  amount     Int
+  status     String      @default("pending") @db.VarChar(16)
+  createdAt  DateTime    @default(now())
+  event      FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model EventPoll {
+  id           String      @id @default(uuid()) @db.VarChar(36)
+  eventId      String      @db.VarChar(36)
+  question     String      @db.VarChar(240)
+  optionsJson  Json
+  voterIdsJson Json
+  closed       Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  event        FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model EventComment {
+  id        String      @id @default(uuid()) @db.VarChar(36)
+  eventId   String      @db.VarChar(36)
+  authorId  String      @db.VarChar(36)
+  text      String      @db.Text
+  createdAt DateTime    @default(now())
+  event     FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  author    User        @relation("EventCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
+}
+
+model SocialPost {
+  id         String           @id @default(uuid()) @db.VarChar(36)
+  spaceId    String           @db.VarChar(36)
+  authorId   String           @db.VarChar(36)
+  content          String           @db.Text
+  imageUrl         String?          @db.LongText
+  category         String           @default("family") @db.VarChar(32)
+  visibility       String           @default("family") @db.VarChar(24)
+  sharedToProfile  Boolean          @default(false)
+  sharedFromPostId String?          @db.VarChar(36)
+  createdAt        DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  space      FamilySpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  author     User             @relation("SocialPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  comments   SocialComment[]
+  reactions  SocialReaction[]
+
+  @@index([spaceId, createdAt])
+  @@index([authorId])
+}
+
+model SocialComment {
+  id        String     @id @default(uuid()) @db.VarChar(36)
+  postId    String     @db.VarChar(36)
+  authorId  String     @db.VarChar(36)
+  text      String     @db.Text
+  createdAt DateTime   @default(now())
+  post      SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User       @relation("SocialCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model SocialReaction {
+  id        String     @id @default(uuid()) @db.VarChar(36)
+  postId    String     @db.VarChar(36)
+  userId    String     @db.VarChar(36)
+  kind      String     @default("heart") @db.VarChar(16)
+  createdAt DateTime   @default(now())
+  post      SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User       @relation("SocialReactionUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model FriendConnection {
+  id          String       @id @default(uuid()) @db.VarChar(36)
+  requesterId String       @db.VarChar(36)
+  addresseeId String       @db.VarChar(36)
+  status      FriendStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  requester   User         @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User         @relation("FriendAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+}
+
+model EmergencyAlert {
+  id                 String                       @id @default(uuid()) @db.VarChar(36)
+  spaceId            String                       @db.VarChar(36)
+  authorId           String                       @db.VarChar(36)
+  affectedMemberName String?                      @db.VarChar(120)
+  title              String                       @db.VarChar(180)
+  category           String                       @default("hospital") @db.VarChar(32)
+  priority           String                       @default("urgent") @db.VarChar(16)
+  lifecycle          String                       @default("active") @db.VarChar(16)
+  visibility         String                       @default("family") @db.VarChar(24)
+  urgencyScore       Int                          @default(10)
+  description        String                       @db.Text
+  resolutionSummary  String?                      @db.Text
+  location           String?                      @db.VarChar(200)
+  bloodGroup         String?                      @db.VarChar(12)
+  contactPhone       String?                      @db.VarChar(40)
+  coordinatorsJson   Json?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  space              FamilySpace                  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  author             User                         @relation("EmergencyAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  tasks              EmergencyTask[]
+  slots              EmergencySlot[]
+  updates            EmergencyUpdate[]
+  comments           EmergencyComment[]
+  assignmentRequests EmergencyAssignmentRequest[]
+
+  @@index([spaceId, lifecycle, createdAt])
+}
+
+model EmergencySlot {
+  id             String         @id @default(uuid()) @db.VarChar(36)
+  alertId        String         @db.VarChar(36)
+  title          String         @db.VarChar(160)
+  startAt        DateTime
+  endAt          DateTime
+  location       String?        @db.VarChar(200)
+  instructions   String?        @db.Text
+  capacity       Int            @default(1)
+  status         String         @default("open") @db.VarChar(16)
+  volunteersJson Json?
+  createdAt      DateTime       @default(now())
+  alert          EmergencyAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@index([alertId, startAt])
+}
+
+model EmergencyUpdate {
+  id        String         @id @default(uuid()) @db.VarChar(36)
+  alertId   String         @db.VarChar(36)
+  authorId  String         @db.VarChar(36)
+  text      String         @db.Text
+  createdAt DateTime       @default(now())
+  alert     EmergencyAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  author    User           @relation("EmergencyUpdateAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([alertId, createdAt])
+}
+
+model EmergencyComment {
+  id        String         @id @default(uuid()) @db.VarChar(36)
+  alertId   String         @db.VarChar(36)
+  authorId  String         @db.VarChar(36)
+  text      String         @db.Text
+  createdAt DateTime       @default(now())
+  alert     EmergencyAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  author    User           @relation("EmergencyCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([alertId, createdAt])
+}
+
+model EmergencyAssignmentRequest {
+  id         String         @id @default(uuid()) @db.VarChar(36)
+  alertId    String         @db.VarChar(36)
+  itemId     String         @db.VarChar(36)
+  kind       String         @db.VarChar(16)
+  targetName String         @db.VarChar(120)
+  status     String         @default("pending") @db.VarChar(16)
+  createdAt  DateTime       @default(now())
+  alert      EmergencyAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@index([alertId, status])
+}
+
+model EmergencyTask {
+  id            String         @id @default(uuid()) @db.VarChar(36)
+  alertId       String         @db.VarChar(36)
+  title         String         @db.VarChar(160)
+  status        String         @default("open") @db.VarChar(16)
+  volunteerId   String?        @db.VarChar(36)
+  volunteerName String?        @db.VarChar(120)
+  createdAt     DateTime       @default(now())
+  alert         EmergencyAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@index([alertId])
+}
+
+model EmergencyBridgeCard {
+  id                    String               @id @default(uuid()) @db.VarChar(36)
+  spaceId               String               @db.VarChar(36)
+  ownerUserId           String               @db.VarChar(36)
+  personName            String               @db.VarChar(120)
+  relationLabel         String               @default("Self") @db.VarChar(60)
+  age                   Int?
+  token                 String               @unique @db.VarChar(64)
+  active                Boolean              @default(true)
+  aiPhotoIdEnabled      Boolean              @default(false)
+  aiPhotoIdConsentDate  String?              @db.VarChar(20)
+  bloodGroup            String?              @db.VarChar(12)
+  allergies             String?              @db.VarChar(300)
+  conditions            String?              @db.VarChar(300)
+  medications           String?              @db.VarChar(300)
+  medicalNotes          String?              @db.Text
+  emergencyContactName  String               @db.VarChar(120)
+  emergencyContactPhone String               @db.VarChar(40)
+  contactsJson          Json?
+  visibilityJson        Json?
+  automationJson        Json?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  space                 FamilySpace          @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  owner                 User                 @relation("BridgeOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  logs                  EmergencyBridgeLog[]
+
+  @@index([spaceId])
+  @@index([ownerUserId])
+}
+
+model EmergencyBridgeLog {
+  id             String              @id @default(uuid()) @db.VarChar(36)
+  cardId         String              @db.VarChar(36)
+  eventType      String              @db.VarChar(40)
+  source         String              @default("qr_scan") @db.VarChar(24)
+  situation      String?             @db.VarChar(160)
+  locationLabel  String?             @db.VarChar(200)
+  latitude       Float?
+  longitude      Float?
+  accuracyMeters Float?
+  mapsUrl        String?             @db.VarChar(240)
+  notified       Boolean             @default(true)
+  channelsJson   Json?
+  responderNote  String?             @db.VarChar(300)
+  createdAt      DateTime            @default(now())
+  card           EmergencyBridgeCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, createdAt])
+}
+
+model CelebrationWish {
+  id             String      @id @default(uuid()) @db.VarChar(36)
+  spaceId        String      @db.VarChar(36)
+  fromUserId     String      @db.VarChar(36)
+  targetPersonId String?     @db.VarChar(36)
+  targetName     String      @db.VarChar(120)
+  kind           String      @default("birthday") @db.VarChar(24)
+  message        String      @db.Text
+  createdAt      DateTime    @default(now())
+  space          FamilySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  fromUser       User        @relation("WishSender", fields: [fromUserId], references: [id], onDelete: Cascade)
+
+  @@index([spaceId, createdAt])
+}
+
+model CareAccessGrant {
+  id                String      @id @default(uuid()) @db.VarChar(36)
+  spaceId           String      @db.VarChar(36)
+  caregiverId       String      @db.VarChar(36)
+  recipientPersonId String?     @db.VarChar(36)
+  recipientName     String      @db.VarChar(120)
+  categoriesJson    Json
+  status            String      @default("pending") @db.VarChar(20)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  space             FamilySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  caregiver         User        @relation("CaregiverGrants", fields: [caregiverId], references: [id], onDelete: Cascade)
+
+  @@index([spaceId, status])
+  @@index([caregiverId])
+}
+
+model CarePrescription {
+  id                String      @id @default(uuid()) @db.VarChar(36)
+  spaceId           String      @db.VarChar(36)
+  recipientPersonId String?     @db.VarChar(36)
+  recipientName     String      @db.VarChar(120)
+  medicine          String      @db.VarChar(200)
+  medicinesJson     Json?
+  doctor            String?     @db.VarChar(120)
+  prescribedDate    String      @db.VarChar(20)
+  notes             String?     @db.Text
+  fileName          String?     @db.VarChar(200)
+  fileUrl           String?     @db.VarChar(300)
+  sharedWithJson    Json?
+  reviewRequired    Boolean     @default(false)
+  createdAt         DateTime    @default(now())
+  space             FamilySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  tasks             CareTask[]
+
+  @@index([spaceId, createdAt])
+}
+
+model CareTask {
+  id                String            @id @default(uuid()) @db.VarChar(36)
+  spaceId           String            @db.VarChar(36)
+  recipientPersonId String?           @db.VarChar(36)
+  recipientName     String            @db.VarChar(120)
+  title             String            @db.VarChar(160)
+  category          String            @default("daily") @db.VarChar(32)
+  instructions      String?           @db.Text
+  startDate         String            @db.VarChar(20)
+  endDate           String            @db.VarChar(20)
+  timesJson         Json
+  recurrence        String            @default("daily") @db.VarChar(20)
+  weekdaysJson      Json?
+  assignedToUserId  String?           @db.VarChar(36)
+  reminder          String            @default("atTime") @db.VarChar(20)
+  prescriptionId    String?           @db.VarChar(36)
+  reviewRequired    Boolean           @default(false)
+  cancelled         Boolean           @default(false)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  space             FamilySpace       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  assignedTo        User?             @relation("CareTaskAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  prescription      CarePrescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
+  occurrences       CareOccurrence[]
+
+  @@index([spaceId, cancelled])
+  @@index([assignedToUserId])
+}
+
+model CareOccurrence {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  taskId      String   @db.VarChar(36)
+  date        String   @db.VarChar(20)
+  time        String   @db.VarChar(10)
+  status      String   @db.VarChar(24)
+  actorUserId String?  @db.VarChar(36)
+  confirmedAt DateTime @default(now())
+  task        CareTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actor       User?    @relation("CareOccurrenceActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([taskId, date, time])
+  @@index([taskId, confirmedAt])
 }

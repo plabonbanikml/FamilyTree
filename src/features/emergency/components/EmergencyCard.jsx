@@ -329,22 +329,24 @@ export function EmergencyCard({
             {t(`categories.${emergency.category}`)}
           </span>
 
-          <Button
-            type="button"
-            size="sm"
-            variant={helping ? "secondary" : "default"}
-            onClick={handleHelpClick}
-            className={`mt-1 h-9 w-full rounded-xl font-semibold ${
-              helping ? "bg-success-soft text-success hover:bg-success-soft" : ""
-            }`}
-          >
-            {helping ? (
-              <Check aria-hidden="true" className="size-4" />
-            ) : (
-              <PrimaryIcon aria-hidden="true" className="size-4" />
-            )}
-            {helping ? t("cardUi.helping") : primaryCtaLabel}
-          </Button>
+          {emergency.lifecycle === "active" && (
+            <Button
+              type="button"
+              size="sm"
+              variant={helping ? "secondary" : "default"}
+              onClick={handleHelpClick}
+              className={`mt-1 h-9 w-full rounded-xl font-semibold ${
+                helping ? "bg-success-soft text-success hover:bg-success-soft" : ""
+              }`}
+            >
+              {helping ? (
+                <Check aria-hidden="true" className="size-4" />
+              ) : (
+                <PrimaryIcon aria-hidden="true" className="size-4" />
+              )}
+              {helping ? t("cardUi.helping") : primaryCtaLabel}
+            </Button>
+          )}
 
           <Button
             type="button"

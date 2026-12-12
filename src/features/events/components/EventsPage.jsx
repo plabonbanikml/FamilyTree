@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   ArrowRight,
@@ -32,12 +32,43 @@ export function EventsPage() {
   const t = useTranslations("Events");
   const locale = useLocale();
   const [events, setEvents] = useState(INITIAL_EVENTS);
+  const [dbMode, setDbMode] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState("demo-user-001");
   const [selectedId, setSelectedId] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/events")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || !Array.isArray(data.events)) return;
+        if (data.currentUserId) setCurrentUserId(data.currentUserId);
+        const mapped = data.events.map((ev) => ({
+          ...ev,
+          organizer: ev.organizerId || "demo-user-001",
+          cover: ev.category === "birthday" ? "/images/editorial/birthday-candles.jpg" : "/images/editorial/multigen-garden.avif",
+          guests: (ev.guests || []).map((g) => ({ id: g.userId || g.personId || g.id, name: g.name, rsvp: g.rsvp })),
+          coOrganizers: [],
+          photos: [],
+          invited: false,
+        }));
+        setEvents(mapped);
+        setDbMode(true);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [section, setSection] = useState("upcoming");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [view, setView] = useState("month");
   const [month, setMonth] = useState(INITIAL_MONTH);
+  const [weekStart, setWeekStart] = useState(() => {
+    const d = new Date(EVENT_REFERENCE_DATE);
+    d.setDate(d.getDate() - d.getDay());
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
 
   const now = EVENT_REFERENCE_DATE;
   const selectedEvent = events.find((event) => event.id === selectedId);
@@ -57,7 +88,7 @@ export function EventsPage() {
               : section === "invitations"
                 ? event.invited && !isPast
                 : section === "mine"
-                  ? event.organizer === "demo-user-001" && !isPast
+                  ? (event.organizer === currentUserId || event.organizer === "demo-user-001") && !isPast
                   : !isPast;
           return (
             matchesSection &&
@@ -68,15 +99,42 @@ export function EventsPage() {
         .sort((a, b) =>
           section === "past" ? new Date(b.start) - new Date(a.start) : new Date(a.start) - new Date(b.start),
         ),
-    [events, section, category, query, now],
+    [events, section, category, query, now, currentUserId],
   );
 
   function saveEvent(event) {
+    const isEdit = events.some((item) => item.id === event.id);
     setEvents((current) =>
-      current.some((item) => item.id === event.id)
-        ? current.map((item) => (item.id === event.id ? event : item))
-        : [event, ...current],
+      isEdit ? current.map((item) => (item.id === event.id ? event : item)) : [event, ...current],
     );
+    if (dbMode) {
+      if (isEdit) {
+        fetch(`/api/events/${encodeURIComponent(event.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(event),
+        }).catch(() => {});
+      } else {
+        fetch("/api/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(event),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data?.event?.id) {
+              setEvents((current) =>
+                current.map((item) =>
+                  item.id === event.id
+                    ? { ...item, id: data.event.id, organizer: data.event.organizerId }
+                    : item,
+                ),
+              );
+            }
+          })
+          .catch(() => {});
+      }
+    }
     toast.success(t("eventSavedNotice"));
   }
 
@@ -87,6 +145,9 @@ export function EventsPage() {
   function cancelEvent(id) {
     setEvents((current) => current.filter((event) => event.id !== id));
     setSelectedId(null);
+    if (dbMode) {
+      fetch(`/api/events/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+    }
     toast.success(t("eventCancelledNotice"));
   }
 
@@ -151,6 +212,10 @@ export function EventsPage() {
   }
 
   const monthTitle = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  const weekTitle = `${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(weekStart)} – ${new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric" }).format(weekEnd)}`;
+  const calendarHeaderTitle = view === "week" ? weekTitle : monthTitle;
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const calendarEvents = events.filter((event) => {
@@ -160,17 +225,31 @@ export function EventsPage() {
   const days =
     view === "week"
       ? Array.from({ length: 7 }, (_, index) => {
-          const date = new Date(month);
+          const date = new Date(weekStart);
           date.setDate(date.getDate() + index);
           return date;
         })
       : Array.from({ length: daysInMonth }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index + 1));
+
+  function stepCalendar(delta) {
+    if (view === "week") {
+      setWeekStart((current) => {
+        const next = new Date(current);
+        next.setDate(next.getDate() + delta * 7);
+        return next;
+      });
+      return;
+    }
+    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1));
+  }
 
   if (selectedEvent) {
     return (
       <EventWorkspace
         event={selectedEvent}
         locale={locale}
+        currentUserId={currentUserId}
+        referenceDate={now}
         onClose={() => setSelectedId(null)}
         onChange={changeEvent}
         onCancel={cancelEvent}
@@ -184,22 +263,7 @@ export function EventsPage() {
 
   return (
     <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-4 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {["upcoming", "invitations", "mine", "past"].map((key) => (
-            <Button
-              key={key}
-              type="button"
-              size="sm"
-              variant={section === key ? "default" : "outline"}
-              aria-pressed={section === key}
-              onClick={() => setSection(key)}
-              className="h-8 rounded-full px-3.5 text-xs"
-            >
-              {t(`sections.${key}`)}
-            </Button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <EventFormDialog onSave={saveEvent} />
       </div>
 
@@ -264,17 +328,17 @@ export function EventsPage() {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t("previousMonth")}
-                  onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                  onClick={() => stepCalendar(-1)}
                 >
                   <ChevronLeft aria-hidden="true" className="size-4" />
                 </Button>
-                <h2 className="min-w-36 text-center text-sm font-bold text-foreground">{monthTitle}</h2>
+                <h2 className="min-w-40 text-center text-sm font-bold text-foreground">{calendarHeaderTitle}</h2>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t("nextMonth")}
-                  onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                  onClick={() => stepCalendar(1)}
                 >
                   <ChevronRight aria-hidden="true" className="size-4" />
                 </Button>
@@ -335,18 +399,41 @@ export function EventsPage() {
                       <div key={`blank-${index}`} className="min-h-20 border-b border-r border-border/50 bg-secondary-surface/25 sm:min-h-24" />
                     ))}
                   {days.map((day) => {
-                    const dayEvents = calendarEvents.filter((event) => new Date(event.start).getDate() === day.getDate());
+                    const dayEvents = events.filter((event) => {
+                      const d = new Date(event.start);
+                      return (
+                        d.getFullYear() === day.getFullYear() &&
+                        d.getMonth() === day.getMonth() &&
+                        d.getDate() === day.getDate()
+                      );
+                    });
                     return (
                       <div
                         key={day.toISOString()}
-                        className={`min-h-20 border-b border-r border-border/50 p-1.5 sm:min-h-24 sm:p-2 ${
+                        className={`min-h-16 border-b border-r border-border/50 p-1.5 sm:min-h-24 sm:p-2 ${
                           dayEvents.length ? "bg-primary-soft/25" : ""
                         }`}
                       >
                         <span className="text-xs font-medium text-muted-foreground">
                           {new Intl.DateTimeFormat(locale, { day: "numeric" }).format(day)}
                         </span>
-                        <div className="mt-1 space-y-1">
+                        {/* Mobile compact dot indicator (tappable) */}
+                        {dayEvents.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1 sm:hidden">
+                            {dayEvents.slice(0, 3).map((event) => (
+                              <button
+                                key={event.id}
+                                type="button"
+                                onClick={() => setSelectedId(event.id)}
+                                aria-label={event.name}
+                                title={event.name}
+                                className="size-2.5 rounded-full bg-primary shadow-2xs"
+                              />
+                            ))}
+                          </div>
+                        )}
+                        {/* Desktop readable event pills */}
+                        <div className="mt-1 hidden space-y-1 sm:block">
                           {dayEvents.slice(0, 2).map((event) => (
                             <button
                               key={event.id}
@@ -400,8 +487,8 @@ export function EventsPage() {
                   />
                 </label>
                 <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger className="h-8 w-36 rounded-full bg-surface text-xs">
-                    <ListFilter aria-hidden="true" className="size-3.5" />
+                  <SelectTrigger className="h-8 w-44 rounded-full bg-surface text-xs">
+                    <ListFilter aria-hidden="true" className="size-3.5 shrink-0" />
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

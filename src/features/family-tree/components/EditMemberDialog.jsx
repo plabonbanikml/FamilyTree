@@ -8,11 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { inferGender } from "@/features/family-tree/utils/relationshipCalculator";
 
 export function EditMemberDialog({ member, onSave, onClose }) {
   const t = useTranslations("FamilyWorkspace");
   const tree = useTranslations("FamilyTree");
   const [name, setName] = useState(member?.name || "");
+  const [gender, setGender] = useState(() => member?.gender || inferGender(member) || "unspecified");
   const [birthYear, setBirthYear] = useState(member?.birthYear ? String(member.birthYear) : "");
   const [isDeceased, setIsDeceased] = useState(Boolean(member?.deathYear));
   const [deathYear, setDeathYear] = useState(member?.deathYear ? String(member.deathYear) : "");
@@ -21,6 +23,7 @@ export function EditMemberDialog({ member, onSave, onClose }) {
   function handleSubmit(event) {
     event.preventDefault();
     const details = {
+      gender: gender === "male" || gender === "female" ? gender : undefined,
       birthYear: birthYear ? Number(birthYear) : undefined,
       deathYear: isDeceased && deathYear ? Number(deathYear) : undefined,
       biography: biography.trim() || undefined,
@@ -47,6 +50,27 @@ export function EditMemberDialog({ member, onSave, onClose }) {
                 onChange={(event) => setName(event.target.value)}
                 className="rounded-xl"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">{tree("genderLabel")}</Label>
+              <div role="group" aria-label={tree("genderLabel")} className="grid grid-cols-3 gap-1.5 rounded-xl bg-secondary-surface/70 p-1">
+                {["male", "female", "unspecified"].map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    aria-pressed={gender === opt}
+                    onClick={() => setGender(opt)}
+                    className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
+                      gender === opt
+                        ? "bg-primary text-primary-foreground shadow-2xs"
+                        : "text-muted-foreground hover:bg-white/70 hover:text-foreground"
+                    }`}
+                  >
+                    {tree(`genderOptions.${opt}`)}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

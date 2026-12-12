@@ -13,7 +13,7 @@ const TO_DB_TYPE = {
 const FROM_DB_TYPE = Object.fromEntries(Object.entries(TO_DB_TYPE).map(([key, value]) => [value, key]));
 
 function safePerson(person) {
-  return { id: person.id, uid: person.uid || "", name: person.name, lang: person.lang,
+  return { id: person.id, uid: person.uid || "", name: person.name, gender: person.gender || undefined, lang: person.lang,
     accountId: person.linkedUserId, linked: Boolean(person.linkedUserId), draft: person.status === "DRAFT", revision: person.revision,
     birthYear: person.birthYear, deathYear: person.deathYear, biography: person.biography, visibility: person.visibility };
 }
@@ -30,7 +30,7 @@ function publicPerson(person, userId, canReview) {
   return { ...safePerson(person), accountId: canReview || person.linkedUserId === userId ? person.linkedUserId : null };
 }
 
-const PERSON_SELECT = { id: true, uid: true, name: true, lang: true, status: true, revision: true, linkedUserId: true, birthYear: true, deathYear: true, biography: true, visibility: true };
+const PERSON_SELECT = { id: true, uid: true, name: true, gender: true, lang: true, status: true, revision: true, linkedUserId: true, birthYear: true, deathYear: true, biography: true, visibility: true };
 const EDGE_SELECT = { id: true, fromPersonId: true, toPersonId: true, type: true };
 
 async function graphForValidation(db, spaceId) {

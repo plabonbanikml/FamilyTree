@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -228,6 +228,7 @@ export function MessagingPage() {
 
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
+  const chatStageRef = useRef(null);
 
   const peopleThreads = useMemo(() => {
     const q = peopleQuery.trim().toLowerCase();
@@ -271,6 +272,9 @@ export function MessagingPage() {
     setThreads((all) =>
       all.map((item) => (item.id === id ? { ...item, unread: 0 } : item))
     );
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      chatStageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   function appendMessage(message) {
@@ -286,6 +290,7 @@ export function MessagingPage() {
   function handleSendText(event) {
     event.preventDefault();
     if (!draft.trim()) return;
+    setShowKeepsakesOnly(false);
     appendMessage({
       id: makeId("msg"),
       type: "text",
@@ -311,6 +316,7 @@ export function MessagingPage() {
   }
 
   function handleSendQuickGesture(kind) {
+    setShowKeepsakesOnly(false);
     appendMessage({
       id: makeId("bless"),
       type: "blessing",
@@ -414,13 +420,13 @@ export function MessagingPage() {
   }
 
   return (
-    <main id="main-content" className="mx-auto max-w-6xl space-y-5 pb-10">
+    <main id="main-content" className="mx-auto min-w-0 max-w-6xl space-y-5 pb-10">
       <h1 className="sr-only">{t("title")}</h1>
 
       {/* 1. TOP STRIP: Live Rooms Box (+Rooms) & Groups Box (+Groups) */}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
         {/* BOX 1: LIVE ROOMS (Cinema & Voice — Discord-style) */}
-        <section className="rounded-2xl border border-emerald-500/25 bg-surface p-4 shadow-xs">
+        <section className="min-w-0 rounded-2xl border border-emerald-500/25 bg-surface p-4 shadow-xs">
           <div className="flex items-center justify-between gap-2 pb-3">
             <span className="flex items-center gap-1.5 text-caption font-semibold text-foreground">
               <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
@@ -437,6 +443,7 @@ export function MessagingPage() {
                 type="button"
                 size="sm"
                 variant="outline"
+                aria-label={t("living.rooms.createTitle")}
                 className="h-7 rounded-full border-emerald-600/30 bg-emerald-500/10 px-2.5 text-timestamp font-semibold text-emerald-700 hover:bg-emerald-600 hover:text-white dark:text-emerald-400"
                 onClick={() => setRoomDialogOpen(true)}
               >
@@ -485,7 +492,7 @@ export function MessagingPage() {
         </section>
 
         {/* BOX 2: GROUPS (Family & Friends Group Chats) */}
-        <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+        <section className="min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-xs">
           <div className="flex items-center justify-between gap-2 pb-3">
             <span className="flex items-center gap-1.5 text-caption font-semibold text-foreground">
               <Users aria-hidden="true" className="size-3.5 text-primary" />
@@ -502,6 +509,7 @@ export function MessagingPage() {
                 type="button"
                 size="sm"
                 variant="outline"
+                aria-label={t("living.groupsCreate.title")}
                 className="h-7 rounded-full px-2.5 text-timestamp font-semibold"
                 onClick={() => setGroupDialogOpen(true)}
               >
@@ -555,12 +563,13 @@ export function MessagingPage() {
       </div>
 
       {/* 2. MAIN SPLIT: Left Chat / Live Room Stage + Right Scalable Chat Profiles Sidebar */}
-      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="min-w-0">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div ref={chatStageRef} className="min-w-0 scroll-mt-20">
           {activeThread.isRoom ? (
             <LiveRoomStage
               key={activeThread.id}
               room={activeThread}
+              overlayOpen={roomDialogOpen || groupDialogOpen}
               onSendMessage={handleSendRoomMessage}
             />
           ) : (
@@ -638,7 +647,7 @@ export function MessagingPage() {
                     className={`flex ${mine ? "justify-end" : "justify-start"}`}
                   >
                     <article
-                      className={`group max-w-lg rounded-2xl border px-4 py-3 shadow-[0_1px_2px_rgba(38,33,42,0.04)] ${
+                      className={`group max-w-full rounded-2xl border px-4 py-3 shadow-[0_1px_2px_rgba(38,33,42,0.04)] sm:max-w-lg ${
                         mine
                           ? "border-primary/20 bg-primary-soft/65 text-foreground"
                           : "border-border bg-surface text-foreground"
@@ -662,7 +671,7 @@ export function MessagingPage() {
                           className={`inline-flex items-center gap-1 text-[0.7rem] font-medium transition-opacity ${
                             msg.keepsake
                               ? "text-brand-accent-foreground opacity-100"
-                              : "text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                              : "text-muted-foreground opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                           }`}
                         >
                           {msg.keepsake ? (
@@ -721,6 +730,7 @@ export function MessagingPage() {
               <Button
                 type="submit"
                 size="icon"
+                disabled={!draft.trim()}
                 className="size-11 shrink-0 rounded-xl"
                 aria-label={t("living.send")}
               >
@@ -733,7 +743,7 @@ export function MessagingPage() {
         </div>
 
         {/* RIGHT SIDEBAR: Scalable Scrollable Chat Profiles (Everyone · Family · Friends + Search) */}
-        <aside className="flex max-h-[34rem] flex-col rounded-2xl border border-border bg-surface p-4 shadow-xs lg:sticky lg:top-20">
+        <aside className="flex min-w-0 max-h-[34rem] flex-col rounded-2xl border border-border bg-surface p-4 shadow-xs lg:sticky lg:top-20">
           <div className="flex flex-wrap items-center gap-1 pb-2.5">
             {["all", "family", "friends"].map((key) => (
               <Button
@@ -757,54 +767,64 @@ export function MessagingPage() {
             <Input
               value={peopleQuery}
               onChange={(e) => setPeopleQuery(e.target.value)}
-              placeholder={t("search")}
-              aria-label={t("search")}
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchConversations")}
               className="h-8 rounded-full bg-secondary-surface/80 pl-8 text-timestamp"
             />
           </label>
 
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
-            {peopleThreads.map((person) => {
-              const active = person.id === activeThread.id;
-              const lastMsg = person.messages.at(-1);
-              return (
-                <button
-                  key={person.id}
-                  type="button"
-                  onClick={() => selectThread(person.id)}
-                  className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors ${
-                    active
-                      ? "border-primary/40 bg-primary-soft/75 shadow-xs"
-                      : "border-transparent hover:bg-secondary-surface/75"
-                  }`}
-                >
-                  <div className="relative size-10 shrink-0 overflow-hidden rounded-full border border-border">
-                    <Image
-                      src={person.avatar}
-                      alt={person.name}
-                      fill
-                      sizes="40px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="truncate text-caption font-semibold text-foreground">
-                        {person.name}
-                      </p>
-                      {person.unread > 0 && (
-                        <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-[#c49a6c] text-[0.6rem] font-bold text-white">
-                          {person.unread}
-                        </span>
-                      )}
+            {peopleThreads.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border/80 bg-background/50 p-4 text-center text-timestamp text-muted-foreground">
+                {t("noMatches")}
+              </p>
+            ) : (
+              peopleThreads.map((person) => {
+                const active = person.id === activeThread.id;
+                const lastMsg = person.messages.at(-1);
+                const previewText =
+                  lastMsg?.type === "blessing"
+                    ? t(`living.gestures.${lastMsg.kind}Line`, { sender: lastMsg.sender })
+                    : lastMsg?.body || t(person.relationKey);
+                return (
+                  <button
+                    key={person.id}
+                    type="button"
+                    onClick={() => selectThread(person.id)}
+                    className={`flex w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                      active
+                        ? "border-primary/40 bg-primary-soft/75 shadow-xs"
+                        : "border-transparent hover:bg-secondary-surface/75"
+                    }`}
+                  >
+                    <div className="relative size-10 shrink-0 overflow-hidden rounded-full border border-border">
+                      <Image
+                        src={person.avatar}
+                        alt={person.name}
+                        fill
+                        sizes="40px"
+                        className="object-cover"
+                      />
                     </div>
-                    <p className="truncate text-[0.7rem] text-muted-foreground">
-                      {lastMsg?.body || t(person.relationKey)}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="truncate text-caption font-semibold text-foreground">
+                          {person.name}
+                        </p>
+                        {person.unread > 0 && (
+                          <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-[#c49a6c] text-[0.6rem] font-bold text-white">
+                            {person.unread}
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-[0.7rem] text-muted-foreground">
+                        {previewText}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
           </div>
         </aside>
       </div>

@@ -3,8 +3,6 @@ import { getTranslations } from "next-intl/server";
 import { APP_NAVIGATION } from "@/config/navigation";
 import { ModulePlaceholder } from "@/features/dashboard/components/ModulePlaceholder";
 import { MessagingPage } from "@/features/messaging/components/MessagingPage";
-import { RealMessagingPage } from "@/features/messaging/components/RealMessagingPage";
-import { MessagingSignIn } from "@/features/messaging/components/MessagingSignIn";
 import { EventsPage } from "@/features/events/components/EventsPage";
 import { FamilyCarePage } from "@/features/family-care/components/FamilyCarePage";
 import { EmergencyFeedPage } from "@/features/emergency/components/EmergencyFeedPage";
@@ -16,15 +14,9 @@ import { FriendsPage } from "@/features/friends/components/FriendsPage";
 import { RoomsDirectoryPage } from "@/features/messaging/components/RoomsDirectoryPage";
 import { GroupsDirectoryPage } from "@/features/messaging/components/GroupsDirectoryPage";
 import { ProfilePage } from "@/features/profile/components/ProfilePage";
-import { RealProfilePage } from "@/features/profile/components/RealProfilePage";
-import { ProfileSignIn } from "@/features/profile/components/ProfileSignIn";
-import { RealSettingsPage } from "@/features/settings/components/RealSettingsPage";
-import { SettingsSignIn } from "@/features/settings/components/SettingsSignIn";
-import { getCurrentUserId } from "@/features/auth/server/currentUser";
-
-// Profile content depends on the verified request session.
-export const instant = false;
 import { SettingsPage } from "@/features/settings/components/SettingsPage";
+
+export const instant = false;
 
 const EXTRA_MODULES = [
   { key: "profile", href: "/profile" },
@@ -81,14 +73,7 @@ export async function generateMetadata({ params }) {
 
 export default async function Page({ params, searchParams }) {
   const { module } = await params;
-  const allowPreviewFallback = process.env.NODE_ENV !== "production";
-  if (module === "messages") {
-    const query = await searchParams;
-    if (allowPreviewFallback && query.demo === "1") return <MessagingPage />;
-    const userId = await getCurrentUserId();
-    if (userId) return <RealMessagingPage currentUserId={userId} />;
-    return allowPreviewFallback ? <MessagingPage /> : <MessagingSignIn />;
-  }
+  if (module === "messages") return <MessagingPage />;
   if (module === "events") return <EventsPage />;
   if (module === "family-care") return <FamilyCarePage />;
   if (module === "emergency") return <EmergencyFeedPage />;
@@ -101,23 +86,13 @@ export default async function Page({ params, searchParams }) {
   if (module === "groups") return <GroupsDirectoryPage />;
   if (module === "profile") {
     const query = await searchParams;
-    if (allowPreviewFallback && query.demo === "1") return <ProfilePage initialMember={query.member} />;
-    const userId = await getCurrentUserId();
-    if (userId) return <RealProfilePage initialMember={query.member} />;
-    return allowPreviewFallback ? <ProfilePage initialMember={query.member} /> : <ProfileSignIn />;
+    return <ProfilePage initialMember={query.member} />;
   }
   if (module === "settings" || module === "privacy-security") {
-    const query = await searchParams;
     const initial = module === "privacy-security" ? "privacy" : "account";
-    if (allowPreviewFallback && query.demo === "1") return <SettingsPage initial={initial} />;
-    const userId = await getCurrentUserId();
-    if (userId) return <RealSettingsPage initial={initial} />;
-    return allowPreviewFallback ? <SettingsPage initial={initial} /> : <SettingsSignIn />;
+    return <SettingsPage initial={initial} />;
   }
   const item = [...APP_NAVIGATION, ...EXTRA_MODULES].find((entry) => entry.href === `/${module}`);
   if (!item) notFound();
   return <ModulePlaceholder titleKey={item.key} />;
 }
-
-
-

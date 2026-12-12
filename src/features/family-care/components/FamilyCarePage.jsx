@@ -95,8 +95,9 @@ export function FamilyCarePage() {
       : CARE_PEOPLE.filter((person) => canAccessCare(grants, actorId, person.id, "medical"));
   const visibleTasks = care.tasks.filter(
     (task) =>
-      actorId === task.recipientId ||
-      grants.some((grant) => grant.recipientId === task.recipientId && grant.caregiverId === actorId && grant.categories.includes(task.category)),
+      !task.cancelled &&
+      (actorId === task.recipientId ||
+        grants.some((grant) => grant.recipientId === task.recipientId && grant.caregiverId === actorId && grant.categories.includes(task.category))),
   );
   const startDate = new Date(new Date(`${TODAY}T00:00:00Z`).getTime() + shift * (range === "week" ? 7 : 1) * 86400000)
     .toISOString()
@@ -190,12 +191,13 @@ export function FamilyCarePage() {
       id: careId("prescription"),
       medicine: prescriptionForm.medicine.trim(),
       fileName: "",
-      sharedWith: [],
+      sharedWith: actorId === prescriptionRecipient ? [] : [actorId],
       review: false,
       schedules: [],
     };
     setCare((current) => ({ ...current, prescriptions: [...current.prescriptions, rx] }));
     setPrescriptionForm({ medicine: "", doctor: "", date: TODAY, notes: "" });
+    toast.success(t("statusUpdateSent"));
   }
 
   function pickRxFile(e, id) {
@@ -335,7 +337,7 @@ export function FamilyCarePage() {
     <main id="main-content" className="mx-auto min-w-0 max-w-7xl space-y-4 pb-8">
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <TabsList className="h-auto w-max rounded-xl bg-secondary-surface/80 p-1">
               {["today", "tasks", "people", "medical", "calendar", "history"].map((key) => (
                 <TabsTrigger key={key} value={key} className="rounded-lg px-3.5 py-1.5 text-xs font-semibold">
@@ -345,9 +347,9 @@ export function FamilyCarePage() {
             </TabsList>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <Select value={care.currentRole} onValueChange={(currentRole) => setCare((current) => ({ ...current, currentRole }))}>
-              <SelectTrigger className="h-9 w-44 rounded-xl bg-surface text-xs" aria-label={t("demoPerspective")}>
+              <SelectTrigger className="h-9 w-56 rounded-xl bg-surface text-xs" aria-label={t("demoPerspective")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -358,7 +360,7 @@ export function FamilyCarePage() {
             <CareTaskDialog
               onSave={saveTask}
               eligiblePeople={authorizedRecipients}
-              eligibleCaregivers={[{ id: actorId, name: t("you") }, ...CARE_PEOPLE]}
+              eligibleCaregivers={[{ id: actorId, name: t("you") }, ...CARE_PEOPLE.filter((person) => person.id !== actorId)]}
               canAssign={(caregiverId, recipientId, category) =>
                 caregiverId === actorId || canAccessCare(grants, caregiverId, recipientId, category)
               }
@@ -479,6 +481,9 @@ export function FamilyCarePage() {
                   </span>
                 </div>
                 <p className="mt-2.5 text-xs leading-relaxed text-foreground/85">{task.instructions}</p>
+                {task.reviewRequired && (
+                  <p className="mt-2 text-xs font-medium text-warning">{t("prescriptionReview")}</p>
+                )}
                 <p className="mt-2 text-xs text-muted-foreground">
                   {task.startDate} — {task.endDate} · {t("assignedCaregiver")}: {CARE_PEOPLE.find((person) => person.id === task.assignedTo)?.name || t("you")}
                 </p>
@@ -487,7 +492,7 @@ export function FamilyCarePage() {
                     task={task}
                     onSave={saveTask}
                     eligiblePeople={[CARE_PEOPLE.find((person) => person.id === task.recipientId) || { id: task.recipientId, name: t("you") }]}
-                    eligibleCaregivers={[{ id: actorId, name: t("you") }, ...CARE_PEOPLE]}
+                    eligibleCaregivers={[{ id: actorId, name: t("you") }, ...CARE_PEOPLE.filter((person) => person.id !== actorId)]}
                     canAssign={(caregiverId, recipientId, category) =>
                       caregiverId === actorId || canAccessCare(grants, caregiverId, recipientId, category)
                     }
@@ -497,12 +502,13 @@ export function FamilyCarePage() {
                     size="sm"
                     variant="outline"
                     className="rounded-xl text-xs"
-                    onClick={() =>
+                    onClick={() => {
                       setCare((current) => ({
                         ...current,
                         tasks: current.tasks.map((item) => (item.id === task.id ? { ...item, cancelled: true } : item)),
-                      }))
-                    }
+                      }));
+                      toast.success(t("statusUpdateSent"));
+                    }}
                   >
                     {t("cancelSchedule")}
                   </Button>
@@ -512,12 +518,13 @@ export function FamilyCarePage() {
                       size="sm"
                       variant="ghost"
                       className="rounded-xl text-xs"
-                      onClick={() =>
+                      onClick={() => {
                         setCare((current) => ({
                           ...current,
                           tasks: current.tasks.map((item) => (item.id === task.id ? { ...item, reviewRequired: true } : item)),
-                        }))
-                      }
+                        }));
+                        toast.success(t("statusUpdateSent"));
+                      }}
                     >
                       {t("flagForReview")}
                     </Button>
@@ -535,57 +542,59 @@ export function FamilyCarePage() {
                 <h2 className="text-sm font-bold text-foreground">{t("careConnections")}</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">{t("consentPrivateNote")}</p>
               </div>
-              <Dialog open={requestOpen} onOpenChange={setRequestOpen}>
-                <DialogTrigger asChild>
-                  <Button size="sm" variant="outline" className={`rounded-xl text-xs ${care.currentRole === "recipient" ? "hidden" : ""}`}>
-                    {t("requestCareAccess")}
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="rounded-2xl">
-                  <DialogHeader>
-                    <DialogTitle>{t("requestCareAccess")}</DialogTitle>
-                    <DialogDescription>{t("consentPrivateNote")}</DialogDescription>
-                  </DialogHeader>
-                  <form onSubmit={sendRequest} className="space-y-4">
-                    <label className="block space-y-2 text-xs font-semibold">
-                      {t("person")}
-                      <Select value={requestTarget} onValueChange={setRequestTarget}>
-                        <SelectTrigger className="w-full rounded-xl">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {CARE_PEOPLE.filter((person) => person.id !== actorId).map((person) => (
-                            <SelectItem key={person.id} value={person.id}>
-                              {person.name}
-                            </SelectItem>
+              {care.currentRole !== "recipient" && (
+                <Dialog open={requestOpen} onOpenChange={setRequestOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" variant="outline" className="rounded-xl text-xs">
+                      {t("requestCareAccess")}
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="rounded-2xl">
+                    <DialogHeader>
+                      <DialogTitle>{t("requestCareAccess")}</DialogTitle>
+                      <DialogDescription>{t("consentPrivateNote")}</DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={sendRequest} className="space-y-4">
+                      <label className="block space-y-2 text-xs font-semibold">
+                        {t("person")}
+                        <Select value={requestTarget} onValueChange={setRequestTarget}>
+                          <SelectTrigger aria-label={t("person")} className="w-full rounded-xl">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {CARE_PEOPLE.filter((person) => person.id !== actorId).map((person) => (
+                              <SelectItem key={person.id} value={person.id}>
+                                {person.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </label>
+                      <fieldset>
+                        <legend className="mb-2 text-xs font-semibold">{t("permissionCategories")}</legend>
+                        <div className="grid grid-cols-2 gap-2">
+                          {CARE_CATEGORIES.map((category) => (
+                            <label key={category} className="flex items-center gap-2 text-xs">
+                              <input
+                                type="checkbox"
+                                checked={requestCategories.includes(category)}
+                                onChange={(e) =>
+                                  setRequestCategories((current) =>
+                                    e.target.checked ? [...current, category] : current.filter((item) => item !== category),
+                                  )
+                                }
+                                className="accent-primary"
+                              />
+                              {t(`categories.${category}`)}
+                            </label>
                           ))}
-                        </SelectContent>
-                      </Select>
-                    </label>
-                    <fieldset>
-                      <legend className="mb-2 text-xs font-semibold">{t("permissionCategories")}</legend>
-                      <div className="grid grid-cols-2 gap-2">
-                        {CARE_CATEGORIES.map((category) => (
-                          <label key={category} className="flex items-center gap-2 text-xs">
-                            <input
-                              type="checkbox"
-                              checked={requestCategories.includes(category)}
-                              onChange={(e) =>
-                                setRequestCategories((current) =>
-                                  e.target.checked ? [...current, category] : current.filter((item) => item !== category),
-                                )
-                              }
-                              className="accent-primary"
-                            />
-                            {t(`categories.${category}`)}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                    <Button type="submit" className="rounded-xl">{t("sendRequest")}</Button>
-                  </form>
-                </DialogContent>
-              </Dialog>
+                        </div>
+                      </fieldset>
+                      <Button type="submit" className="rounded-xl">{t("sendRequest")}</Button>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              )}
             </div>
             <div className="mt-4 space-y-2">
               {grants.map((grant) => {
@@ -594,7 +603,7 @@ export function FamilyCarePage() {
                 return (
                   <div key={`${grant.caregiverId}-${grant.recipientId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary-surface/70 p-3">
                     <p className="text-xs font-medium">
-                      <span lang="en">{caregiver?.name || t("you")}</span> → <span lang="en">{recipient?.name}</span>
+                      <span lang="en">{caregiver?.name || t("you")}</span> → <span lang="en">{recipient?.name || t("you")}</span>
                       <small className="block text-[11px] text-muted-foreground">
                         {grant.categories.map((key) => t(`categories.${key}`)).join(", ")}
                       </small>

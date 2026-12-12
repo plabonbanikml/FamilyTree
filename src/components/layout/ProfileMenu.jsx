@@ -33,7 +33,7 @@ export function ProfileMenu() {
   const [updatedName, setUpdatedName] = useState(null);
   useEffect(() => subscribeToProfileUpdates((event) => setUpdatedName(event.detail)), []);
   if (!user && !session?.user) return null;
-  const realUser = session?.user?.emailVerified ? session.user : null;
+  const realUser = session?.user || null;
   const name = (realUser && updatedName?.id === realUser.id ? updatedName.name : realUser?.name) || `${user?.firstName || "Demo"} ${user?.lastName || "User"}`;
   const secondary = realUser?.email || user?.uid;
   const initials = name.trim().split(/\s+/).map((part) => Array.from(part)[0]).slice(0, 2).join("");

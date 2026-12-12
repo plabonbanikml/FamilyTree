@@ -3,10 +3,13 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Heart, LocateFixed, Maximize2, Minus, Plus, ScanSearch } from "lucide-react";
+import { Heart, LocateFixed, Map as MapIcon, Maximize2, Minus, Plus, ScanSearch } from "lucide-react";
 import { MIN_ZOOM, clampZoom, fitTransform, getTreeConnections, getTreeLayout, getTreeParentRoutes } from "@/features/family-tree/utils/familyTree";
 import { getGenerationTheme, getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
 import { Button } from "@/components/ui/button";
+
+const MINIMAP_WIDTH = 176;
+const MINIMAP_HEIGHT = 112;
 
 export function TreeCanvas({
   members,
@@ -14,17 +17,34 @@ export function TreeCanvas({
   focusId,
   selfId = null,
   hiddenCounts,
+  highlightedPathIds = [],
   onSelect,
   topOverlay = null,
 }) {
   const t = useTranslations("FamilyTree");
   const workspace = useTranslations("FamilyWorkspace");
   const viewportRef = useRef(null);
-  const dragRef = useRef(null);
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef(null);
+  const lastTapRef = useRef(0);
+  const velocityRef = useRef({ vx: 0, vy: 0, lastTime: 0 });
+  const inertiaRafRef = useRef(null);
   const initialFocusId = useRef(selectedId);
+  const minimapDragRef = useRef(false);
+
+  function stopInertia() {
+    if (inertiaRafRef.current) {
+      cancelAnimationFrame(inertiaRafRef.current);
+      inertiaRafRef.current = null;
+    }
+  }
+
+  useEffect(() => () => stopInertia(), []);
+
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
   const [focusConnections, setFocusConnections] = useState(false);
+  const [minimapOpen, setMinimapOpen] = useState(true);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
 
   const { width: canvasWidth, height: canvasHeight, positions } = useMemo(() => getTreeLayout(members), [members]);
@@ -43,14 +63,27 @@ export function TreeCanvas({
     [generationRows],
   );
 
+  const pathSet = useMemo(() => new Set(highlightedPathIds), [highlightedPathIds]);
+  const pathPairs = useMemo(() => {
+    const set = new Set();
+    for (let i = 0; i < highlightedPathIds.length - 1; i++) {
+      const a = highlightedPathIds[i];
+      const b = highlightedPathIds[i + 1];
+      set.add(`${a}:${b}`);
+      set.add(`${b}:${a}`);
+    }
+    return set;
+  }, [highlightedPathIds]);
+  const hasPathHighlight = highlightedPathIds.length > 1;
+
   const bounds = useMemo(
     () =>
       viewportSize.width
         ? {
-            left: -transform.x / transform.scale - 220,
-            top: -transform.y / transform.scale - 220,
-            right: (viewportSize.width - transform.x) / transform.scale + 220,
-            bottom: (viewportSize.height - transform.y) / transform.scale + 220,
+            left: -transform.x / transform.scale - 240,
+            top: -transform.y / transform.scale - 240,
+            right: (viewportSize.width - transform.x) / transform.scale + 240,
+            bottom: (viewportSize.height - transform.y) / transform.scale + 240,
           }
         : null,
     [transform, viewportSize],
@@ -72,32 +105,36 @@ export function TreeCanvas({
     [members, selectedId, selfId],
   );
   const watermarkPortrait = watermarkMember ? getMemberPortrait(watermarkMember.id, watermarkMember.customPhoto) : null;
+  const isCompactZoom = transform.scale < 0.44;
 
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
     const observer = new ResizeObserver(() => {
-      setViewportSize({ width: viewport.clientWidth, height: viewport.clientHeight });
+      const nextWidth = viewport.clientWidth;
+      const nextHeight = viewport.clientHeight;
+      setViewportSize({ width: nextWidth, height: nextHeight });
       const focused = positions.get(focusId);
       if (focused) {
         setTransform((current) => {
           const scale = Math.max(current.scale, 0.85);
-          return { scale, x: viewport.clientWidth / 2 - focused.x * scale, y: viewport.clientHeight / 2 - focused.y * scale };
+          return { scale, x: nextWidth / 2 - focused.x * scale, y: nextHeight / 2 - focused.y * scale };
         });
         return;
       }
       if (window.matchMedia("(max-width: 639px)").matches) {
         const position = positions.get(initialFocusId.current);
         if (position) {
-          const scale = 0.78;
-          setTransform({ scale, x: viewport.clientWidth / 2 - position.x * scale, y: viewport.clientHeight / 2 - position.y * scale });
+          const scale = 0.72;
+          setTransform({ scale, x: nextWidth / 2 - position.x * scale, y: nextHeight / 2 - position.y * scale });
           return;
         }
       }
-      const fitted = fitTransform(viewport.clientWidth, viewport.clientHeight - 56, canvasWidth, canvasHeight);
-      setTransform({ ...fitted, y: fitted.y + 32 });
+      const fitted = fitTransform(nextWidth, nextHeight - 56, canvasWidth, canvasHeight);
+      setTransform({ ...fitted, y: fitted.y + 28 });
     });
     observer.observe(viewport);
+
     const wheel = (event) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
@@ -123,7 +160,7 @@ export function TreeCanvas({
     if (!viewport || focusId) return;
     const timer = setTimeout(() => {
       const fitted = fitTransform(viewport.clientWidth, viewport.clientHeight - 56, canvasWidth, canvasHeight);
-      setTransform({ ...fitted, y: fitted.y + 32 });
+      setTransform({ ...fitted, y: fitted.y + 28 });
     }, 0);
     return () => clearTimeout(timer);
   }, [members.length, canvasWidth, canvasHeight, focusId]);
@@ -133,17 +170,20 @@ export function TreeCanvas({
     const viewport = viewportRef.current;
     const position = positions.get(focusId);
     if (!viewport || !position) return;
-    setTransform((current) => {
-      const scale = Math.max(current.scale, 0.88);
-      return { scale, x: viewport.clientWidth / 2 - position.x * scale, y: viewport.clientHeight / 2 - position.y * scale };
-    });
+    const timer = setTimeout(() => {
+      setTransform((current) => {
+        const scale = Math.max(current.scale, 0.88);
+        return { scale, x: viewport.clientWidth / 2 - position.x * scale, y: viewport.clientHeight / 2 - position.y * scale };
+      });
+    }, 0);
+    return () => clearTimeout(timer);
   }, [focusId, positions]);
 
   function fitView() {
     const viewport = viewportRef.current;
     if (!viewport) return;
     const fitted = fitTransform(viewport.clientWidth, viewport.clientHeight - 56, canvasWidth, canvasHeight);
-    setTransform({ ...fitted, y: fitted.y + 32 });
+    setTransform({ ...fitted, y: fitted.y + 28 });
   }
 
   function centerSelected() {
@@ -177,28 +217,161 @@ export function TreeCanvas({
 
   function handlePointerDown(event) {
     if (event.target.closest("button, input, select, [data-canvas-ui='true']")) return;
-    dragRef.current = { x: event.clientX, y: event.clientY };
-    setDragging(true);
+    stopInertia();
+    velocityRef.current = { vx: 0, vy: 0, lastTime: performance.now() };
     event.currentTarget.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointersRef.current.size === 1) {
+      // Double-tap on empty background toggles smart zoom (fit <-> 100%)
+      const now = Date.now();
+      if (event.pointerType === "touch" && now - lastTapRef.current < 300) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const px = event.clientX - rect.left;
+        const py = event.clientY - rect.top;
+        if (transform.scale > 0.95) {
+          fitView();
+        } else {
+          zoomTo(1.05, px, py);
+        }
+        lastTapRef.current = 0;
+      } else if (event.pointerType === "touch") {
+        lastTapRef.current = now;
+      }
+      pinchRef.current = null;
+      setDragging(true);
+    } else if (pointersRef.current.size === 2) {
+      const [p1, p2] = [...pointersRef.current.values()];
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      pinchRef.current = { dist: Math.max(dist, 1), midX, midY };
+      setDragging(true);
+    }
   }
 
   function handlePointerMove(event) {
-    if (!dragRef.current) return;
-    const dx = event.clientX - dragRef.current.x;
-    const dy = event.clientY - dragRef.current.y;
-    dragRef.current = { x: event.clientX, y: event.clientY };
-    setTransform((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
+    if (!pointersRef.current.has(event.pointerId)) return;
+    const prev = pointersRef.current.get(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      const rect = viewport.getBoundingClientRect();
+      const [p1, p2] = [...pointersRef.current.values()];
+      const dist = Math.max(Math.hypot(p2.x - p1.x, p2.y - p1.y), 1);
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      const scaleFactor = dist / pinchRef.current.dist;
+      const panDx = midX - pinchRef.current.midX;
+      const panDy = midY - pinchRef.current.midY;
+      const localX = midX - rect.left;
+      const localY = midY - rect.top;
+
+      pinchRef.current = { dist, midX, midY };
+
+      setTransform((current) => {
+        const minimum = Math.min(MIN_ZOOM, fitTransform(viewport.clientWidth, viewport.clientHeight, canvasWidth, canvasHeight).scale);
+        const nextScale = clampZoom(current.scale * scaleFactor, minimum);
+        const ratio = nextScale / current.scale;
+        return {
+          scale: nextScale,
+          x: localX - (localX - (current.x + panDx)) * ratio,
+          y: localY - (localY - (current.y + panDy)) * ratio,
+        };
+      });
+      return;
+    }
+
+    if (pointersRef.current.size === 1 && prev) {
+      const dx = event.clientX - prev.x;
+      const dy = event.clientY - prev.y;
+      const now = performance.now();
+      const dt = Math.max(8, now - velocityRef.current.lastTime);
+      const scaleToFrame = 16 / dt;
+      velocityRef.current = {
+        vx: Math.max(-45, Math.min(45, velocityRef.current.vx * 0.35 + dx * scaleToFrame * 0.65)),
+        vy: Math.max(-45, Math.min(45, velocityRef.current.vy * 0.35 + dy * scaleToFrame * 0.65)),
+        lastTime: now,
+      };
+      setTransform((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
+    }
   }
 
   function handlePointerUp(event) {
-    dragRef.current = null;
-    setDragging(false);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    const wasSingleDrag = pointersRef.current.size === 1;
+    pointersRef.current.delete(event.pointerId);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (pointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+    if (pointersRef.current.size === 0) {
+      setDragging(false);
+      // Apply gentle momentum glide on finger/mouse release for native map feel
+      const { vx, vy, lastTime } = velocityRef.current;
+      const speed = Math.hypot(vx, vy);
+      if (wasSingleDrag && speed > 1.4 && performance.now() - lastTime < 90) {
+        let curVx = vx;
+        let curVy = vy;
+        const step = () => {
+          curVx *= 0.9;
+          curVy *= 0.9;
+          if (Math.hypot(curVx, curVy) < 0.35) {
+            inertiaRafRef.current = null;
+            return;
+          }
+          setTransform((current) => ({ ...current, x: current.x + curVx, y: current.y + curVy }));
+          inertiaRafRef.current = requestAnimationFrame(step);
+        };
+        inertiaRafRef.current = requestAnimationFrame(step);
+      }
+    }
   }
 
   function pan(dx, dy) {
     setTransform((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
   }
+
+  function panToCanvasPoint(canvasX, canvasY) {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    setTransform((current) => ({
+      ...current,
+      x: viewport.clientWidth / 2 - canvasX * current.scale,
+      y: viewport.clientHeight / 2 - canvasY * current.scale,
+    }));
+  }
+
+  // Minimap coordinate projection
+  const minimapScale = Math.min((MINIMAP_WIDTH - 16) / canvasWidth, (MINIMAP_HEIGHT - 16) / canvasHeight);
+  const minimapOffsetX = (MINIMAP_WIDTH - canvasWidth * minimapScale) / 2;
+  const minimapOffsetY = (MINIMAP_HEIGHT - canvasHeight * minimapScale) / 2;
+
+  function handleMinimapInteract(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const mx = event.clientX - rect.left;
+    const my = event.clientY - rect.top;
+    const targetX = (mx - minimapOffsetX) / minimapScale;
+    const targetY = (my - minimapOffsetY) / minimapScale;
+    panToCanvasPoint(targetX, targetY);
+  }
+
+  const viewportRectOnMinimap = useMemo(() => {
+    if (!viewportSize.width || !viewportSize.height) return null;
+    const viewLeft = -transform.x / transform.scale;
+    const viewTop = -transform.y / transform.scale;
+    const viewW = viewportSize.width / transform.scale;
+    const viewH = viewportSize.height / transform.scale;
+    return {
+      x: minimapOffsetX + viewLeft * minimapScale,
+      y: minimapOffsetY + viewTop * minimapScale,
+      width: Math.max(12, viewW * minimapScale),
+      height: Math.max(10, viewH * minimapScale),
+    };
+  }, [viewportSize, transform, minimapOffsetX, minimapOffsetY, minimapScale]);
 
   const partnerConnections = connections.filter(
     ({ type, fromId, toId }) =>
@@ -231,11 +404,11 @@ export function TreeCanvas({
             actions[event.key]();
           }
         }}
-        className={`relative h-[29rem] min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-[#FAF7F2] shadow-xs sm:h-[32rem] xl:h-[35rem] ${
+        className={`relative h-[60dvh] min-h-[24rem] max-h-[38rem] min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-[#FAF7F2] shadow-xs sm:h-[32rem] sm:max-h-none xl:h-[36rem] ${
           dragging ? "cursor-grabbing select-none" : "cursor-grab"
         }`}
         style={{
-          touchAction: "pan-y",
+          touchAction: "none",
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -287,6 +460,25 @@ export function TreeCanvas({
             </div>
           </div>
         )}
+
+        {/* Top-Left Mobile Touch Hint Pill */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-border/70 bg-white/88 px-2.5 py-1 text-[10px] font-medium text-muted-foreground shadow-2xs backdrop-blur-md sm:hidden"
+        >
+          {t("touchHint")}
+        </div>
+
+        {/* Top-Right Compact Tree Scale Badge */}
+        <div
+          data-canvas-ui="true"
+          className="pointer-events-none absolute right-3 top-3 z-20 hidden items-center gap-2 rounded-full border border-border/75 bg-white/88 px-3 py-1 text-[11px] font-semibold text-muted-foreground shadow-2xs backdrop-blur-md sm:flex"
+        >
+          <span>{t("statsMembers", { count: members.length })}</span>
+          <span aria-hidden="true" className="size-1 rounded-full bg-border" />
+          <span>{t("statsGenerations", { count: generationRows.length })}</span>
+        </div>
+
         {/* Top floating search / filter overlay */}
         {topOverlay && (
           <div data-canvas-ui="true" className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
@@ -317,13 +509,15 @@ export function TreeCanvas({
             {focusedParentRoutes
               .filter(({ memberIds }) => memberIds.some((id) => visibleIds.has(id)))
               .map(({ key, path, memberIds }) => {
-                const active = memberIds.includes(selectedId);
+                const onKinshipPath = hasPathHighlight && memberIds.filter((id) => pathSet.has(id)).length >= 2;
+                const active = onKinshipPath || (!hasPathHighlight && memberIds.includes(selectedId));
                 return (
                   <path
                     key={key}
                     d={path}
-                    stroke={active ? "#67466F" : "#C9BEB4"}
-                    strokeWidth={active ? 3 : 2}
+                    stroke={onKinshipPath ? "#B8844E" : active ? "#67466F" : "#C9BEB4"}
+                    strokeWidth={onKinshipPath ? 4 : active ? 3 : 2}
+                    strokeOpacity={hasPathHighlight && !onKinshipPath ? 0.35 : 1}
                   />
                 );
               })}
@@ -335,14 +529,24 @@ export function TreeCanvas({
                   (!focusConnections || fromId === selectedId || toId === selectedId),
               )
               .map(({ key, from, to, fromId, toId, type }) => {
-                const active = fromId === selectedId || toId === selectedId;
-                const strokeColor = type === "partner" ? (active ? "#B8844E" : "#D4B692") : active ? "#67466F" : "#C9BEB4";
+                const onKinshipPath = hasPathHighlight && pathPairs.has(`${fromId}:${toId}`);
+                const active = onKinshipPath || (!hasPathHighlight && (fromId === selectedId || toId === selectedId));
+                const strokeColor = onKinshipPath
+                  ? "#B8844E"
+                  : type === "partner"
+                    ? active
+                      ? "#B8844E"
+                      : "#D4B692"
+                    : active
+                      ? "#67466F"
+                      : "#C9BEB4";
                 return (
                   <path
                     key={key}
                     d={`M ${from.x} ${from.y} L ${to.x} ${to.y}`}
                     stroke={strokeColor}
-                    strokeWidth={active ? 3 : 2.25}
+                    strokeWidth={onKinshipPath ? 4 : active ? 3 : 2.25}
+                    strokeOpacity={hasPathHighlight && !onKinshipPath ? 0.35 : 1}
                     strokeDasharray={type === "partner" ? undefined : "6 5"}
                   />
                 );
@@ -350,27 +554,28 @@ export function TreeCanvas({
           </svg>
 
           {/* Partner Heart Badges */}
-          {partnerConnections.map(({ key, from, to, fromId, toId }) => {
-            const active = fromId === selectedId || toId === selectedId;
-            return (
-              <span
-                key={`heart-${key}`}
-                aria-hidden="true"
-                className={`pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-2xs ${
-                  active
-                    ? "border-amber-300 bg-amber-50 text-amber-700"
-                    : "border-border/80 bg-white/95 text-amber-600/80"
-                }`}
-                style={{ left: (from.x + to.x) / 2, top: (from.y + to.y) / 2 }}
-              >
-                <Heart className="size-3 fill-current" />
-              </span>
-            );
-          })}
+          {!isCompactZoom &&
+            partnerConnections.map(({ key, from, to, fromId, toId }) => {
+              const active = fromId === selectedId || toId === selectedId;
+              return (
+                <span
+                  key={`heart-${key}`}
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-2xs ${
+                    active
+                      ? "border-amber-300 bg-amber-50 text-amber-700"
+                      : "border-border/80 bg-white/95 text-amber-600/80"
+                  }`}
+                  style={{ left: (from.x + to.x) / 2, top: (from.y + to.y) / 2 }}
+                >
+                  <Heart className="size-3 fill-current" />
+                </span>
+              );
+            })}
 
           {/* Generation Row Badges */}
           {generationRows.map((generation, index) => {
-            const y = positions.get(members.find((member) => member.generation === generation)?.id)?.y || 80;
+            const y = positions.get(members.find((member) => member.generation === generation)?.id)?.y || 86;
             const theme = getGenerationTheme(index);
             return (
               <span
@@ -391,6 +596,8 @@ export function TreeCanvas({
             const theme = getGenerationTheme(genIdx);
             const isSelected = selectedId === member.id;
             const isSelf = selfId && member.id === selfId;
+            const onKinshipPath = hasPathHighlight && pathSet.has(member.id);
+            const dimmed = hasPathHighlight && !onKinshipPath;
             const hiddenCount = hiddenCounts?.get(member.id) || 0;
             const roleKey = getSmartRoleKey(member, members, selfId);
             const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
@@ -407,16 +614,20 @@ export function TreeCanvas({
                 aria-pressed={isSelected}
                 onClick={() => onSelect(member.id)}
                 className={`group absolute flex h-[108px] w-[176px] flex-col items-center justify-center overflow-visible rounded-2xl border bg-white px-3 pt-2.5 pb-2 text-center transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                  isSelected
-                    ? "z-10 border-primary shadow-md ring-4 ring-primary/15"
-                    : "border-border/85 shadow-xs hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
-                }`}
+                  onKinshipPath
+                    ? "z-10 border-amber-500 shadow-md ring-4 ring-amber-400/25"
+                    : isSelected
+                      ? "z-10 border-primary shadow-md ring-4 ring-primary/15"
+                      : "border-border/85 shadow-xs hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+                } ${dimmed ? "opacity-45" : "opacity-100"}`}
                 style={{ left: position.x - 88, top: position.y - 54 }}
               >
                 {/* Generation top accent strip */}
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-x-4 top-0 h-[3px] rounded-b-full ${isSelected ? "bg-primary" : theme.accent}`}
+                  className={`absolute inset-x-4 top-0 h-[3px] rounded-b-full ${
+                    onKinshipPath ? "bg-amber-500" : isSelected ? "bg-primary" : theme.accent
+                  }`}
                 />
 
                 {/* Portrait or Initials */}
@@ -442,8 +653,8 @@ export function TreeCanvas({
                   )}
                 </div>
 
-                {/* Role */}
-                <span className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
+                {/* Culturally-Aware Kinship Role */}
+                <span className="mt-0.5 max-w-full truncate text-[11px] font-medium text-muted-foreground">
                   {roleLabel}
                   {member.deathYear ? ` · ${member.birthYear ? `${member.birthYear}–` : ""}${member.deathYear}` : ""}
                 </span>
@@ -469,7 +680,7 @@ export function TreeCanvas({
           <Button type="button" variant="ghost" size="icon-sm" onClick={() => zoomBy(1 / 1.2)} aria-label={t("zoomOut")} title={t("zoomOut")}>
             <Minus className="size-3.5" />
           </Button>
-          <span className="min-w-[3.1rem] text-center text-[11px] font-semibold tabular-nums text-foreground">
+          <span className="min-w-[2.8rem] text-center text-[11px] font-semibold tabular-nums text-foreground">
             {Math.round(transform.scale * 100)}%
           </span>
           <Button type="button" variant="ghost" size="icon-sm" onClick={() => zoomBy(1.2)} aria-label={t("zoomIn")} title={t("zoomIn")}>
@@ -493,35 +704,136 @@ export function TreeCanvas({
           <Button
             type="button"
             variant={focusConnections ? "secondary" : "ghost"}
-            size="sm"
+            size="icon-sm"
             aria-pressed={focusConnections}
+            aria-label={workspace(focusConnections ? "showAllConnections" : "focusConnections")}
+            title={workspace(focusConnections ? "showAllConnections" : "focusConnections")}
             onClick={() => setFocusConnections((current) => !current)}
-            className="h-7 gap-1.5 rounded-lg px-2.5 text-[11px] font-medium"
           >
             <ScanSearch className="size-3.5" />
-            <span className="hidden sm:inline">
-              {workspace(focusConnections ? "showAllConnections" : "focusConnections")}
-            </span>
+          </Button>
+          <Button
+            type="button"
+            variant={minimapOpen ? "secondary" : "ghost"}
+            size="icon-sm"
+            aria-pressed={minimapOpen}
+            aria-label={t("minimapToggle")}
+            title={t(minimapOpen ? "minimapHide" : "minimapShow")}
+            onClick={() => setMinimapOpen((current) => !current)}
+            className="hidden sm:inline-flex"
+          >
+            <MapIcon className="size-3.5" />
           </Button>
         </div>
 
-        {/* Bottom-Right Subtle Legend Pill */}
+        {/* Bottom-Right Interactive Bird's-Eye Minimap + Legend */}
         <div
           data-canvas-ui="true"
-          className="pointer-events-none absolute bottom-3 right-3 z-20 hidden items-center gap-3 rounded-xl border border-border/70 bg-white/88 px-3 py-1.5 text-[11px] text-muted-foreground shadow-2xs backdrop-blur-md md:flex"
+          className="absolute bottom-3 right-3 z-20 hidden flex-col items-end gap-2 sm:flex"
         >
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-4 rounded-full bg-primary" />
-            {t("legendItems.parent")}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-4 rounded-full bg-amber-500" />
-            {t("legendItems.partner")}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-muted-foreground/60" />
-            {t("legendItems.other")}
-          </span>
+          {minimapOpen && members.length > 0 && (
+            <div
+              role="region"
+              aria-label={t("minimapTitle")}
+              className="overflow-hidden rounded-xl border border-border/80 bg-white/94 p-1.5 shadow-md backdrop-blur-md"
+            >
+              <div className="mb-1 flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <span>{t("minimapTitle")}</span>
+                <span className="tabular-nums text-primary">{Math.round(transform.scale * 100)}%</span>
+              </div>
+              <svg
+                width={MINIMAP_WIDTH}
+                height={MINIMAP_HEIGHT}
+                viewBox={`0 0 ${MINIMAP_WIDTH} ${MINIMAP_HEIGHT}`}
+                className="block cursor-crosshair rounded-lg bg-[#FAF7F2] ring-1 ring-border/60"
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                  minimapDragRef.current = true;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  handleMinimapInteract(event);
+                }}
+                onPointerMove={(event) => {
+                  if (!minimapDragRef.current) return;
+                  event.stopPropagation();
+                  handleMinimapInteract(event);
+                }}
+                onPointerUp={(event) => {
+                  event.stopPropagation();
+                  minimapDragRef.current = false;
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                    event.currentTarget.releasePointerCapture(event.pointerId);
+                  }
+                }}
+                onPointerCancel={() => {
+                  minimapDragRef.current = false;
+                }}
+              >
+                {/* Minimap Connection Lines */}
+                {connections.map(({ key, from, to, type }) => (
+                  <line
+                    key={`mm-${key}`}
+                    x1={minimapOffsetX + from.x * minimapScale}
+                    y1={minimapOffsetY + from.y * minimapScale}
+                    x2={minimapOffsetX + to.x * minimapScale}
+                    y2={minimapOffsetY + to.y * minimapScale}
+                    stroke={type === "partner" ? "#D4B692" : "#C9BEB4"}
+                    strokeWidth={1}
+                  />
+                ))}
+
+                {/* Minimap Member Nodes */}
+                {members.map((member) => {
+                  const pos = positions.get(member.id);
+                  if (!pos) return null;
+                  const cx = minimapOffsetX + pos.x * minimapScale;
+                  const cy = minimapOffsetY + pos.y * minimapScale;
+                  const isSel = member.id === selectedId;
+                  const isSelfNode = selfId && member.id === selfId;
+                  const isPathNode = hasPathHighlight && pathSet.has(member.id);
+                  return (
+                    <circle
+                      key={`mm-node-${member.id}`}
+                      cx={cx}
+                      cy={cy}
+                      r={isSel || isPathNode ? 4.2 : 3}
+                      fill={isPathNode ? "#C49A6C" : isSel ? "#67466F" : isSelfNode ? "#B8844E" : "#8E7A94"}
+                      stroke={isSel || isSelfNode ? "#FFFFFF" : "none"}
+                      strokeWidth={1.2}
+                    />
+                  );
+                })}
+
+                {/* Live Viewport Indicator Box */}
+                {viewportRectOnMinimap && (
+                  <rect
+                    x={viewportRectOnMinimap.x}
+                    y={viewportRectOnMinimap.y}
+                    width={viewportRectOnMinimap.width}
+                    height={viewportRectOnMinimap.height}
+                    rx={3}
+                    fill="rgba(103, 70, 111, 0.12)"
+                    stroke="#67466F"
+                    strokeWidth={1.5}
+                  />
+                )}
+              </svg>
+            </div>
+          )}
+
+          <div className="pointer-events-none hidden items-center gap-3 rounded-xl border border-border/70 bg-white/88 px-3 py-1.5 text-[11px] text-muted-foreground shadow-2xs backdrop-blur-md md:flex">
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-4 rounded-full bg-primary" />
+              {t("legendItems.parent")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-4 rounded-full bg-amber-500" />
+              {t("legendItems.partner")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-muted-foreground/60" />
+              {t("legendItems.other")}
+            </span>
+          </div>
         </div>
       </div>
     </section>

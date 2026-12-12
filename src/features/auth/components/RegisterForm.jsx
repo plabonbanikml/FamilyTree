@@ -52,7 +52,8 @@ export function RegisterForm({ emailConfigured }) {
       if (result.error) throw new Error(result.error.code || "registrationFailed");
       setPendingEmail(values.email.trim());
       setValues((current) => ({ ...current, password: "", confirmPassword: "" }));
-      router.push("/verify-email");
+      router.push("/dashboard");
+      router.refresh();
     } catch {
       setSubmitError(true);
     } finally {
@@ -86,7 +87,7 @@ export function RegisterForm({ emailConfigured }) {
           </details>
         </div>
         {submitError && <Alert variant="destructive" role="alert"><CircleAlert aria-hidden="true" /><AlertTitle>{t("common.unavailable")}</AlertTitle></Alert>}
-        <Button type="submit" loading={loading} disabled={!emailConfigured} className="w-full">{t("register.submit")}</Button>
+        <Button type="submit" loading={loading} className="w-full">{t("register.submit")}</Button>
       </form>
       <p className="text-center text-caption text-muted-foreground">{t("register.hasAccount")} <Link href="/login" className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">{t("register.loginLink")}</Link></p>
     </AuthCard>

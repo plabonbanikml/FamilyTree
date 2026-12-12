@@ -5,7 +5,7 @@ import { APIError } from "better-auth/api";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { emailOTP } from "better-auth/plugins";
 import { getPrisma } from "@/lib/prisma";
-import { emailDeliveryConfigured, sendAuthCode } from "./mail";
+import { sendAuthCode } from "./mail";
 
 const trustedProxies = process.env.AUTH_TRUSTED_PROXY_IPS?.split(",").map((value) => value.trim()).filter(Boolean);
 const development = process.env.NODE_ENV === "development";
@@ -50,16 +50,16 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
-    autoSignIn: false,
-    requireEmailVerification: true,
-    disableSignUp: !development && !emailDeliveryConfigured(),
+    autoSignIn: true,
+    requireEmailVerification: false,
+    disableSignUp: false,
     minPasswordLength: 8,
     maxPasswordLength: 128,
     revokeSessionsOnPasswordReset: true,
   },
   plugins: [emailOTP({
     overrideDefaultEmailVerification: true,
-    sendVerificationOnSignUp: true,
+    sendVerificationOnSignUp: false,
     disableSignUp: true,
     storeOTP: "hashed",
     allowedAttempts: 5,

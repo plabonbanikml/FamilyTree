@@ -218,7 +218,7 @@ export function EmergencyFeedPage() {
           })}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <Select value={currentMemberId} onValueChange={setCurrentMemberId}>
             <SelectTrigger
               className="h-9 w-40 rounded-xl bg-surface text-xs"

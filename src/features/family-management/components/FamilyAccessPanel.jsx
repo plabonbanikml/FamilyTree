@@ -30,12 +30,12 @@ export function FamilyAccessPanel({ state, space, onAction, showSwitcher = true 
     {state.onboarding === "skipped" && !available.length && <p role="status" className="rounded-md bg-secondary-surface p-3 text-caption">{t("skipped")}</p>}
     <details open={state.onboarding === "new" && !available.length} className="rounded-lg border p-4">
       <summary className="min-h-11 cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-ring">{t("setup")}</summary>
-      <div className="mt-3 grid gap-5 md:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-5">
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (onAction(() => updateWorkspace((current) => createSpace(current, { id: crypto.randomUUID(), name, lang: locale, accountId: DEMO_ACCOUNT_ID, person: DEMO_PERSON })))) setName(""); }}>
-          <Label htmlFor="new-family-name">{t("familyName")}</Label><Input id="new-family-name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /><Button type="submit"><UsersRound aria-hidden="true" className="size-4" />{t("createFamily")}</Button>
+          <Label htmlFor="new-family-name">{t("familyName")}</Label><Input id="new-family-name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /><Button type="submit" className="w-full whitespace-nowrap"><UsersRound aria-hidden="true" className="size-4 shrink-0" />{t("createFamily")}</Button>
         </form>
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (onAction(() => updateWorkspace((current) => requestMembership(current, code, DEMO_ACCOUNT_ID, Date.now())))) setCode(""); }}>
-          <Label htmlFor="family-join-code">{t("joinCode")}</Label><Input id="family-join-code" required inputMode="numeric" maxLength={24} autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} /><Button type="submit" variant="outline">{t("requestJoin")}</Button>
+          <Label htmlFor="family-join-code">{t("joinCode")}</Label><Input id="family-join-code" required inputMode="numeric" maxLength={24} autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} /><Button type="submit" variant="outline" className="w-full whitespace-nowrap">{t("requestJoin")}</Button>
         </form>
       </div>
       <Button className="mt-4" variant="ghost" onClick={() => onAction(() => updateWorkspace((current) => ({ ...current, onboarding: "skipped" })))}>{t("skip")}</Button>

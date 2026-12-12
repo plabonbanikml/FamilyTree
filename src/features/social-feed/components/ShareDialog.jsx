@@ -23,8 +23,8 @@ export function ShareDialog({ post, onShare }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button type="button" variant="ghost" size="sm" className="min-h-11 flex-1"><Share2 aria-hidden="true" className="size-4" />{t("share")}</Button></DialogTrigger>
-      <DialogContent showCloseButton={false}>
+      <DialogTrigger asChild><Button type="button" variant="ghost" size="sm" className="h-9 shrink-0 rounded-lg whitespace-nowrap"><Share2 aria-hidden="true" className="size-4" />{t("share")}</Button></DialogTrigger>
+      <DialogContent>
         <DialogHeader><DialogTitle>{t("shareTitle")}</DialogTitle><DialogDescription>{t("shareDescription")}</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2 rounded-lg border bg-muted p-3 text-caption">

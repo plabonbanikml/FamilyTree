@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -31,11 +31,11 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const FAMILY_CIRCLE = [
-  { id: "c1", name: "Amina", roleKey: "contacts.sister", online: true, avatar: "/images/family/Aysha_foyez_gen2.jpg" },
-  { id: "c2", name: "Tariq", roleKey: "contacts.father", online: true, avatar: "/images/family/Humayun_ahmed_gen3.jpg" },
-  { id: "c3", name: "Mariam", roleKey: "contacts.grandmother", online: false, avatar: "/images/family/Fatemabegum_1stgen.jpg" },
-  { id: "c4", name: "Nuhash", roleKey: "contacts.cousin", online: true, avatar: "/images/family/Nuhash_humayun_gen4.png" },
-  { id: "c5", name: "Jalal", roleKey: "contacts.uncle", online: false, avatar: "/images/family/Muhammed_Zafar_Iqbal_gen3.jpg" },
+  { id: "amina", name: "Amina Rahman", roleKey: "contacts.mother", online: true, avatar: "/images/family/Aysha_foyez_gen2.jpg" },
+  { id: "rafiq", name: "Rafiq Hasan", roleKey: "contacts.father", online: true, avatar: "/images/family/Faizur_Rahman_Ahmed_gen2.jpg" },
+  { id: "mariam", name: "Mariam Rahman", roleKey: "contacts.grandmother", online: false, avatar: "/images/family/Fatemabegum_1stgen.jpg" },
+  { id: "jalal", name: "Jalal Rahman", roleKey: "contacts.grandfather", online: false, avatar: "/images/family/Ajimuddin_ahmed_1stgen.jpg" },
+  { id: "nila", name: "Nila Hasan", roleKey: "contacts.sister", online: true, avatar: "/images/family/Rukhsana_ahmed_gen3.jpg" },
 ];
 
 function getGreetingKey() {
@@ -65,6 +65,69 @@ export function DashboardPage() {
 
   const [checkedIn, setCheckedIn] = useState(false);
   const [completedCare, setCompletedCare] = useState({});
+  const [dbOverview, setDbOverview] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/dashboard/overview")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.user) setDbOverview(data);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const displayFirstName =
+    dbOverview?.user?.displayName?.trim().split(/\s+/)[0] ||
+    user?.firstName ||
+    "Demo";
+
+  const familyCircleItems =
+    dbOverview?.familyCircle?.length > 0
+      ? dbOverview.familyCircle.slice(0, 6).map((person) => ({
+          id: person.id,
+          name: person.name,
+          initials: person.name
+            .trim()
+            .split(/\s+/)
+            .map((part) => part[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase(),
+          roleLabel: person.birthYear ? String(person.birthYear) : null,
+          online: Boolean(person.linkedUserId),
+          avatar: null,
+        }))
+      : FAMILY_CIRCLE;
+
+  const dbUpcomingEvent = dbOverview?.upcomingEvents?.[0] || null;
+
+  const carouselPosts =
+    dbOverview?.recentPosts?.length > 0
+      ? [
+          ...dbOverview.recentPosts.map((p) => {
+            const name = p.author?.displayName || "Family member";
+            return {
+              id: p.id,
+              author: {
+                id: p.id,
+                name,
+                initials: name
+                  .trim()
+                  .split(/\s+/)
+                  .map((s) => s[0])
+                  .slice(0, 2)
+                  .join("")
+                  .toUpperCase(),
+              },
+              content: p.content,
+              createdAt: p.createdAt,
+            };
+          }),
+          ...posts,
+        ]
+      : posts;
 
   const greetingKey = getGreetingKey();
   const todayLabel = new Intl.DateTimeFormat(locale, {
@@ -85,7 +148,7 @@ export function DashboardPage() {
   return (
     <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-10">
       {/* ROW 1: Crisp Header + 1-Tap Check-in + Clear Status Bar */}
-      <header className="space-y-3.5">
+      <section className="space-y-3.5">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <p className="text-timestamp font-medium text-muted-foreground">
@@ -93,7 +156,7 @@ export function DashboardPage() {
             </p>
             <h1 className="mt-0.5 text-page font-bold tracking-tight text-foreground">
               {t(`timeGreeting.${greetingKey}`, {
-                name: user?.firstName || "Demo",
+                name: displayFirstName,
               })}
             </h1>
             <p className="mt-1 text-caption text-muted-foreground">
@@ -164,12 +227,12 @@ export function DashboardPage() {
             <ArrowRight aria-hidden="true" className="size-3.5" />
           </Link>
         </div>
-      </header>
+      </section>
 
       {/* ROW 2: Balanced 2-Column Family Hub (Fits cleanly above the fold) */}
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         {/* Card A: Today's Care + Waiting for You */}
-        <section className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-5 shadow-xs">
+        <section className="flex min-w-0 flex-col justify-between rounded-2xl border border-border bg-surface p-5 shadow-xs">
           <div>
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2.5 text-card-heading font-semibold text-foreground">
@@ -284,10 +347,10 @@ export function DashboardPage() {
         </section>
 
         {/* Card B: Family Circle + Special Days + Safety/Legacy */}
-        <section className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-xs">
+        <section className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-xs">
           {/* Family Portraits & Primary Links */}
-          <div>
-            <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2.5 text-card-heading font-semibold text-foreground">
                 <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-400">
                   <Network aria-hidden="true" className="size-4" />
@@ -310,8 +373,8 @@ export function DashboardPage() {
               </div>
             </div>
 
-            <div className="mt-3.5 flex items-center gap-3 overflow-x-auto pb-1">
-              {FAMILY_CIRCLE.map((person) => (
+            <div className="mt-3.5 flex items-center gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {familyCircleItems.map((person) => (
                 <Tooltip key={person.id}>
                   <TooltipTrigger asChild>
                     <Link
@@ -319,14 +382,18 @@ export function DashboardPage() {
                       className="group flex shrink-0 flex-col items-center gap-1"
                     >
                       <div className="relative size-11">
-                        <div className="relative size-11 overflow-hidden rounded-full border-2 border-primary/20 transition-colors group-hover:border-primary">
-                          <Image
-                            src={person.avatar}
-                            alt={person.name}
-                            fill
-                            sizes="44px"
-                            className="object-cover"
-                          />
+                        <div className="relative flex size-11 items-center justify-center overflow-hidden rounded-full border-2 border-primary/20 bg-primary-soft text-xs font-bold text-primary transition-colors group-hover:border-primary">
+                          {person.avatar ? (
+                            <Image
+                              src={person.avatar}
+                              alt={person.name}
+                              fill
+                              sizes="44px"
+                              className="object-cover"
+                            />
+                          ) : (
+                            <span>{person.initials || person.name.slice(0, 2).toUpperCase()}</span>
+                          )}
                         </div>
                         {person.online && (
                           <span
@@ -335,13 +402,16 @@ export function DashboardPage() {
                           />
                         )}
                       </div>
-                      <span className="text-timestamp font-medium text-muted-foreground group-hover:text-foreground">
-                        {person.name}
+                      <span className="max-w-18 truncate text-timestamp font-medium text-muted-foreground group-hover:text-foreground">
+                        {person.name.split(" ")[0]}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground/80">
+                        {person.roleKey ? t(person.roleKey) : person.roleLabel || ""}
                       </span>
                     </Link>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {person.name} · {t(person.roleKey)}
+                    {person.name}{person.roleKey ? ` · ${t(person.roleKey)}` : person.roleLabel ? ` · ${person.roleLabel}` : ""}
                   </TooltipContent>
                 </Tooltip>
               ))}
@@ -350,9 +420,8 @@ export function DashboardPage() {
 
           {/* Upcoming Event + Grandfather Remembrance */}
           <div className="grid gap-2 border-t border-border pt-3.5 sm:grid-cols-2">
-            {DASHBOARD_EVENTS.slice(0, 1).map((item) => (
+            {dbUpcomingEvent ? (
               <Link
-                key={item.key}
                 href="/events"
                 className="flex items-start gap-2.5 rounded-xl border border-border bg-secondary-surface/55 p-3 transition-colors hover:border-primary/40"
               >
@@ -361,14 +430,35 @@ export function DashboardPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-caption font-semibold text-foreground">
-                    {t(`eventItems.${item.key}`)}
+                    {dbUpcomingEvent.name}
                   </p>
                   <p className="truncate text-timestamp text-muted-foreground">
-                    {t(`eventItems.${item.when}`)}
+                    {new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(dbUpcomingEvent.startAt))}
+                    {dbUpcomingEvent.location ? ` · ${dbUpcomingEvent.location}` : ""}
                   </p>
                 </div>
               </Link>
-            ))}
+            ) : (
+              DASHBOARD_EVENTS.slice(0, 1).map((item) => (
+                <Link
+                  key={item.key}
+                  href="/events"
+                  className="flex items-start gap-2.5 rounded-xl border border-border bg-secondary-surface/55 p-3 transition-colors hover:border-primary/40"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                    <CalendarDays aria-hidden="true" className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-caption font-semibold text-foreground">
+                      {t(`eventItems.${item.key}`)}
+                    </p>
+                    <p className="truncate text-timestamp text-muted-foreground">
+                      {t(`eventItems.${item.when}`)}
+                    </p>
+                  </div>
+                </Link>
+              ))
+            )}
 
             <Link
               href="/memorial"
@@ -420,7 +510,7 @@ export function DashboardPage() {
       </div>
 
       {/* ROW 3: Live Rightward-Sliding Family Moments Carousel + "See more" Button */}
-      <FamilyMomentsCarousel posts={posts} />
+      <FamilyMomentsCarousel posts={carouselPosts} />
     </main>
   );
 }

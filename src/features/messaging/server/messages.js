@@ -12,11 +12,12 @@ function validBody(value) { return typeof value === "string" ? value.trim() : ""
 
 function safeMessage(message) {
   return { id: message.id, senderId: message.senderId, sender: message.sender,
+    kind: message.kind || "text", isKeepsake: Boolean(message.isKeepsake),
     body: message.deletedAt ? null : message.body, createdAt: message.createdAt,
     editedAt: message.editedAt, deletedAt: message.deletedAt };
 }
 
-const MESSAGE_SELECT = { id: true, senderId: true, body: true, createdAt: true, editedAt: true, deletedAt: true,
+const MESSAGE_SELECT = { id: true, senderId: true, kind: true, isKeepsake: true, body: true, createdAt: true, editedAt: true, deletedAt: true,
   sender: { select: { displayName: true } } };
 
 function threadSummary(thread, userId, preferences, lastMessage = null) {
@@ -152,7 +153,8 @@ export async function markChatRead(userId, threadId, input) {
 }
 
 export async function sendChatMessage(userId, threadId, input) {
-  const body = validBody(input?.body);
+  const kind = ["text", "blessing", "thinking"].includes(input?.kind) ? input.kind : "text";
+  const body = validBody(input?.body) || (kind === "blessing" ? "Sent a blessing" : kind === "thinking" ? "Thinking of you" : "");
   if (!body || body.length > 4000) throw new HttpError("invalidInput");
   const db = getPrisma();
   return db.$transaction(async (tx) => {
@@ -165,7 +167,7 @@ export async function sendChatMessage(userId, threadId, input) {
       create: { userId, sentCount: 1, windowStartedAt: now },
       update: bucket && now.getTime() - bucket.windowStartedAt.getTime() < 60_000
         ? { sentCount: { increment: 1 } } : { sentCount: 1, windowStartedAt: now } });
-    const message = await tx.chatMessage.create({ data: { threadId, senderId: userId, body, createdAt: now }, select: MESSAGE_SELECT });
+    const message = await tx.chatMessage.create({ data: { threadId, senderId: userId, kind, body, createdAt: now }, select: MESSAGE_SELECT });
     await tx.chatThread.update({ where: { id: threadId }, data: { lastMessageAt: now } });
     await tx.chatParticipant.update({ where: { threadId_userId: { threadId, userId } }, data: { archived: false } });
     return safeMessage(message);

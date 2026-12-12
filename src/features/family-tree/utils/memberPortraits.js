@@ -1,4 +1,5 @@
 import { FAMILY_MEMBERS } from "@/mocks/familyTree";
+import { findKinship } from "@/features/family-tree/utils/relationshipCalculator";
 
 const MEMBER_PORTRAITS = {
   mariam: "/images/family/Fatemabegum_1stgen.jpg",
@@ -25,17 +26,14 @@ export function getMemberPortrait(memberId, customPhoto = null) {
 
 export function getSmartRoleKey(member, members = [], selfId = null) {
   if (!member) return "relative";
-  if (member.id === selfId) return "self";
-  if (KNOWN_ROLES.has(member.id)) return KNOWN_ROLES.get(member.id);
-  if (selfId) {
-    const self = members.find((m) => m.id === selfId);
-    if (self) {
-      if (self.parentIds?.includes(member.id)) return "parent";
-      if (self.spouseIds?.includes(member.id)) return "partner";
-      if (member.parentIds?.includes(selfId)) return "child";
-      if (self.parentIds?.some((pid) => member.parentIds?.includes(pid))) return "sibling";
+  if (selfId && member.id === selfId) return "self";
+  if (selfId && members.length > 0) {
+    const kinship = findKinship(selfId, member.id, members);
+    if (kinship.connected && kinship.roleKey && kinship.roleKey !== "relative") {
+      return kinship.roleKey;
     }
   }
+  if (KNOWN_ROLES.has(member.id)) return KNOWN_ROLES.get(member.id);
   return member.roleKey || "relative";
 }
 

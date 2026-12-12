@@ -84,7 +84,7 @@ export function PostCard({
       ? [post.original.image]
       : [];
   const visibleText = post.content || "";
-  const baseReactions = post.id === "post-2" ? 7 : 4;
+  const baseReactions = post.id === "post-2" ? 7 : post.id === "post-1" ? 4 : 0;
   const reactionTotal = baseReactions + (reaction ? 1 : 0);
 
   function save(event) {
@@ -325,11 +325,11 @@ export function PostCard({
         <div className="flex items-center gap-3">
           <span>
             <MessageCircle aria-hidden="true" className="mr-1 inline size-3.5" />
-            {t("commentCount", { count: format.number(post.comments.length) })}
+            {t("commentCount", { count: post.comments.length })}
           </span>
           <span>
             <Share2 aria-hidden="true" className="mr-1 inline size-3.5" />
-            {t("shareCount", { count: format.number(shareCount) })}
+            {t("shareCount", { count: shareCount })}
           </span>
         </div>
       </div>
@@ -345,6 +345,7 @@ export function PostCard({
                 type="button"
                 size="sm"
                 variant="ghost"
+                aria-label={t(`reactions.${key}`)}
                 aria-pressed={selected}
                 onClick={() => setReaction(selected ? null : key)}
                 className={`h-9 rounded-lg px-2.5 text-caption ${
@@ -365,7 +366,7 @@ export function PostCard({
           type="button"
           variant="ghost"
           size="sm"
-          className="ml-auto h-9 rounded-lg"
+          className="ml-auto h-9 shrink-0 rounded-lg whitespace-nowrap"
           aria-expanded={showComments}
           onClick={() => setShowComments(!showComments)}
         >

@@ -212,7 +212,7 @@ export function FamilyMomentsCarousel({ posts }) {
                       <div className="relative size-7 shrink-0 overflow-hidden rounded-full">
                         <Image
                           src={avatarSrc}
-                          alt={post.author?.name || ""}
+                          alt=""
                           fill
                           sizes="28px"
                           className="object-cover"
