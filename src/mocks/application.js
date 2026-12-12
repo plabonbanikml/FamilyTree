@@ -1,6 +1,4 @@
-﻿export const MOCK_UNREAD_MESSAGES = 2;
-
-export const NOTIFICATIONS = [
+﻿export const NOTIFICATIONS = [
   { id: "emergency", group: "alerts", key: "emergency", href: "/emergency", important: true, needsAction: true, read: false },
   { id: "care-reminder", group: "alerts", key: "careReminder", href: "/family-care", important: false, needsAction: true, read: false },
   { id: "tree-request", group: "requests", key: "treeRequest", href: "/family-tree", important: false, needsAction: true, read: false },
@@ -17,9 +15,4 @@ export const DASHBOARD_SCHEDULE = [
 export const DASHBOARD_EVENTS = [
   { key: "gathering", when: "weekend", href: "/events" },
   { key: "birthday", when: "nextWeek", href: "/events" },
-];
-
-export const DASHBOARD_ACTIVITY = [
-  { key: "photo", person: "Mariam Rahman", href: "/social-feed" },
-  { key: "tree", person: "Amina Rahman", href: "/family-tree" },
 ];

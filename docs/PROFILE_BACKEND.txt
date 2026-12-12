@@ -1,0 +1,51 @@
+PROFILE BACKEND STATUS
+======================
+
+Schema
+------
+- User keeps the verified login email, display name and date of birth.
+- UserProfile stores optional biography, location, occupation, education and
+  phone, plus profile visibility, birthday/contact visibility and revision.
+  Visibility defaults to private until the account owner opts in.
+- ProfileImage stores one avatar and one cover per account as MySQL blobs.
+  Uploads accept PNG/JPEG/WebP, limited to 2 MB avatar / 4 MB cover.
+- Migration: prisma/migrations/20261202090000_add_user_profile/migration.sql.
+  The follow-up migration 20261202110000_private_profile_default makes new
+  profiles private by default. Both were applied to local familytree_dev without
+  resetting existing accounts.
+
+Implemented
+-----------
+- GET/PATCH /api/profile use the verified server session. Profile edits validate
+  inputs and use a revision check. Login email cannot be changed through this API.
+- GET /api/profile/connections returns confirmed direct connections from active
+  family spaces only.
+- GET /api/profile/people/[personId] requires active membership in the same
+  family space and respects profile, birthday and contact visibility.
+- GET/PUT/DELETE /api/profile/images/[kind] require a verified session. Image
+  reads for other people require the same family membership and visibility.
+  Responses use no-store and nosniff headers.
+- Signed-in users see real profile data at /profile; /profile?demo=1 keeps the
+  fictional preview separate. Signed-out visitors see a login prompt.
+- The top-right account menu shows the real session's name/email and signs out
+  through Better Auth. The fictional demo identity remains on demo pages.
+- English/Bengali UI uses translation keys. Real profile posts and upcoming
+  events are not displayed because those modules still use fictional data.
+
+Verification
+------------
+- npm run db:deploy applied the new migration; prisma migrate status reported
+  the database schema is up to date.
+- npm run auth:verify exercised profile save/conflict, private member access,
+  image upload/read, English/Bengali browser render and edit persistence.
+  It deletes its fictional accounts and family space afterward.
+
+Limits
+------
+- The application route group is development-only until the other application
+  modules have real authorization. This profile API already requires a real
+  verified session, including in production.
+- Image blobs are stored in MySQL for local development. A production release
+  should add backups and an image processing/delivery policy.
+- Profile posts and family events belong to other modules and are not part of
+  this database integration.

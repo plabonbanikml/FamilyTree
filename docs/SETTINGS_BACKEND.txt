@@ -1,0 +1,23 @@
+SETTINGS BACKEND STATUS
+=======================
+
+- GET/PATCH /api/settings read and save the signed-in user's family invitation
+  and family review alert preferences with revision-based conflict handling.
+  The settings are stored in UserSettings and now control in-app notification
+  creation. External email or push delivery is not configured.
+- GET /api/settings/export returns only the signed-in user's account, profile,
+  images (base64), memberships, linked-person records, and claims. It omits
+  password hashes, session tokens, invitation secrets, and other people's full
+  family trees. The browser downloads this as JSON.
+- Better Auth handles password-confirmed account deletion and session removal.
+  A beforeDelete guard rejects deletion if the account owns any family space.
+  The owner must first transfer each space to another active member using the
+  Family Tree ownership control. Historical actor references become null when
+  the account is deleted; family contributions and records remain in the space.
+- Migration: prisma/migrations/20261203010000_account_settings_and_deletion.
+  Applied to local familytree_dev; prisma migrate status reports schema up to
+  date. npm run auth:verify covered preference save/conflict, data export,
+  ownership guard and account deletion. npm run db:verify passed with unchanged
+  pre-existing rows. Production use
+  still requires database backups, email delivery and a privacy retention
+  policy for historic family records and audit details.

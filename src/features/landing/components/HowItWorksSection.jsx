@@ -1,30 +1,67 @@
-import { SectionHeader } from "@/components/shared/SectionHeader";
-import { STEPS } from "@/features/landing/content";
+"use client";
+
+import { Film } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import { STEPS } from "@/features/landing/content";
+import { Reveal } from "@/features/landing/components/Reveal";
+
+const WALKTHROUGH_VIDEO_ID = "PM79Epw_cp8";
 
 export function HowItWorksSection() {
   const t = useTranslations("Landing.steps");
   const format = useFormatter();
+
   return (
-    <section id="how-it-works" aria-labelledby="how-it-works-title" className="scroll-mt-8 bg-secondary-surface">
+    <section id="how-it-works" aria-labelledby="how-it-works-title" className="scroll-mt-8 border-y bg-secondary-surface/65">
       <div className="mx-auto max-w-[var(--content-max-width)] px-4 py-16 md:px-6 lg:px-8 lg:py-24">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="mb-4 text-caption font-semibold text-brand-accent-foreground">{t("eyebrow")}</p>
-          <SectionHeader
-            id="how-it-works-title"
-            title={t("title")}
-            description={t("description")}
-          />
+        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-14">
+          <Reveal>
+            <p className="mb-3 inline-flex items-center gap-3 text-caption font-semibold tracking-wider text-brand-accent-foreground">
+              <span aria-hidden="true" className="h-px w-8 bg-brand-accent" />
+              {t("eyebrow")}
+            </p>
+            <h2 id="how-it-works-title" className="text-[clamp(1.75rem,3.2vw,2.35rem)] leading-[1.2] font-bold text-foreground">
+              {t("title")}
+            </h2>
+            <p className="mt-3 max-w-xl text-body text-muted-foreground">{t("description")}</p>
+
+            <ol className="mt-8 space-y-6">
+              {STEPS.map(({ number, key }) => (
+                <li key={number} className="flex items-start gap-4 border-t border-border/80 pt-5 first:border-t-0 first:pt-0">
+                  <span className="mt-0.5 text-[1.5rem] leading-none font-bold text-brand-accent-foreground">
+                    {format.number(number, { minimumIntegerDigits: 2, useGrouping: false })}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-card-heading font-semibold text-foreground">{t(`${key}Title`)}</h3>
+                    <p className="mt-1 text-nav leading-relaxed text-muted-foreground">{t(`${key}Description`)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Reveal>
+
+          <Reveal delay={120} className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-caption font-semibold text-primary">
+                <Film aria-hidden="true" className="size-4 text-brand-accent-foreground" />
+                {t("videoTitle")}
+              </span>
+              <span className="text-timestamp text-muted-foreground">{t("videoBadge")}</span>
+            </div>
+            <div className="relative aspect-video w-full overflow-hidden rounded-2xl border bg-[#18141c] shadow-md">
+              <iframe
+                src={`https://www.youtube.com/embed/${WALKTHROUGH_VIDEO_ID}?rel=0`}
+                title={t("videoTitle")}
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+            </div>
+            <p className="text-caption text-muted-foreground">{t("videoSubtitle")}</p>
+          </Reveal>
         </div>
-        <ol className="mt-10 grid gap-4 md:grid-cols-3 md:gap-0">
-          {STEPS.map(({ number, key }, index) => (
-            <li key={number} className={`relative rounded-xl border bg-card p-5 sm:p-6 ${index === 1 ? "md:mx-3" : ""}`}>
-              <span className="inline-flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground text-caption font-semibold">{format.number(number, { minimumIntegerDigits: 2, useGrouping: false })}</span>
-              <h3 className="mt-4 text-card-heading font-semibold">{t(`${key}Title`)}</h3>
-              <p className="mt-2 max-w-sm text-muted-foreground">{t(`${key}Description`)}</p>
-            </li>
-          ))}
-        </ol>
       </div>
     </section>
   );

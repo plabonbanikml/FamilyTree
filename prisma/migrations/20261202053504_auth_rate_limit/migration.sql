@@ -1,0 +1,10 @@
+-- CreateTable
+CREATE TABLE `AuthRateLimit` (
+    `id` VARCHAR(36) NOT NULL,
+    `key` VARCHAR(255) NOT NULL,
+    `count` INTEGER NOT NULL,
+    `lastRequest` BIGINT NOT NULL,
+
+    UNIQUE INDEX `AuthRateLimit_key_key`(`key`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

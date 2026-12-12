@@ -174,7 +174,7 @@ Verify 320, 375, 768, 1024, and 1440px in both themes. Test long Bangla content 
 
 ## GD-11 · Icons and accessibility
 
-Use lucide-react outline icons exclusively. Small/default/large sizes are 1/1.25/1.5rem (16/20/24px); stroke is 1.75. Hide decorative icons with aria-hidden; label every icon-only control. Do not use emojis as UI icons.
+Use lucide-react outline icons for interface controls. The FamilyTree brand logo uses the bundled `public/icons/familytree.svg` in the favicon and shared Brand component. Small/default/large interface icon sizes are 1/1.25/1.5rem (16/20/24px); stroke is 1.75. Hide decorative icons with aria-hidden; label every icon-only control. Do not use emojis as UI icons.
 
 Target WCAG 2.2 AA: 4.5:1 for normal text, 3:1 for qualifying large text and relevant non-text boundaries. Visible focus, semantic headings, skip navigation, keyboard interaction, accessible errors, dialog focus trapping/return, and reduced motion are required. Status icons and labels supplement color.
 

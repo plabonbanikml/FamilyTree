@@ -52,7 +52,7 @@ export function deleteComment(posts, postId, commentId, authorId) {
 }
 
 export function createProfileShare({ id, original, author, caption, createdAt }) {
-  if (!original || original.scope !== "family") return null;
+  if (!original || !["family", "verifiedCircle"].includes(original.scope || "family")) return null;
   const source = original.kind === "share" ? original.original : original;
   return {
     id, kind: "share", scope: "family", destination: "profile", profileOwnerId: author.id,
