@@ -67,6 +67,24 @@ function openBrowser(url) {
   }
 }
 
+function needsNpmInstall() {
+  const nodeModules = path.join(ROOT, "node_modules");
+  const nextBin = path.join(nodeModules, ".bin", isWin ? "next.cmd" : "next");
+  const prismaClient = path.join(nodeModules, "@prisma", "client");
+  const mariadbPkg = path.join(nodeModules, "mariadb");
+  if (!fs.existsSync(nodeModules) || !fs.existsSync(nextBin) || !fs.existsSync(prismaClient) || !fs.existsSync(mariadbPkg)) {
+    return true;
+  }
+  try {
+    const pkgTime = fs.statSync(path.join(ROOT, "package.json")).mtimeMs;
+    const lockMarker = path.join(nodeModules, ".package-lock.json");
+    if (fs.existsSync(lockMarker) && pkgTime > fs.statSync(lockMarker).mtimeMs) {
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 async function waitForHttp(url, timeoutMs = 45000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -79,29 +97,53 @@ async function waitForHttp(url, timeoutMs = 45000) {
   return false;
 }
 
-async function ensureMysqlRunning(host, port) {
+async function ensureXamppAndMysql(host, port) {
   if (await checkPort(host, port)) {
-    console.log(`[OK] MySQL / MariaDB is running on ${host}:${port}`);
+    console.log(`[OK] MySQL / MariaDB is already running on ${host}:${port}`);
     return;
   }
-  const xamppMysqld = "C:\\xampp\\mysql\\bin\\mysqld.exe";
-  if (isWin && fs.existsSync(xamppMysqld)) {
-    console.log("MySQL is not running. Attempting to start XAMPP MySQL automatically...");
-    spawn(xamppMysqld, ["--defaults-file=C:\\xampp\\mysql\\bin\\my.ini"], {
-      detached: true,
-      stdio: "ignore",
-    }).unref();
-    for (let i = 0; i < 12; i += 1) {
-      await new Promise((r) => setTimeout(r, 1000));
-      if (await checkPort(host, port)) {
-        console.log(`[OK] XAMPP MySQL started on ${host}:${port}`);
-        return;
+
+  if (isWin) {
+    const xamppRoots = ["C:\\xampp", "D:\\xampp", "E:\\xampp"];
+    const xamppDir = xamppRoots.find((dir) => fs.existsSync(dir));
+
+    if (xamppDir) {
+      const xamppControl = path.join(xamppDir, "xampp-control.exe");
+      const mysqldExe = path.join(xamppDir, "mysql", "bin", "mysqld.exe");
+      const myIni = path.join(xamppDir, "mysql", "bin", "my.ini");
+
+      if (fs.existsSync(xamppControl)) {
+        console.log(`==> Opening XAMPP Control Panel (${xamppControl})...`);
+        spawn(xamppControl, [], { detached: true, stdio: "ignore" }).unref();
+      }
+
+      if (fs.existsSync(mysqldExe)) {
+        console.log(`==> Starting XAMPP MySQL automatically (${mysqldExe})...`);
+        const args = fs.existsSync(myIni) ? [`--defaults-file=${myIni}`] : [];
+        spawn(mysqldExe, args, { detached: true, stdio: "ignore" }).unref();
+      }
+
+      for (let i = 0; i < 15; i += 1) {
+        await new Promise((r) => setTimeout(r, 1000));
+        if (await checkPort(host, port)) {
+          console.log(`[OK] XAMPP MySQL is now running on ${host}:${port}`);
+          return;
+        }
       }
     }
   }
-  console.error(`\n[ERROR] MySQL / MariaDB is NOT running on ${host}:${port}.`);
-  console.error("Please open XAMPP Control Panel, click 'Start' next to MySQL, and run this script again.\n");
-  process.exit(1);
+
+  console.log(`\n[WAIT] Waiting for MySQL on ${host}:${port}...`);
+  console.log("If XAMPP Control Panel opened, please click 'Start' next to MySQL.");
+  for (let i = 0; i < 45; i += 1) {
+    await new Promise((r) => setTimeout(r, 1000));
+    if (await checkPort(host, port)) {
+      console.log(`[OK] MySQL connected on ${host}:${port}`);
+      return;
+    }
+  }
+
+  throw new Error(`MySQL / MariaDB did not start on ${host}:${port}. Please start MySQL in XAMPP and try again.`);
 }
 
 async function ensureDatabasesExist(dbUrl) {
@@ -124,50 +166,59 @@ async function ensureDatabasesExist(dbUrl) {
 
 async function main() {
   console.log("==================================================");
-  console.log("  FamilyTree — Automatic Setup & Dev Launcher");
+  console.log("  FamilyTree — 1-Click Setup & Auto Launcher");
   console.log("==================================================");
 
-  // 1. Ensure .env exists
+  // 1. Check .env
   const envPath = path.join(ROOT, ".env");
   const examplePath = path.join(ROOT, ".env.example");
   if (!fs.existsSync(envPath)) {
-    if (!fs.existsSync(examplePath)) {
-      throw new Error(".env.example not found in project root.");
-    }
+    if (!fs.existsSync(examplePath)) throw new Error(".env.example not found in project root.");
     fs.copyFileSync(examplePath, envPath);
     console.log("[OK] Created .env from .env.example (XAMPP default root@127.0.0.1:3306/familytree_dev)");
   } else {
-    console.log("[OK] Existing .env file found.");
+    console.log("[OK] .env already exists.");
   }
 
   const env = loadEnvFile(envPath);
   const dbUrl = env.DATABASE_URL || "mysql://root:@127.0.0.1:3306/familytree_dev";
   const parsedDb = new URL(dbUrl);
 
-  // 2. Install npm dependencies
-  runStep("Installing npm packages (npm install)...", npmCmd, ["install"]);
+  // 2. Smart dependency check: install ONLY if missing or outdated
+  if (needsNpmInstall()) {
+    runStep("Dependencies missing or updated — running npm install...", npmCmd, ["install"]);
+  } else {
+    console.log("[OK] Dependencies already installed — skipping npm install.");
+  }
 
-  // 3. Check / start MySQL & create database
-  await ensureMysqlRunning(parsedDb.hostname || "127.0.0.1", Number(parsedDb.port || 3306));
+  // 3. Auto-open XAMPP & start MySQL, then ensure database exists
+  await ensureXamppAndMysql(parsedDb.hostname || "127.0.0.1", Number(parsedDb.port || 3306));
   await ensureDatabasesExist(dbUrl);
 
-  // 4. Apply Prisma migrations & generate Prisma Client
+  // 4. Sync Prisma schema migrations & generate client
   runStep("Applying MariaDB / MySQL migrations (prisma migrate deploy)...", npxCmd, ["prisma", "migrate", "deploy"]);
   runStep("Generating Prisma Client...", npxCmd, ["prisma", "generate"]);
 
-  // 5. Launch Next.js dev server
-  console.log("\n==> Starting FamilyTree dev server (npm run dev)...");
-  const devProc = spawn(npmCmd, ["run", "dev"], {
-    cwd: ROOT,
-    stdio: "inherit",
-    shell: isWin,
-  });
-
-  // 6. Wait for http://localhost:3000, seed real family if needed, and open browser
+  // 5. Start Next.js dev server (or reuse if already running on port 3000)
   const baseUrl = env.BETTER_AUTH_URL || "http://localhost:3000";
+  const basePort = Number(new URL(baseUrl).port || 3000);
+  let devProc = null;
+
+  if (await checkPort("127.0.0.1", basePort)) {
+    console.log(`\n[OK] FamilyTree dev server is already running on ${baseUrl}`);
+  } else {
+    console.log("\n==> Starting FamilyTree dev server (npm run dev)...");
+    devProc = spawn(npmCmd, ["run", "dev"], {
+      cwd: ROOT,
+      stdio: "inherit",
+      shell: isWin,
+    });
+  }
+
+  // 6. Wait for server, seed family data (idempotent), and open browser
   const ready = await waitForHttp(`${baseUrl}/api/auth/get-session`, 45000);
   if (ready) {
-    console.log("\n==> Seeding 4-generation Rahman-Hasan Family (idempotent)...");
+    console.log("\n==> Ensuring 4-generation Rahman-Hasan Family data is seeded...");
     spawnSync(process.execPath, [path.join(ROOT, "scripts", "seed-real-family.mjs")], {
       cwd: ROOT,
       stdio: "inherit",
@@ -180,7 +231,9 @@ async function main() {
     openBrowser(`${baseUrl}/login`);
   }
 
-  devProc.on("exit", (code) => process.exit(code ?? 0));
+  if (devProc) {
+    devProc.on("exit", (code) => process.exit(code ?? 0));
+  }
 }
 
 main().catch((err) => {
