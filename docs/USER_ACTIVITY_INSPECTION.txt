@@ -1,0 +1,800 @@
+FAMILYTREE — USER ACTIVITY INFORMATION & DEVELOPER INSPECTION
+সংগ্রহের তারিখ: ১৩ ডিসেম্বর ২০২৬ (Asia/Dhaka)
+প্রকল্প: C:\Users\USER\Desktop\Family-Tree
+
+১. এই নথির উদ্দেশ্য ও সীমা
+==========================
+ব্যবহারকারী কী কাজ শুরু করেন, কোন screen/route ব্যবহার করেন, system কী করে,
+কোথায় সিদ্ধান্ত হয় এবং কাজের ফল কী—সেই তথ্য সংগ্রহ করা হয়েছে। পরবর্তী ধাপে
+এই তথ্য দিয়ে user activity diagram বা swimlane diagram তৈরি করা যাবে।
+এটি প্রথম ধাপের information gathering; চূড়ান্ত diagram বা নতুন implementation নয়।
+
+পদ্ধতি: route, component, event handler, context/store, API, server operation,
+Prisma schema, navigation এবং প্রাসঙ্গিক documentation পড়ে static inspection।
+“ব্যবহারকারীর দৃষ্টিতে” অংশটি screen ও handler পড়ে নির্ণীত journey; browser-এ
+কাজ করে দেখা usability review নয়। “Developer-এর দৃষ্টিতে” অংশে সেই journey-র
+কোড, storage, authorization এবং integration সীমা উল্লেখ করা হয়েছে।
+
+কোনো unit/integration/browser test, lint, build, verification script, seed,
+migration অথবা database query চালানো হয়নি। .env, database dump বা ব্যক্তিগত
+seed record থেকে তথ্য সংগ্রহ করা হয়নি। কোনো live user action সম্পাদন করা হয়নি।
+নিচের “আছে” অর্থ code path আছে; runtime-এ সফল হয়েছে এমন দাবি নয়।
+
+ব্যবহৃত অবস্থা:
+  [API]      UI থেকে server endpoint ডাকা হচ্ছে; endpoint-এ DB operation আছে।
+  [MIXED]    API এবং local/browser state দুটো আছে; সব কাজ DB-তে যায় না।
+  [LOCAL]    React state অথবা localStorage-এ demo/preview কাজ।
+  [DISABLED] UI নিষ্ক্রিয় অথবা কাজটি unavailable দেখায়।
+  [SERVER]   server capability আছে, কিন্তু সংশ্লিষ্ট UI সংযোগ সম্পূর্ণ পাওয়া যায়নি।
+এই চিহ্নগুলো production readiness, security certification বা test result নয়।
+
+২. বর্তমান প্রকল্পের পরিচয়
+==========================
+পণ্য: পরিবারভিত্তিক tree, যোগাযোগ, অনুষ্ঠান, যত্ন, স্মৃতি ও জরুরি সহায়তার platform।
+Stack: Next.js App Router 16.4.6, JavaScript, React, Tailwind CSS, npm,
+next-intl, Better Auth, Prisma এবং MySQL datasource/MariaDB adapter।
+UI design reference: Modern Heirloom; theme: Light, Dark, System।
+ভাষা: English (en), বাংলা (bn); English URL unprefixed, বাংলা URL /bn দিয়ে শুরু।
+উদাহরণ: /family-tree এবং /bn/family-tree। API URL locale prefix ব্যবহার করে না।
+
+আটটি business module:
+  M01 Interactive Family Tree
+  M02 Family Social & Communication — feed, friends, messages, groups, rooms,
+      Emergency Feed/incident coordination এই module-এর অন্তর্ভুক্ত।
+  M03 Event Management
+  M04 AfterLife Death Vault & Digital Legacy — beneficiary access সহ।
+  M05 Family Management — workspace, invitation, membership, ownership।
+  M06 Family Health & Care Management
+  M07 Digital Memorial
+  M08 Emergency Bridge — QR/public responder flow; Emergency Feed থেকে পৃথক।
+
+Supporting capability: Landing, Authentication, Dashboard, Profile, Settings,
+Notifications, Localization এবং Design System। Directory বা sidebar item-এর
+সংখ্যাকে business module-এর সংখ্যা হিসেবে ব্যবহার করা যাবে না।
+
+বর্তমান গুরুত্বপূর্ণ সীমা:
+  - (application)/layout.js development ছাড়া notFound() দেয়। Login থাকা সত্ত্বেও
+    production-এ এই application pages খোলার অনুমতি এই layout দেয় না।
+  - Development-এ application layout নিজে login বাধ্যতামূলক করে না। কিন্তু
+    protected API বাস্তব Better Auth session চায়; demo user সেই session নয়।
+  - /demo development-এ dashboard-এ redirect করে; বাস্তব session তৈরি করে না।
+  - Public /bridge/[token] ও /bridge/identify application layout-এর বাইরে।
+  - পুরোনো AGENTS.md ও কিছু architecture document frontend-only/planned বলে;
+    বর্তমান কোডে backend আছে। আবার API থাকলেও কিছু UI এখনও local preview।
+    এই নথিতে বর্তমান handler-কে কার্যক্রমের evidence ধরা হয়েছে।
+
+সূত্র: package.json; AGENTS.md; docs/architecture/OVERVIEW.md;
+docs/architecture/MODULE_BOUNDARIES.md; docs/DESIGN_SYSTEM.md;
+src/app/[locale]/(application)/layout.js; src/app/[locale]/demo/page.js;
+src/features/auth/context/DemoUserContext.jsx; src/lib/protectedApi.js;
+src/i18n/routing.js; src/i18n/request.js; prisma/schema.prisma।
+
+৩. Actor / swimlane-এর জন্য ভূমিকা
+==================================
+A01 Visitor: landing দেখা, ভাষা/theme নির্বাচন, register/login শুরু।
+A02 Account user: বাস্তব session-সহ API ব্যবহারকারী; membership থাকা আলাদা শর্ত।
+A03 Family member: নির্দিষ্ট family space-এ ACTIVE membership আছে।
+A04 Family admin: review ও membership ব্যবস্থাপনার server role ADMIN।
+A05 Family owner: OWNER; ownership transfer-এর মতো বিশেষ কাজের অধিকার।
+A06 Invited/join applicant: invitation গ্রহণ বা membership approval-এর অপেক্ষায়।
+A07 Person claimant: tree-এর একটি person record নিজের পরিচয় হিসেবে দাবি করেন।
+A08 Conversation participant/group admin/room host: thread-নির্দিষ্ট ভূমিকা।
+A09 Event organizer/guest: অনুষ্ঠান পরিচালনা অথবা RSVP/অংশগ্রহণের ভূমিকা।
+A10 Care recipient/caregiver: যত্নের access grant ও task-এর সংশ্লিষ্ট ব্যক্তি।
+A11 Emergency reporter/coordinator/helper: Emergency Feed-এর incident role।
+A12 Vault owner/beneficiary/trusted verifier: বর্তমানে local simulation role।
+A13 Emergency card owner: নিজের responder card পরিচালনা করেন।
+A14 Public responder: token/QR দিয়ে সীমিত emergency card দেখেন; login প্রয়োজন নেই।
+A15 Developer: code, configuration, API/schema এবং preview boundary বোঝেন।
+
+একই ব্যক্তি একাধিক actor হতে পারেন। Family-tree person record এবং login user
+এক জিনিস নয়; linkedUserId/claim-এর মাধ্যমে সম্পর্ক হতে পারে। Demo account ID,
+local owner label বা verification badge বাস্তব server permission-এর প্রমাণ নয়।
+
+৪. Route ও entry point তালিকা
+=============================
+Public/support:
+  /                         Landing; features, how-it-works, privacy, FAQ, demos।
+  /register                 Account registration।
+  /login                    Sign in; development demo entry।
+  /forgot-password          Recovery বর্তমানে unavailable।
+  /reset-password           Reset বর্তমানে unavailable।
+  /verify-email             Login-এ redirect; সক্রিয় OTP journey নেই।
+  /demo                     Development dashboard redirect।
+  /bridge/[token]           Public emergency responder card।
+  /bridge/identify          Photo identification preview; matching unavailable।
+  /design-system            UI showcase; route-এ development guard পাওয়া যায়নি।
+
+Development application:
+  /dashboard                Overview এবং module shortcut।
+  /family-tree              Tree, member, family workspace ও review UI।
+  /social-feed              Family posts।
+  /friends                  Connections/request/discovery।
+  /messages                 Conversation UI।
+  /groups                   Group directory।
+  /rooms                    Live room directory।
+  /events                   Calendar ও event workspace।
+  /emergency                Emergency Feed/incident workspace।
+  /family-care              Care consent, prescription, task।
+  /death-vault               Local legacy vault preview।
+  /beneficiary-access       Local beneficiary preview।
+  /memorial                 Local digital memorial preview।
+  /emergency-bridge         Card owner workspace।
+  /profile                  Profile; ?member= query route থেকে component-এ যায়।
+  /settings                 Settings-এর account tab।
+  /privacy-security         একই SettingsPage-এর privacy tab।
+  /notifications            Notification history।
+
+Family Management-এর পৃথক /family-management route পাওয়া যায়নি; বর্তমান
+workspace/invitation/access UI family-tree-র মধ্যে। Dynamic [module] dispatcher
+অজানা module-এ notFound() দেয়। Sidebar-এর বাইরেও groups/rooms/profile route আছে।
+
+সূত্র: src/config/navigation.js; src/app/[locale]/(application)/[module]/page.js;
+src/app/[locale]/(application)/family-tree/page.js;
+src/app/[locale]/(application)/social-feed/page.js;
+src/app/[locale]/bridge/[token]/page.js; src/app/[locale]/bridge/identify/page.js;
+src/app/[locale]/design-system/page.js।
+
+৫. সাধারণ entry, navigation ও overview activity
+==============================================
+F01 — Visit, language/theme এবং account entry [LOCAL navigation]
+Actor: Visitor।
+Start -> landing -> features/how-it-works/privacy/FAQ দেখা ->
+  [account আছে?]
+    হ্যাঁ -> /login।
+    না -> /register।
+ঐচ্ছিক: ভাষা বদল -> locale route; theme বদল -> Light/Dark/System।
+Landing QR ও vault simulator button শুধু UI state বদলায়; actual scan,
+beneficiary approval বা credential release করে না।
+End: নির্বাচিত page/locale/theme।
+সূত্র: src/features/landing/components/LandingPage.jsx;
+InteractiveSimulatorsSection.jsx; src/components/layout/PublicNavigation.jsx;
+src/components/shared/Providers.jsx; src/i18n/changeLocale.js।
+
+F02 — Development entry ও protected data branch [MIXED]
+Start -> /demo -> [NODE_ENV development?]
+  না -> 404/notFound।
+  হ্যাঁ -> /dashboard -> screen-এর data API request -> [real session আছে?]
+    না -> protected API 401; feature অনুযায়ী sign-in/empty/error state।
+    হ্যাঁ -> resource membership/permission check -> allowed data/action।
+Demo user শুধু development display/context; demo entry-কে login success হিসেবে
+diagram-এ আঁকা যাবে না।
+
+F03 — Application navigation [LOCAL navigation]
+Actor: application visitor/account user।
+Sidebar/mobile nav/profile menu -> module নির্বাচন -> localized route।
+Search dialog -> page title লিখুন -> matching navigation item -> route।
+এটি page navigation search; person/post/message database search নয়।
+Profile menu -> profile/settings/privacy, language/theme অথবা logout।
+Real logout -> authClient.signOut -> সফল হলে /login এবং router refresh।
+Demo logout link -> /login; বাস্তব session revoke flow নয়।
+সূত্র: src/components/layout/{AppShell,SearchDialog,ProfileMenu,Sidebar,
+MobileNavigation}.jsx; src/config/navigation.js।
+
+F04 — Dashboard overview [API read; action shortcuts]
+Start -> /dashboard -> GET /api/dashboard/overview -> session + active spaces ->
+  [কোনো active space আছে?]
+    না -> empty family/event/care/post collections।
+    হ্যাঁ -> family circle, upcoming event, care schedule, recent posts।
+User -> relevant card/shortcut -> tree/messages/events/care/memorial/bridge।
+Pending notification -> related navigation; notification provider-ও আলাদা data আনে।
+Check-in ও dashboard care “mark done” button disabled; এগুলো task completion নয়।
+Fetch failure UI-তে পূর্ণ retry/error flow নেই; empty/loading-looking state থাকতে
+পারে। Family circle online indicator linkedUserId থেকে আসে, live presence নয়।
+সূত্র: src/features/dashboard/components/DashboardPage.jsx:47;
+src/app/api/dashboard/overview/route.js:5।
+
+F05 — Notification দেখা, পড়া ও action-এ যাওয়া [API]
+Actor: signed-in recipient।
+Bell/history -> GET inbox -> [loading / signedOut / error / real] ->
+  signedOut: login link; error: retry; real: all/unread/needsAction filter।
+Notification -> mark read অথবা mark all -> API -> inbox/badge refresh।
+আরও records থাকলে load more; visible tab-এ প্রায় ৩০ সেকেন্ড অন্তর refresh।
+Action link -> invitation/join/claim/relationship/ownership সংক্রান্ত tree route।
+ReadAt বদলানো এবং required action resolve হওয়া পৃথক।
+needsAction = actionRequired AND unresolved AND unexpired।
+Server list শুধু recipient-এর records; family action transaction-এ notification
+create/resolve করার helper আছে। বর্তমান inbox প্রধানত family workflow kinds।
+সীমা: notificationHref space/view/action query বানায়, কিন্তু বর্তমান tree/workspace
+components-এ সেগুলো পড়ে নির্দিষ্ট panel খোলার সংযোগ পাওয়া যায়নি। তাই link click
+করলেই সঠিক review panel খোলে—এমন completed branch ধরে নেওয়া যাবে না।
+সূত্র: src/features/notifications/context/NotificationContext.jsx;
+src/features/notifications/components/NotificationCenter.jsx;
+src/features/notifications/client.js; src/features/notifications/server/inbox.js;
+src/features/family-tree/components/FamilyTreePage.jsx।
+
+৬. Authentication ও family workflow
+====================================
+F06 — Registration [API]
+Actor: Visitor।
+/register -> first/last name, email, জন্মতারিখ, password/confirmation, agreement ->
+  [client validation ঠিক?]
+    না -> field error + প্রথম invalid field focus -> সংশোধন।
+    হ্যাঁ -> loading -> authClient.signUp.email -> server validation/DB ->
+      failure: submit error/retry; success: password field clear -> /dashboard।
+Client-এ নাম, valid email, valid/nonfuture DOB, কমপক্ষে ৮ অক্ষরের password,
+matching confirmation এবং agreement লাগে। Auth server-এর minimum password ৪;
+client ও server policy একই নয়। Email verification required নয়; auto sign-in আছে।
+সূত্র: src/features/auth/components/RegisterForm.jsx:34;
+src/features/auth/validations/authValidation.js:18;
+src/features/auth/server/auth.js:47।
+
+F07 — Login, recovery ও logout [API / DISABLED recovery]
+/login -> email/password -> validate -> signIn.email ->
+  invalid credentials: error; exception: unavailable; success: dashboard + refresh।
+Forgot/reset password -> unavailable notice -> login-এ ফেরার link।
+Verify-email -> login redirect। সক্রিয় OTP/email recovery flow পাওয়া যায়নি।
+Logout-এর flow F03-এ আছে।
+সূত্র: src/features/auth/components/{LoginForm,ForgotPasswordForm,
+ResetPasswordForm}.jsx; src/app/[locale]/verify-email/page.js।
+
+F08 — Family tree খোলা ও ঘুরে দেখা [MIXED]
+Actor: development viewer অথবা signed-in member।
+/family-tree -> local workspace পড়া -> GET family-spaces -> প্রতিটি space-এর
+details -> পাওয়া DB spaces browser workspace-এ copy -> active tree নির্বাচন।
+User -> tree/list view -> name search -> person select -> details -> self/person
+focus, ancestors/descendants, branch collapse, relationship path highlight।
+  [workspace নেই?] -> create/join controls।
+  [storage corrupt?] -> backup download -> reset চাইলে confirmation -> empty state।
+  [storage unavailable?] -> in-memory state থাকতে পারে।
+  [API failed?] -> catch নীরব; আগের local state থাকতে পারে।
+DB import-এ local demo identity-কে owner label দেওয়া হয় এবং proposals/claims/
+invites খালি করা হয়। UI owner label বাস্তব server role নয়।
+Storage: familytree-workspaces-demo-v2; user/session অনুযায়ী আলাদা key নয়।
+সূত্র: src/features/family-tree/components/FamilyTreePage.jsx:43;
+src/features/family-management/hooks/useFamilyWorkspace.js:7;
+src/features/family-management/components/FamilyStorageRecovery.jsx।
+
+F09 — Family create/join/invite/manage: বর্তমান UI [LOCAL]
+Create: family drawer -> family name -> local createSpace -> self person + owner
+membership -> workspace নির্বাচন -> tree।
+Join: ১৬ সংখ্যার code -> normalize বাংলা digits/space/hyphen ->
+  [সঠিক target, open ও unexpired code?]
+    না -> invalid-code notice।
+    হ্যাঁ -> PENDING -> simulated approve/decline ->
+      approved -> user consent/activate -> ACTIVE; decline -> প্রবেশ নয়।
+Invitation: generate -> code copy -> revoke/redeem/review -> local update।
+Non-owner member -> leave -> confirm -> local membership LEFT।
+এই controls browser domain functions ডাকে। একই নামের server API থাকলেও এই
+UI action থেকে সেই server operation সম্পন্ন হয়—এমন evidence নেই।
+সূত্র: src/features/family-management/components/FamilyAccessPanel.jsx:34;
+FamilyInvitationPanel.jsx; src/features/family-management/domain/workspace.js।
+
+F10 — Add/edit family person [MIXED; persistence অসম্পূর্ণ]
+Select reference person -> add parent/child/partner/sibling অথবা add member ->
+name, optional image/gender/years/biography -> [same-name duplicate?]
+  হ্যাঁ -> distinct person হিসেবে চিহ্নিত করতে হয়।
+Valid -> local published person/relationship -> success toast -> select new person।
+DB space হলে পরে POST people/quick-add যায়। HTTP result/new server ID ব্যবহার
+করা হয় না; local photo request-এ যায় না। তাই end state “local person added;
+server result not confirmed” হিসেবে লিখতে হবে।
+Edit -> details dialog -> local revision/name validation -> local update ->
+DB space হলে PATCH। Client expectedRevision পাঠায়; server revision পড়ে।
+HTTP failure-ও UI success থেকে আলাদা করে দেখানো হয় না।
+সূত্র: src/features/family-tree/components/AddMemberDialog.jsx:59,116;
+FamilyTreePage.jsx:674,695; src/features/family-tree/server/tree.js:180;
+src/app/api/family-spaces/[spaceId]/people/quick-add/route.js।
+
+F11 — Claim, publication ও relationship review: বর্তমান UI [LOCAL]
+Draft -> review panel -> simulated publish -> local published person।
+Claim -> published/unlinked person -> request -> pending -> confirm/decline ->
+  confirm হলে availability পুনরায় যাচাই -> local account-person link।
+Relationship -> from/type/to -> propose new/correct/remove -> validate -> pending ->
+  confirm: current graph/revision যাচাই -> graph update; decline: edge অপরিবর্তিত।
+Invalid branch: self-link, missing person, duplicate edge, ancestry cycle,
+stale graph revision -> error/blocked action।
+Panel controls local update করে; server review notification স্বয়ংক্রিয়ভাবে
+তৈরি হয়েছে ধরে নেওয়া যাবে না।
+সূত্র: src/features/family-tree/components/{PersonReviewPanel,RelationshipPanel}.jsx;
+src/features/family-tree/domain/relationships.js;
+src/features/family-management/domain/workspace.js।
+
+F12 — GEDCOM import/export [LOCAL]
+Export -> selected workspace -> serialize -> browser .ged download -> end।
+Import -> file select -> FileReader -> parse -> [valid?]
+  না -> invalid file toast; হ্যাঁ -> local নতুন space -> import success।
+Server GEDCOM endpoints আলাদাভাবে আছে; এই handlers সেগুলো ব্যবহার করে না।
+সূত্র: src/features/family-tree/components/FamilyTreePage.jsx:111,131;
+src/features/family-tree/utils/gedcom.js।
+
+F13 — Family administration-এর আলাদা server workflow [SERVER]
+Developer diagram-এ এটি F09/F11-এর browser simulation থেকে আলাদা থাকবে।
+Create -> authenticated user -> transaction -> FamilySpace + ACTIVE OWNER +
+linked self Person + AuditEvent।
+Invite -> ACTIVE OWNER/ADMIN -> existing target account/duplicate check ->
+target-bound ১৬ সংখ্যার code -> HMAC storage -> ৭ দিনের expiry -> notification।
+Redeem -> join attempt limit -> code/target/expiry/status check -> USED invitation
+এবং PENDING membership -> reviewer notification।
+Review -> OWNER/ADMIN -> PENDING to APPROVED/DECLINED -> recipient activation -> ACTIVE।
+Revoke -> permitted reviewer -> ACTIVE to REVOKED; owner revoke করা যায় না।
+Leave -> non-owner ACTIVE to LEFT -> linked account/claims/proposals/chat access
+ও সংশ্লিষ্ট action state cleanup।
+Ownership transfer -> current OWNER -> ACTIVE target -> নতুন OWNER,
+পুরোনো owner ADMIN -> audit/notification।
+Standard person create -> DRAFT; permitted reviewer -> PUBLISHED।
+Quick-add-এর পৃথক path active member-কে সরাসরি PUBLISHED person তৈরি করতে দেয়।
+Claim -> active/unlinked user + eligible person -> PENDING -> অন্য OWNER/ADMIN
+review -> CONFIRMED/DECLINED -> confirmed হলে account link।
+Relationship proposal -> visible endpoints + graph validation -> PENDING ->
+reviewer পুনরায় validate -> confirm graph change অথবা decline।
+Merge -> OWNER/ADMIN -> compatible published candidates, source unlinked,
+no blocking pending work -> source MERGED, target retained, graph rewired।
+Undo -> compatible audit/revision/unchanged graph -> restore; অন্যথায় conflict।
+Merge/undo-এর connected UI inspected tree components-এ পাওয়া যায়নি।
+সূত্র: src/features/family-management/server/{spaces,invitations,joinAttempts}.js;
+src/features/family-tree/server/{tree,people,duplicates}.js;
+src/app/api/family-spaces/[spaceId]/ এবং nested routes।
+
+৭. Family Social & Communication এবং Event Management
+======================================================
+F14 — Social feed/post/comment/share [API; কিছু mismatch]
+Actor: active family member, post/comment author।
+/social-feed -> GET feed/profile -> search author/content -> filter all/family/
+verified circle -> composer -> text/image/audience -> publish -> API -> post display।
+  input invalid -> validation; API failure -> unavailable toast।
+Own post -> edit/delete -> author-scoped API -> displayed collection update।
+Comment -> nonempty text -> API -> comment; own comment edit/delete।
+Permitted post -> share -> optional caption -> shareToProfile -> local share card।
+শেষ অবস্থা: API write response অথবা error; composer save-এর অপেক্ষা না করে clear হয়।
+সীমা:
+  - UI image-only post মানে, API nonempty text চায়; একাধিক image নিলেও publish
+    request প্রথম image পাঠায়।
+  - Trust/KYC/vault checklist local score; real verification flow নয়।
+  - Feed API মূলত active space দিয়ে scope করে; audience label-এর সব visibility
+    rule বা verified-circle eligibility সেখানে enforce হতে দেখা যায়নি।
+  - Share API created ID ফেরায় না; UI local ID বানায়। Like API আছে, কিন্তু
+    inspected page-এ connected like flow পাওয়া যায়নি।
+সূত্র: src/features/social-feed/components/SocialFeedPage.jsx:48,120,149;
+PostComposer.jsx:42,81; src/features/social-feed/utils/feed.js;
+src/app/api/social-feed/route.js; src/app/api/social-feed/[postId]/route.js।
+
+F15 — Friends/request/accept [API + local suggestion dismissal]
+/friends -> friends/incoming/suggestions load -> search/filter -> suggestion ->
+send request -> PENDING -> recipient accepts/declines -> ACCEPTED/DECLINED।
+Existing connection -> remove -> API -> list update।
+API error -> toast; self/empty target invalid; accept/decline intended recipient-কে
+চেক করে। Suggestion dismiss শুধু current React state।
+Friend card message action -> generic /messages; নির্দিষ্ট direct thread তৈরি নয়।
+Outgoing cancel API আছে, বর্তমান page-এ outgoing management UI নেই।
+Suggestions global account list থেকে; verified-only eligibility পাওয়া যায়নি।
+Request button-এর connected-style label-কে ACCEPTED status হিসেবে ধরা যাবে না।
+সূত্র: src/features/friends/components/FriendsPage.jsx:42,104;
+src/app/api/friends/route.js।
+
+F16 — Conversation ও text messaging [API + local gaps]
+/messages -> thread summaries/rooms -> thread নির্বাচন -> nonempty message ->
+optimistic local append -> POST ->
+  success: temporary ID replace; failure: text message সরিয়ে error toast।
+Gesture/blessing -> optimistic append + POST।
+Keepsake -> local toggle + PATCH -> shared message flag; personal bookmark নয়।
+Server decision: ACTIVE thread participant + ACTIVE family membership;
+message length <= ৪০০০; অন্য active participant থাকতে হবে; send rate limit আছে।
+সীমা: UI initial load-এ lastMessage নেয়; selection full history fetch করে না।
+Unread clear local; server read endpoint selection থেকে ডাকা হয় না।
+History pagination, direct/group creation, pin/mute/archive, own-message edit/
+soft delete-এর server operations আছে; সম্পূর্ণ UI journey সংযুক্ত পাওয়া যায়নি।
+Gesture/keepsake/কিছু room action-এর error handling text send-এর মতো সম্পূর্ণ নয়।
+সূত্র: src/features/messaging/components/MessagingPage.jsx:59,161,182,238,261;
+src/features/messaging/server/messages.js:32,76,107,137,155;
+src/app/api/messages/threads/ এবং nested routes।
+
+F17 — Groups ও rooms [MIXED]
+/groups -> existing group list/search -> messages navigation।
+Create group -> dialog -> submit -> unavailable toast [DISABLED flow]।
+/rooms বা messages -> room title + cinema/voice mode -> POST -> room open -> text send।
+Server room create active space-এর active members-কে participant করে।
+Voice join/mute/deafen UI state; actual voice transport পাওয়া যায়নি।
+YouTube URL -> video ID -> embedded player; playback sync feedback local,
+shared playback synchronization পাওয়া যায়নি।
+সূত্র: src/features/messaging/components/{GroupsDirectoryPage,RoomsDirectoryPage,
+LiveRoomStage}.jsx; src/app/api/messages/rooms/route.js।
+
+F18 — Event তৈরি ও planning [API create/delete; অন্যান্য integration অসম্পূর্ণ]
+Actor: family member, organizer, guest।
+/events -> month/week/list -> upcoming/past/mine/invitations -> search/category।
+Create simple/planned event -> title, category, start/end, location, visibility,
+reminder/recurrence -> [title ও date range valid?]
+  না -> সংশোধন; হ্যাঁ -> POST -> returned event -> display অথবা unavailable toast।
+Open workspace -> overview/guests -> RSVP going/maybe/not-going।
+Planned event -> tasks/agenda, expenses/contributions, poll, discussion, photos।
+UI rules: positive amount, poll question + অন্তত ২ options, one vote/user,
+closed poll-এ vote নয়। Edit/duplicate/cancel controls-ও আছে।
+Cancel -> DELETE -> সফল হলে list থেকে সরানো; failure -> toast।
+Integration সীমা:
+  - Edit handler data.event আশা করে; PATCH {ok:true} ফেরায়। saved.id access
+    response shape-এর সঙ্গে মেলে না।
+  - Workspace পুরো event পাঠায়; nested server operations action-specific
+    payload (rsvp/addTask/addExpense/votePoll ইত্যাদি) চায়।
+  - Duplicate API eventId/name/start দেয়; UI data.event চায়। Server copy তৈরি
+    হলেও বর্তমান handler response থেকে সেটি list-এ বসায় না।
+  - Initial mapping invited:false এবং empty photos/cover দিয়ে data overwrite করে।
+  - API-এর edit/delete checks active-space ভিত্তিক; organizer-only permission
+    UI vocabulary থেকে নিশ্চিত করা যাবে না।
+তাই RSVP/planning/edit/duplicate-এর end state “পূর্ণ UI/API সংযোগ অসম্পূর্ণ”।
+Celebration wishes API আছে; inspected event UI-তে call পাওয়া যায়নি। Recurrence/
+reminder fields থাকাকে background scheduler বা delivery হিসেবে ধরা যাবে না।
+সূত্র: src/features/events/components/EventsPage.jsx:99,124,129,136;
+EventFormDialog.jsx:25; EventWorkspace.jsx:49;
+src/app/api/events/route.js; src/app/api/events/[eventId]/route.js:127;
+src/app/api/events/[eventId]/duplicate/route.js:39;
+src/app/api/events/wishes/route.js।
+
+৮. Emergency Feed ও Family Care
+=================================
+F19 — Emergency incident ও coordination [MIXED]
+Actor: reporter/coordinator/helper/assignment recipient। Route: /emergency।
+Load alerts -> active/responsibilities/history -> category/search -> create ->
+affected person/title/category/priority/description/location/visibility -> POST -> alert।
+Open incident -> coordinator controls -> duty slot/task -> volunteer join/claim ->
+progress/withdraw -> assignment request -> intended helper accept/decline।
+UI decisions: active incident, valid time range, capacity ১–২০, duplicate volunteer,
+full slot এবং overlapping duty; completed/cancelled task-এ claim নয়।
+Updates/comments/coordinator/support coverage controls আছে।
+Resolve/cancel -> unresolved work থাকলে required summary -> API -> history।
+বর্তমান create এবং resolve/cancel API ডাকে। Workspace change callback শুধু
+setEmergencies করে; slots/tasks/comments/assignments-এর UI পরিবর্তনকে DB save
+ধরা যাবে না। Corresponding backend actions আলাদাভাবে আছে।
+API task/volunteer/time field shape এবং UI expectations-এ অমিল আছে।
+Coordinator/selected audience-এর UI restrictions এবং server membership checks
+সমান নয়; পূর্ণ role enforcement এই inspection-এ প্রতিষ্ঠিত নয়।
+শেষ অবস্থা আলাদা হবে: “incident server-এ তৈরি/বন্ধ” অথবা “local coordination update”।
+সূত্র: src/features/emergency/components/EmergencyFeedPage.jsx:216,242,246;
+EmergencyWorkspace.jsx:18; src/features/emergency/utils/emergency.js;
+src/app/api/emergencies/route.js; src/app/api/emergencies/[alertId]/route.js।
+
+F20 — Care consent, schedule, occurrence ও prescription [MIXED]
+Actor: care recipient, caregiver।
+/family-care -> care/person data -> today/day/week/history।
+Access request -> recipient + categories -> pending -> recipient accept/decline ->
+accepted categories available; revoke -> access withdrawn।
+Schedule -> recipient/caregiver/category/date range/times/recurrence/instructions ->
+  [consent/category, caregiver consent, valid times, duplicates/conflicts ঠিক?]
+    না -> validation notice; হ্যাঁ -> API create/update -> schedule।
+Occurrence -> completed/snoozed/skipped/unconfirmed -> PATCH -> display/activity।
+Duplicate confirmation -> notice; cancel schedule -> optimistic UI + PATCH।
+Prescription -> permitted recipient + medicine/doctor/date/notes -> POST -> list ->
+share toggle -> POST; medicine schedule -> সাধারণ schedule flow।
+Attachment file -> local object-URL preview; review flag-ও local। Server upload নয়।
+Server GET tasks current assignee/self-linked recipient এবং prescriptions
+own recipient/explicit share অনুযায়ী filter করে।
+সীমা: mutation API-এর active-space checks UI consent/recipient/caregiver rules-এর
+সবগুলো enforce করে না। Person ID বনাম user ID mapping-ও একাধিকভাবে ব্যবহৃত।
+Cancellation failure নীরবে ধরা হয়; UI cancelled দেখানো persistence proof নয়।
+Reminder setting থাকলেও automated delivery evidence পাওয়া যায়নি।
+সূত্র: src/features/family-care/components/FamilyCarePage.jsx:75,148,168,201,
+260,304,347,633,656; CareTaskDialog.jsx:29;
+src/features/family-care/utils/care.js;
+src/app/api/family-care/route.js; src/app/api/family-care/[taskId]/route.js।
+
+৯. Digital legacy, beneficiary ও memorial
+=========================================
+F21 — Vault item ও beneficiary প্রস্তুতি [LOCAL]
+Actor: simulated vault owner।
+/death-vault -> Vault/People/Safety/Simulation tabs -> search/category -> add/edit ->
+title/category/priority/note/attachment -> beneficiaries -> release rule -> Save।
+  [title এবং অন্তত একজন beneficiary আছে?]
+    না -> save হয় না; হ্যাঁ -> local store update + toast।
+Release rule: verified / date / manual / never।
+Owner -> read/edit/delete; delete handler সরাসরি local item সরায়।
+People tab -> beneficiary select -> trusted verifier থেকে সেই ব্যক্তি বাদ;
+beneficiary-কে verifier করতে চাইলে conflict notice।
+Attachment filename/type/blob URL রাখা হয়; durable server upload নয়।
+Storage: familytree-death-vault-v2 localStorage; storage failure-এ memory fallback।
+সূত্র: src/features/death-vault/components/DeathVaultPage.jsx:45,94,107,115;
+VaultItemDialog.jsx:155; src/features/death-vault/vaultStore.js:5,37।
+
+F22 — Vault lock, safety এবং simulated release [LOCAL]
+Owner -> Lock -> PIN input -> match হলে unlock; mismatch হলে error।
+Page শুরুতে unlocked; PIN/local hint আছে; এটি UI lock demonstration।
+Access key -> copy/print/rotate -> local random value; key দিয়ে server retrieval নেই।
+Safety -> heartbeat interval/cooling period -> check-in -> local date update।
+
+Suggested swimlanes: Owner | Reporter | Independent Verifier | Reviewer |
+                    Simulated Protocol | Beneficiary।
+Start -> reporter identity + evidence filename -> report -> verifying ->
+  distinct eligible verifiers accept/reject -> [কমপক্ষে ২ accepted verifier?]
+    না -> verifying/waiting।
+    হ্যাঁ -> [reviewer approved?]
+      না -> release নয়।
+      হ্যাঁ -> cooling -> simulate cooling complete -> released stage।
+Reporter এবং beneficiary verifier quorum-এ eligible নয়।
+Owner-alive/check-in/dispute -> frozen; dispute ordinary stage-এর ওপর প্রাধান্য পায়।
+Reset -> simulated protocol reset। Cooling simulation fixed date ব্যবহার করে;
+এটি actual timer, scheduled job বা death verification service নয়।
+
+Per-item access decision:
+  beneficiary accepted + item assigned + verified + no dispute + waiting period/
+  item date satisfied + release rule never নয় -> eligible release।
+  Date rule -> simulated now যথেষ্ট হতে হবে; manual rule -> reviewer approval।
+Protocol stage এবং item release check আলাদা; stage “released” দেখালেই সব item
+সব beneficiary-র জন্য available নয়।
+সূত্র: src/features/death-vault/utils.js:268,276,293,301,325;
+src/features/death-vault/components/{VaultSimulationTab,VaultSafetyTab,
+VaultLockScreen,AccessKeyDialog}.jsx।
+
+F23 — Beneficiary portal [LOCAL]
+/beneficiary-access -> fictional beneficiary নির্বাচন -> accept/decline role ->
+shared vault store update -> assigned/released item calculation ->
+  [accepted এবং release-eligible item আছে?]
+    না -> sealed/waiting view; vault simulation link।
+    হ্যাঁ -> assigned item -> read-only reader।
+Beneficiary reader-এ owner edit/delete controls নেই।
+First-48-hour checklist শুধু React state। Person selector দিয়ে role বদলানো
+বাস্তব beneficiary authentication বা server identity proof নয়।
+সূত্র: src/features/beneficiary-access/components/BeneficiaryAccessPage.jsx:35,49,57;
+src/features/death-vault/public/client.js; src/features/death-vault/utils.js:325।
+
+F24 — Life archive, consent ও memorial preview [LOCAL]
+/memorial -> Archive/Consent/Family tabs -> search/category -> add/edit memory ->
+notes/photos/videos/achievements/chapters -> title/year/summary/file ->
+private/memorial visibility + AI permission -> save।
+  blank title/summary -> no save; private -> allowAi=false।
+Delete -> local removal; attachment -> object URL; no server upload।
+Consent -> publish memorial -> auto-post/AI options -> audience -> farewell title
+ও trusted verifiers নির্বাচন।
+  [publication consent AND auto-post AND >=২ verifiers AND >=১ memorial item?]
+    না -> simulation unavailable।
+    হ্যাঁ -> simulate passing -> preview flag/badge update।
+Simulation real memorial record বা social-feed post তৈরি করে না।
+Persistence: React state; reload-এ session edits হারায়।
+সূত্র: src/features/memorial/components/MemorialPage.jsx:61,110,149,165,697;
+ArchiveItemDialog.jsx:54,73।
+
+F25 — Family memorial interaction [LOCAL]
+Fictional memorial নির্বাচন -> biography/timeline/dataset -> light candle ->
+optional author/relation + tribute message -> submit -> local tribute।
+Blank tribute -> no action; candle current mounted view-এ একবার।
+AI-labelled biography consented visible items থেকে locally assembled।
+Question -> [AI consent এবং nonempty question?] -> local token matching answer;
+external AI model/API call নয়।
+Vault/beneficiary/memorial-এর Prisma model বা connected persistence API পাওয়া যায়নি।
+সূত্র: src/features/memorial/components/FamilyMemorialView.jsx:36,48,55,70;
+src/features/memorial/data/memorialSeed.js:196,244; prisma/schema.prisma।
+
+১০. Emergency Bridge — QR ও public responder
+=============================================
+F26 — Emergency card management [API; creation UI নেই]
+Actor: authenticated active family member/card manager।
+/emergency-bridge -> GET cards/logs -> card নির্বাচন -> QR/public URL ->
+copy URL/download PNG -> visibility/automation/photo-ID consent settings -> POST।
+  success -> memory cache update; failure -> error toast।
+Pause/resume -> active update; rotate token -> নতুন token/QR;
+scan history -> log/map দেখা।
+কোনো card না থাকলে empty state। API create সমর্থন করে, কিন্তু current management
+page-এ create form পাওয়া যায়নি; diagram-এ working create-button branch নয়।
+Create API: name + emergency contact name/phone -> প্রথম active space-এ card।
+Management permission active family space ভিত্তিক; শুধুমাত্র card owner সীমা নয়।
+“Simulate scan” browser GPS ও persistent log request করতে পারে; offline demo নয়।
+Data: EmergencyBridgeCard/EmergencyBridgeLog; bridgeStore in-memory cache।
+সূত্র: src/features/emergency-bridge/components/EmergencyBridgePage.jsx:55,106,165;
+QrCodeGraphic.jsx:13,33; src/features/emergency-bridge/bridgeStore.js;
+src/app/api/emergency-bridge/route.js:67,83।
+
+F27 — Public QR scan / responder assistance [API log; dispatch unavailable]
+Actor: public responder, login ছাড়াই।
+QR/public link -> /bridge/[token] -> GET token endpoint ->
+  [card exists এবং active?]
+    না -> invalid-token view -> photo-identify portal link।
+    হ্যাঁ -> visibility-filtered limited card -> visible contact -> tel: dialer।
+GPS request -> [browser supports এবং permission granted?]
+  না/timeout -> GPS error; হ্যাঁ -> coordinates/accuracy।
+Location note -> record/dispatch action -> POST /api/emergency-bridge/alert ->
+  card found -> DB log + map URL + channel status -> recorded result;
+  failure -> error/retry।
+Public active card-এ autoCaptureGpsOnScan এবং notifyFamilyOnScan enabled থাকলে
+client একবার automatic GPS/dispatch attempt করে।
+বাস্তব end state: log recorded। SMS/call status not_configured;
+notified=false, emergencyFeedPosted=false। Automated SMS, voice call বা
+Emergency Feed post হয়েছে—এমন branch বর্তমানে আঁকা যাবে না। tel: device action
+এবং automated calling আলাদা।
+Static gaps: public client raw personName/relationLabel/medicalNotes পাঠায়,
+responder component mapped name/relationKey/doctorNote আশা করে। Public GET-এ
+active/visibility checks আছে, alert endpoint-এ একই checks পাওয়া যায়নি।
+সুতরাং public data/access boundary সম্পূর্ণ enforce হয়েছে বলে দাবি নয়।
+সূত্র: src/features/emergency-bridge/components/PublicBridgeClient.jsx:15;
+ResponderCardPreview.jsx:59,103,134;
+src/app/api/emergency-bridge/public/[token]/route.js;
+src/app/api/emergency-bridge/alert/route.js:11।
+
+F28 — Photo identification portal [DISABLED identification]
+/bridge/identify -> image capture/upload -> local preview -> situation/location/
+optional GPS -> identify ->
+  image না থাকলে disabled; image থাকলে blocked/AI-unavailable state।
+বর্তমান runIdentification কোনো matching/upload/AI request করে না।
+সূত্র: src/features/emergency-bridge/components/EmergencyPhotoIdentifyClient.jsx:39,70,79।
+
+১১. Profile ও Settings
+=======================
+F29 — Own profile edit/image [API; member view অসম্পূর্ণ]
+/profile -> GET profile -> fields/images/revision -> edit -> PATCH ->
+  success: state/dialog/toast update; failure: error toast।
+Current save request visibleToFamily:true পাঠায়; privacy outcome হিসেবে এটি
+উল্লেখযোগ্য। User-এর আগের choice সবসময় অপরিবর্তিত থাকে এমন দাবি নয়।
+Image select -> multipart PUT avatar/cover -> server size/signature check ->
+ProfileImage persistence -> refreshed URL। Supported PNG/JPEG/WebP;
+avatar max ২ MB, cover max ৪ MB।
+Server member-profile/connection APIs আছে, কিন্তু current ProfilePage-এ
+initialMember ব্যবহৃত নয় এবং family=null; পূর্ণ member browsing flow নয়।
+সূত্র: src/features/profile/components/ProfilePage.jsx:55,67,146,164,180;
+src/features/profile/server/profile.js; src/app/api/profile/ routes।
+
+F30 — Settings browse ও available controls [MIXED / DISABLED]
+/settings -> account/privacy/security/notifications/appearance/language/data/support।
+Theme -> shared ThemeSwitcher -> local theme। Language -> locale-aware navigation।
+Most switches off+disabled; Save Preferences disabled; account email/phone readonly।
+Password/deactivate/delete -> explanatory dialog -> submit disabled -> close।
+Feedback send ও logout-other-devices-ও disabled।
+Export -> router navigation /api/settings/export -> server account JSON response;
+dedicated download flow বা বাংলা route behavior runtime-এ যাচাই করা হয়নি।
+Settings GET/PATCH server-এ familyInvitationAlerts/familyReviewAlerts + revision
+আছে; current SettingsPage সেটি ডাকে না। Better Auth-এ account delete-এর আগে
+family ownership transfer rule আছে, তবে settings deletion UI connected নয়।
+সূত্র: src/features/settings/components/SettingsPage.jsx:65,98,245,288,340;
+src/features/settings/server/account.js; src/features/auth/server/auth.js:19।
+
+১২. Developer-এর জন্য request/data flow
+=======================================
+সাধারণ connected path:
+  User action
+    -> localized page (src/app/[locale])
+    -> feature component/context/client
+    -> /api/... route
+    -> protectedJson / feature session check
+    -> resource membership, role, validation (যেখানে implemented)
+    -> feature server operation অথবা সরাসরি route-এ Prisma operation
+    -> MySQL datasource
+    -> JSON success/error
+    -> UI state/toast/refetch।
+
+Preview/local path:
+  User action -> feature validation/domain function -> React state/localStorage
+    -> UI feedback; এই path নিজে server mutation নয়।
+
+Hybrid family-tree path:
+  DB read -> demo-named browser workspace -> local mutation -> কিছু ক্ষেত্রে
+    fire-and-forget API; response reconciliation সম্পূর্ণ নয়।
+
+Public bridge path:
+  token URL -> public GET -> allowed projection -> GPS/device interaction ->
+    alert endpoint -> DB log; real outbound notification provider নেই।
+
+Code organization:
+  src/app                   route/layout/metadata; API route-এও কিছু business logic।
+  src/features              domain-specific UI/context/domain/server কাজ।
+  src/components/ui         generic primitives।
+  src/components/shared     shared feedback/theme/language controls।
+  src/components/layout     application/public shell/navigation।
+  src/lib                   Prisma, protectedJson, active-space এবং error helpers।
+  src/config                navigation/brand।
+  src/i18n + messages       locale routing + en/bn strings।
+  src/mocks                 fictional demo data; identity/permission authority নয়।
+  prisma/schema.prisma      models/enums/relations; migration history আলাদা folder।
+
+Identity ও failure branches:
+  - protectedJson real session থেকে userId নেয়; session নেই -> 401।
+  - Known HttpError -> তার status; Prisma conflict -> 409; unexpected -> 500।
+  - Active space membership অনেক API-র common scope। কোনো কোনো create প্রথম
+    active space নেয়; UI-তে selected tree-ই target হবে ধরে নেওয়া যাবে না।
+  - UI-hidden button/role label server permission proof নয়। Care/Event/Emergency/
+    Bridge-এর কিছু actor restrictions UI ও API-তে সমান নয়।
+  - অনেক initial fetch catch নীরব; blank list মানেই DB-তে record নেই নয়।
+  - Notification polling আছে; messaging-এ একই কারণে real-time transport দাবি নয়।
+
+সূত্র: src/lib/{protectedApi,activeSpaces,prisma}.js;
+src/features/auth/server/currentUser.js; feature/API references উপরে।
+
+১৩. Data entity ও state transition catalogue
+============================================
+Auth/account:
+  User, AuthSession, AuthAccount, AuthVerification, AuthRateLimit,
+  UserSettings, UserProfile, ProfileImage।
+Family/tree:
+  FamilySpace, Membership, Person, Relationship, Invitation, JoinAttemptBucket,
+  PersonClaim, RelationshipProposal, AuditEvent, Notification।
+Social/chat:
+  SocialPost, SocialComment, SocialReaction, FriendConnection,
+  ChatThread, ChatParticipant, ChatMessage, ChatSendBucket।
+Events:
+  FamilyEvent, EventGuest, EventTask, EventExpense, EventContribution,
+  EventPoll, EventComment, CelebrationWish।
+Emergency:
+  EmergencyAlert, EmergencySlot, EmergencyUpdate, EmergencyComment,
+  EmergencyAssignmentRequest, EmergencyTask, EmergencyBridgeCard, EmergencyBridgeLog।
+Care:
+  CareAccessGrant, CarePrescription, CareTask, CareOccurrence।
+Vault/memorial:
+  Current browser state; এই schema-তে সংশ্লিষ্ট DB models নেই।
+
+Diagram-এ প্রয়োজনীয় transitions:
+  Membership: PENDING -> APPROVED -> ACTIVE; PENDING -> DECLINED;
+              ACTIVE -> LEFT/REVOKED। OWNER/ADMIN/MEMBER role আলাদা field।
+  Invitation: OPEN -> USED/REVOKED/EXPIRED।
+  Person: DRAFT -> PUBLISHED; duplicate merge-এ source MERGED।
+  Claim/proposal: PENDING -> CONFIRMED/DECLINED।
+  Friend: PENDING -> ACCEPTED/DECLINED; removal/cancel আলাদা action।
+  Notification: unread -> read; unresolved -> resolved/expired আলাদা dimension।
+  Event RSVP: going / maybe / not-going।
+  Emergency: active -> resolved/cancelled; reopen server action আছে।
+  Care: request pending -> accepted/declined/revoked;
+        occurrence pending -> completed/snoozed/skipped/unconfirmed।
+  Vault simulation: report -> verifying -> cooling -> released;
+                    dispute/alive signal -> frozen; reset -> initial simulation।
+  Bridge card: active <-> paused; token rotate -> new public URL।
+
+Prisma enum এবং UI state spelling সবখানে একই নয়; diagram-এ business meaning
+লিখে পাশে প্রয়োজনে exact code enum ব্যবহার করতে হবে।
+সূত্র: prisma/schema.prisma; সংশ্লিষ্ট domain/utils/server files।
+
+১৪. User activity diagram বানানোর জন্য প্রস্তুত কাঠামো
+======================================================
+Top-level overview:
+  Start -> landing -> [register / login / development demo / public QR]
+  Register/login -> session outcome -> development application boundary -> dashboard
+  Dashboard -> module নির্বাচন -> module-specific action -> outcome -> dashboard/logout
+  Public QR -> token decision -> limited information/GPS/log -> end
+  Development demo -> fictional UI; protected API-এর session branch আলাদা।
+
+প্রস্তাবিত আলাদা activity diagram:
+  D01 Registration/login: F01, F06, F07।
+  D02 Development access/navigation/dashboard: F02–F04।
+  D03 Family onboarding/review: F09/F13; LOCAL বনাম SERVER আলাদা diagram/lane।
+  D04 Tree exploration/person/relationship/GEDCOM: F08, F10–F12।
+  D05 Social connection/post/comment: F14–F15।
+  D06 Messaging/group/room: F16–F17।
+  D07 Event lifecycle/planning: F18; integration gaps endpoint হিসেবে চিহ্নিত।
+  D08 Emergency Feed coordination: F19।
+  D09 Care consent/schedule/occurrence: F20।
+  D10 Legacy owner/verification/beneficiary simulation: F21–F23।
+  D11 Memorial archive/consent/interaction: F24–F25।
+  D12 Emergency Bridge owner/public responder/photo boundary: F26–F28।
+  D13 Profile/settings/notification: F05, F29–F30।
+
+সাধারণ swimlanes: User/Actor | Frontend | API/Auth/Authorization | Database।
+Local demo-এর জন্য Database-এর বদলে Browser State/Storage lane।
+প্রয়োজনমতো reviewer/recipient/responder পৃথক actor lane হবে।
+
+Decision node হিসেবে ব্যবহারযোগ্য প্রশ্ন:
+  session আছে? development environment? active member? allowed role/resource?
+  input valid? duplicate/conflict? invitation valid/unexpired? reviewer approved?
+  user consent দিয়েছে? item release eligible? card active? GPS permission আছে?
+  API success? local-only action? integration unavailable?
+
+End node আলাদা রাখুন:
+  local UI updated / server response success / pending review / rejected /
+  unavailable / validation error / storage recovery / cancelled / signed out।
+একটি success toast থেকে “data saved” বা “family notified” নির্ধারণ করবেন না।
+
+১৫. Inspection findings ও unresolved সীমা
+=========================================
+I01 Current code এবং পুরোনো frontend-only documentation-এর মধ্যে scope পার্থক্য।
+I02 Development-only application pages এবং real protected APIs একসঙ্গে আছে।
+I03 Family creation/join/review/GEDCOM UI মূলত local; tree add/edit partial API।
+I04 Tree edit revision field mismatch; local added ID server ID দিয়ে replace হয় না।
+I05 Event edit/planning/duplicate response/payload contracts মেলে না।
+I06 Messaging history/read/group creation/voice/sync পূর্ণ UI flow নয়।
+I07 Emergency coordination-এর অনেক controls local; API action থাকলেই UI connected নয়।
+I08 Care consent/actor checks এবং কিছু server mutations-এর permission scope ভিন্ন।
+I09 Vault/beneficiary/memorial simulation; secure release, real AI বা legal
+    verification implementation হিসেবে label দেওয়া যাবে না।
+I10 Bridge log persistence আছে; outbound SMS/call/feed dispatch নেই; public field
+    mapping এবং access checks-এর পার্থক্য আছে।
+I11 Settings-এর বেশিরভাগ action disabled; profile member selection অসম্পূর্ণ।
+I12 Notification read action family task complete করে না; target panel query
+    handling tree-তে পাওয়া যায়নি।
+I13 /design-system-এ noindex আছে, কিন্তু route-level development guard পাওয়া যায়নি।
+
+এগুলো static code observations; reproduction, severity ranking বা complete
+security audit করা হয়নি। কোনো implementation বদলানো হয়নি।
+
+১৬. এই কাজের handoff
+====================
+তৈরি করা file: docs/USER_ACTIVITY_INSPECTION.txt (এই নথি)।
+পড়া/অনুসন্ধানের commands: rg --files, rg -n, Get-Content, Select-Object;
+নতুন filename আগে থেকে আছে কি না দেখতে Test-Path ব্যবহার করা হয়েছে।
+ফল: source থেকে routes, actors, ৩০টি activity flow, API/local storage boundary,
+entities, state transitions ও diagram input সংগ্রহ করা হয়েছে।
+Test/lint/build/verification: ব্যবহারকারীর নির্দেশ অনুযায়ী চালানো হয়নি।
+Runtime/UI visual result, live database contents, delivery provider ও deployment
+behavior: এই inspection-এ যাচাই করা হয়নি। Existing docs-এর পূর্ববর্তী test result
+এই কাজের verification result হিসেবে ব্যবহার করা হয়নি।
+Application source/config/database/Git পরিবর্তন করা হয়নি; শুধু এই txt নথি যোগ হয়েছে।

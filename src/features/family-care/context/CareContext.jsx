@@ -1,12 +1,11 @@
 "use client";
 
 import { createContext, useContext, useState } from "react";
-import { INITIAL_CARE_STATE } from "@/mocks/familyCare";
 
 const CareContext = createContext(null);
 
 export function CareProvider({ children }) {
-  const [care, setCare] = useState(INITIAL_CARE_STATE);
+  const [care, setCare] = useState({ grants: [], tasks: [], prescriptions: [], activity: [] });
   return <CareContext.Provider value={{ care, setCare }}>{children}</CareContext.Provider>;
 }
 

@@ -1,16 +1,14 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext } from "react";
 import { DEMO_USER } from "@/mocks/demoUser";
 
 const DemoUserContext = createContext(null);
 
 export function DemoUserProvider({ enabled, children }) {
-  const [pendingEmail, setPendingEmail] = useState(null);
-
   return (
     <DemoUserContext.Provider
-      value={{ user: enabled ? DEMO_USER : null, enabled, pendingEmail, setPendingEmail }}
+      value={{ user: enabled ? DEMO_USER : null, enabled }}
     >
       {children}
     </DemoUserContext.Provider>

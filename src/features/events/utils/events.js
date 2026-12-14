@@ -24,3 +24,4 @@ export function castPollVote(poll, optionId, memberId) {
   if (poll.closed || poll.voterIds.includes(memberId) || !poll.options.some((option) => option.id === optionId)) return poll;
   return { ...poll, voterIds: [...poll.voterIds, memberId], options: poll.options.map((option) => option.id === optionId ? { ...option, votes: [...option.votes, memberId] } : option) };
 }
+export const EVENT_CATEGORIES = ["birthday", "wedding", "anniversary", "gathering", "religious", "trip", "meeting", "other"];

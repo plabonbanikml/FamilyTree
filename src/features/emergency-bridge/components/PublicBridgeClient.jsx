@@ -1,17 +1,26 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, ScanFace, ShieldAlert } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
-import { findBridgeProfileByToken } from "@/features/emergency-bridge/data/bridgeSeed";
-import { useBridgeStore } from "@/features/emergency-bridge/bridgeStore";
 import { ResponderCardPreview } from "@/features/emergency-bridge/components/ResponderCardPreview";
 
 export function PublicBridgeClient({ token }) {
   const t = useTranslations("EmergencyBridge");
-  const profiles = useBridgeStore();
-  const profile = findBridgeProfileByToken(token, profiles);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/emergency-bridge/public/${encodeURIComponent(token)}`, { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (active) setProfile(data); })
+      .catch(() => { if (active) setProfile(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [token]);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-4 py-8">
@@ -29,7 +38,11 @@ export function PublicBridgeClient({ token }) {
         </Link>
       </div>
 
-      {profile ? (
+      {loading ? (
+        <section className="rounded-2xl border bg-card p-8 text-center" aria-live="polite">
+          <p className="text-caption text-muted-foreground">{t("responder.loading")}</p>
+        </section>
+      ) : profile ? (
         <>
           <ResponderCardPreview profile={profile} publicMode source="qr_scan" />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-surface px-4 py-3 text-xs">

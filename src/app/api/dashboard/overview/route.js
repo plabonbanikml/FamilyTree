@@ -17,13 +17,15 @@ export async function GET() {
         familyCircle: [],
         upcomingEvents: [],
         activeEmergencies: [],
+        careTasks: [],
         recentPosts: [],
         unreadNotifications: 0,
       };
     }
 
     const now = new Date();
-    const [persons, upcomingEvents, activeEmergencies, recentPosts, unreadNotifications] = await Promise.all([
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+    const [persons, upcomingEvents, activeEmergencies, recentPosts, careTasks, unreadNotifications] = await Promise.all([
       db.person.findMany({
         where: { spaceId: spaceIds[0], status: "PUBLISHED" },
         select: { id: true, name: true, gender: true, linkedUserId: true, birthYear: true },
@@ -48,6 +50,13 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
         take: 5,
       }),
+      db.careTask.findMany({
+        where: { spaceId: { in: spaceIds }, cancelled: false, startDate: { lte: today }, endDate: { gte: today } },
+        select: { id: true, title: true, instructions: true, timesJson: true,
+          occurrences: { where: { date: today }, select: { time: true, status: true } } },
+        orderBy: { createdAt: "asc" },
+        take: 8,
+      }),
       db.notification.count({
         where: { recipientId: userId, readAt: null },
       }),
@@ -61,6 +70,13 @@ export async function GET() {
       upcomingEvents,
       activeEmergencies,
       recentPosts,
+      careTasks: careTasks.flatMap((task) => (Array.isArray(task.timesJson) ? task.timesJson : []).map((time) => ({
+        id: task.id,
+        title: task.title,
+        instructions: task.instructions,
+        time,
+        status: task.occurrences.find((occurrence) => occurrence.time === time)?.status || "pending",
+      }))),
       unreadNotifications,
     };
   });

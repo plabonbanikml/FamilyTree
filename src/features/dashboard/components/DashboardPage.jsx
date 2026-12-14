@@ -3,14 +3,12 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { toast } from "sonner";
 import {
   ArrowRight,
   ArrowUpRight,
   BookHeart,
   CalendarDays,
   Check,
-  CheckCircle2,
   Heart,
   HeartHandshake,
   MessagesSquare,
@@ -19,24 +17,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { useDemoUser } from "@/features/auth/hooks/useDemoUser";
 import { useNotifications } from "@/features/notifications/context/NotificationContext";
-import { useSocialFeed } from "@/features/social-feed/context/SocialFeedContext";
-import {
-  DASHBOARD_EVENTS,
-  DASHBOARD_SCHEDULE,
-} from "@/mocks/application";
 import { FamilyMomentsCarousel } from "@/features/dashboard/components/FamilyMomentsCarousel";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-
-const FAMILY_CIRCLE = [
-  { id: "amina", name: "Amina Rahman", roleKey: "contacts.mother", online: true, avatar: "/images/family/Aysha_foyez_gen2.jpg" },
-  { id: "rafiq", name: "Rafiq Hasan", roleKey: "contacts.father", online: true, avatar: "/images/family/Faizur_Rahman_Ahmed_gen2.jpg" },
-  { id: "mariam", name: "Mariam Rahman", roleKey: "contacts.grandmother", online: false, avatar: "/images/family/Fatemabegum_1stgen.jpg" },
-  { id: "jalal", name: "Jalal Rahman", roleKey: "contacts.grandfather", online: false, avatar: "/images/family/Ajimuddin_ahmed_1stgen.jpg" },
-  { id: "nila", name: "Nila Hasan", roleKey: "contacts.sister", online: true, avatar: "/images/family/Rukhsana_ahmed_gen3.jpg" },
-];
 
 function getGreetingKey() {
   const hour = new Date().getHours();
@@ -59,12 +43,8 @@ export function DashboardPage() {
   const nav = useTranslations("AppNav");
   const format = useFormatter();
   const locale = useLocale();
-  const { user } = useDemoUser();
   const { notifications } = useNotifications();
-  const { posts } = useSocialFeed();
 
-  const [checkedIn, setCheckedIn] = useState(false);
-  const [completedCare, setCompletedCare] = useState({});
   const [dbOverview, setDbOverview] = useState(null);
 
   useEffect(() => {
@@ -78,14 +58,9 @@ export function DashboardPage() {
     return () => { active = false; };
   }, []);
 
-  const displayFirstName =
-    dbOverview?.user?.displayName?.trim().split(/\s+/)[0] ||
-    user?.firstName ||
-    "Demo";
+  const displayFirstName = dbOverview?.user?.displayName?.trim().split(/\s+/)[0] || "";
 
-  const familyCircleItems =
-    dbOverview?.familyCircle?.length > 0
-      ? dbOverview.familyCircle.slice(0, 6).map((person) => ({
+  const familyCircleItems = (dbOverview?.familyCircle || []).slice(0, 6).map((person) => ({
           id: person.id,
           name: person.name,
           initials: person.name
@@ -98,13 +73,11 @@ export function DashboardPage() {
           roleLabel: person.birthYear ? String(person.birthYear) : null,
           online: Boolean(person.linkedUserId),
           avatar: null,
-        }))
-      : FAMILY_CIRCLE;
+        }));
 
   const dbUpcomingEvent = dbOverview?.upcomingEvents?.[0] || null;
 
-  const carouselPosts =
-    dbOverview?.recentPosts?.length > 0
+  const carouselPosts = dbOverview?.recentPosts?.length
       ? [
           ...dbOverview.recentPosts.map((p) => {
             const name = p.author?.displayName || "Family member";
@@ -125,9 +98,8 @@ export function DashboardPage() {
               createdAt: p.createdAt,
             };
           }),
-          ...posts,
         ]
-      : posts;
+      : [];
 
   const greetingKey = getGreetingKey();
   const todayLabel = new Intl.DateTimeFormat(locale, {
@@ -141,9 +113,9 @@ export function DashboardPage() {
 
   const pending = notifications.filter((item) => item.needsAction);
   const emergency = pending.find((item) => item.id === "emergency");
-  const remainingCareCount = DASHBOARD_SCHEDULE.filter(
-    (item) => !completedCare[item.key]
-  ).length;
+  const remainingCareCount = dbOverview
+    ? (dbOverview.careTasks || []).filter((item) => item.status !== "completed").length
+    : null;
 
   return (
     <main id="main-content" className="mx-auto max-w-6xl space-y-6 pb-10">
@@ -166,24 +138,14 @@ export function DashboardPage() {
 
           <Button
             type="button"
-            variant={checkedIn ? "secondary" : "outline"}
-            onClick={() => {
-              const next = !checkedIn;
-              setCheckedIn(next);
-              if (next) toast.success(t("checkIn.done"));
-            }}
-            className={`min-h-10 shrink-0 rounded-xl px-4 font-medium ${
-              checkedIn
-                ? "border border-success/35 bg-success-soft text-success hover:bg-success-soft"
-                : "border-border bg-surface text-foreground shadow-xs hover:border-primary/50 hover:bg-primary-soft/40"
-            }`}
+            variant="outline"
+            disabled
+            className="min-h-10 shrink-0 rounded-xl border-border bg-surface px-4 font-medium text-foreground shadow-xs"
           >
-            {checkedIn ? (
-              <CheckCircle2 aria-hidden="true" className="size-4" />
-            ) : (
+            {
               <Heart aria-hidden="true" className="size-4 text-primary" />
-            )}
-            {checkedIn ? t("checkIn.done") : t("checkIn.cta")}
+            }
+            {t("checkIn.cta")}
           </Button>
         </div>
 
@@ -192,7 +154,9 @@ export function DashboardPage() {
           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-caption ${
             emergency
               ? "border-emergency/40 bg-emergency-soft text-foreground"
-              : remainingCareCount > 0
+              : remainingCareCount === null
+                ? "border-border bg-surface text-foreground"
+                : remainingCareCount > 0
                 ? "border-border bg-surface text-foreground"
                 : "border-success/35 bg-success-soft text-foreground"
           }`}
@@ -203,7 +167,9 @@ export function DashboardPage() {
               className={`size-2 shrink-0 rounded-full ${
                 emergency
                   ? "animate-pulse bg-emergency"
-                  : remainingCareCount > 0
+                  : remainingCareCount === null
+                    ? "bg-muted-foreground"
+                    : remainingCareCount > 0
                     ? "bg-brand-accent"
                     : "bg-success"
               }`}
@@ -211,7 +177,9 @@ export function DashboardPage() {
             <span>
               {emergency
                 ? t("pulse.emergency")
-                : remainingCareCount > 0
+                : remainingCareCount === null
+                  ? t("pulse.loading")
+                  : remainingCareCount > 0
                   ? t("pulse.carePending", { count: remainingCareCount })
                   : t("pulse.allCalm")}
             </span>
@@ -251,8 +219,8 @@ export function DashboardPage() {
             </div>
 
             <div className="mt-3.5 divide-y divide-border/80">
-              {DASHBOARD_SCHEDULE.map((item) => {
-                const done = Boolean(completedCare[item.key]);
+              {(dbOverview?.careTasks || []).map((item) => {
+                const done = item.status === "completed";
                 return (
                   <div
                     key={item.key}
@@ -270,12 +238,12 @@ export function DashboardPage() {
                               : "text-foreground"
                           }`}
                         >
-                          {t(`scheduleItems.${item.key}`)}
+                          {item.title}
                         </p>
                         <p className="truncate text-timestamp text-muted-foreground">
                           {done
                             ? t("handoffConfirmed")
-                            : t(`scheduleItems.${item.key}Description`)}
+                            : item.instructions || ""}
                         </p>
                       </div>
                     </div>
@@ -284,14 +252,7 @@ export function DashboardPage() {
                       type="button"
                       size="sm"
                       variant={done ? "secondary" : "outline"}
-                      onClick={() => {
-                        const nextDone = !done;
-                        setCompletedCare((c) => ({
-                          ...c,
-                          [item.key]: nextDone,
-                        }));
-                        if (nextDone) toast.success(t("handoffConfirmed"));
-                      }}
+                      disabled
                       className={`h-8 shrink-0 rounded-lg px-2.5 text-timestamp ${
                         done
                           ? "bg-success-soft text-success hover:bg-success-soft"
@@ -439,7 +400,7 @@ export function DashboardPage() {
                 </div>
               </Link>
             ) : (
-              DASHBOARD_EVENTS.slice(0, 1).map((item) => (
+              (dbOverview?.upcomingEvents || []).slice(0, 1).map((item) => (
                 <Link
                   key={item.key}
                   href="/events"
@@ -450,7 +411,7 @@ export function DashboardPage() {
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-caption font-semibold text-foreground">
-                      {t(`eventItems.${item.key}`)}
+                    {item.name}
                     </p>
                     <p className="truncate text-timestamp text-muted-foreground">
                       {t(`eventItems.${item.when}`)}

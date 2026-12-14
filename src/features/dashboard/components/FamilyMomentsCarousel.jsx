@@ -13,59 +13,13 @@ import { Link } from "@/i18n/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
-const POST_AVATARS = {
-  "member-amina": "/images/family/Aysha_foyez_gen2.jpg",
-  "member-mariam": "/images/family/Fatemabegum_1stgen.jpg",
-  "member-tariq": "/images/family/Humayun_ahmed_gen3.jpg",
-  "member-nuhash": "/images/family/Nuhash_humayun_gen4.png",
-  "member-farah": "/images/family/Guliketin_gen3.png",
-  "member-jalal": "/images/family/Muhammed_Zafar_Iqbal_gen3.jpg",
-};
-
-const POST_REAL_PHOTOS = {
-  "post-2": "/images/editorial/vintage-sofa.jpg",
-  "post-1": "/images/editorial/multigen-garden.avif",
-};
-
-const EXTRA_MOMENTS = [
-  {
-    id: "moment-3",
-    author: { id: "member-tariq", name: "Tariq Rahman", initials: "TR" },
-    createdAt: "2026-11-20T18:15:00+06:00",
-    contentKey: "feed.thirdPreviewText",
-    photo: "/images/editorial/festival-lights.jpg",
-  },
-  {
-    id: "moment-4",
-    author: { id: "member-nuhash", name: "Nuhash", initials: "NH" },
-    createdAt: "2026-11-18T17:20:00+06:00",
-    contentKey: "stories.beach",
-    photo: "/images/editorial/beach-family.jpg",
-  },
-  {
-    id: "moment-5",
-    author: { id: "member-farah", name: "Farah Karim", initials: "FK" },
-    createdAt: "2026-11-15T20:00:00+06:00",
-    contentKey: "stories.birthday",
-    photo: "/images/editorial/birthday-candles.jpg",
-  },
-  {
-    id: "moment-6",
-    author: { id: "member-jalal", name: "Jalal Uddin", initials: "JU" },
-    createdAt: "2026-11-12T17:45:00+06:00",
-    contentKey: "stories.sunset",
-    photo: "/images/editorial/father-child-sunset.jpg",
-  },
-];
-
 export function FamilyMomentsCarousel({ posts }) {
   const t = useTranslations("Dashboard");
   const nav = useTranslations("AppNav");
   const format = useFormatter();
 
   const items = useMemo(() => {
-    const merged = [...posts.slice(0, 4), ...EXTRA_MOMENTS];
-    return merged.slice(0, 6);
+    return posts.slice(0, 6);
   }, [posts]);
 
   const count = items.length;
@@ -119,6 +73,8 @@ export function FamilyMomentsCarousel({ posts }) {
       ? "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)"
       : "none",
   };
+
+  if (!count) return null;
 
   return (
     <section
@@ -175,9 +131,9 @@ export function FamilyMomentsCarousel({ posts }) {
           className="flex gap-4 will-change-transform"
         >
           {doubled.map((post, idx) => {
-            const avatarSrc = POST_AVATARS[post.author?.id];
+            const avatarSrc = post.author?.avatar || null;
             const photoSrc =
-              post.photo || POST_REAL_PHOTOS[post.id] || post.image?.src;
+              post.photo || post.image?.src;
             const text = post.contentKey ? t(post.contentKey) : post.content;
 
             return (

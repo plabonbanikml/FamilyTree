@@ -9,7 +9,6 @@ import { FormField } from "@/features/auth/components/FormField";
 import { PasswordField } from "@/features/auth/components/PasswordField";
 import { BirthDateField } from "@/features/auth/components/BirthDateField";
 import { PasswordStrength } from "@/features/auth/components/PasswordStrength";
-import { useDemoContext } from "@/features/auth/context/DemoUserContext";
 import { validateRegistration, focusFirstError, hasErrors, refreshVisibleErrors } from "@/features/auth/validations/authValidation";
 import { authClient } from "@/features/auth/authClient";
 import { Button } from "@/components/ui/button";
@@ -17,10 +16,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 
-export function RegisterForm({ emailConfigured }) {
+export function RegisterForm() {
   const t = useTranslations("Auth");
   const router = useRouter();
-  const { setPendingEmail } = useDemoContext();
   const [values, setValues] = useState({ firstName: "", lastName: "", email: "", birthDay: "", birthMonth: "", birthYear: "", password: "", confirmPassword: "", terms: false });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(false);
@@ -50,7 +48,6 @@ export function RegisterForm({ emailConfigured }) {
         dateOfBirth: new Date(`${birthDate}T00:00:00.000Z`),
       });
       if (result.error) throw new Error(result.error.code || "registrationFailed");
-      setPendingEmail(values.email.trim());
       setValues((current) => ({ ...current, password: "", confirmPassword: "" }));
       router.push("/dashboard");
       router.refresh();
@@ -64,8 +61,6 @@ export function RegisterForm({ emailConfigured }) {
   return (
     <AuthCard title={t("register.title")} description={t("register.description")} eyebrow={t("register.step")} wide>
       <form noValidate onSubmit={handleSubmit} className="space-y-5">
-        {!emailConfigured && <Alert variant="destructive" role="status"><CircleAlert aria-hidden="true" /><AlertTitle>{t("register.mailUnavailable")}</AlertTitle></Alert>}
-        {process.env.NODE_ENV === "development" && <Alert role="status"><AlertTitle>{t("register.localMailNotice")}</AlertTitle></Alert>}
         <div className="grid gap-5 sm:grid-cols-2">
           <FormField id="firstName" label={t("register.firstName")} autoComplete="given-name" required value={values.firstName} onChange={(event) => changeValue("firstName", event.target.value)} error={errors.firstName} />
           <FormField id="lastName" label={t("register.lastName")} autoComplete="family-name" required value={values.lastName} onChange={(event) => changeValue("lastName", event.target.value)} error={errors.lastName} />

@@ -6,7 +6,6 @@ import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 import { getGenerationTheme, getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
 import { findKinship } from "@/features/family-tree/utils/relationshipCalculator";
 
@@ -76,8 +75,7 @@ export function MemberDetails({
   const portrait = member ? getMemberPortrait(member.id, member.customPhoto) : null;
   const roleKey = member ? getSmartRoleKey(member, members, selfId) : "relative";
   const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
-  const hasProfileRoute =
-    member && (showProfileLink || FAMILY_MEMBERS.some((person) => person.id === member.id && person.name === member.name));
+  const hasProfileRoute = member && showProfileLink;
 
   const fallbackCompareId = selfId || members.find((m) => m.id !== member?.id)?.id || member?.id || "";
   const compareFromId =

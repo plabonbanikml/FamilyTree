@@ -482,9 +482,9 @@
     "register": {
       "metaTitle": "Register | FamilyTree",
       "metaDescription": "Create your FamilyTree account.",
-      "step": "Step 1 of 2 · Account details",
+      "step": "Account details",
       "title": "Begin your family story",
-      "description": "Create an account and verify your email to continue.",
+      "description": "Create an account and continue with your password. Email verification is temporarily off.",
       "firstName": "First name",
       "lastName": "Last name",
       "dateOfBirth": "Date of birth",
@@ -504,11 +504,11 @@
       "termsRequired": "Please acknowledge the development notice.",
       "termsRead": "Read the development notice",
       "termsDetails": "This is a university project. Registration stores your account details in the configured database. Avoid entering real family or health data while the project is in development. This notice is not final legal terms or a privacy policy.",
-      "submit": "Continue to email verification",
+      "submit": "Create account",
       "hasAccount": "Already have an account?",
       "loginLink": "Log in",
       "mailUnavailable": "Account creation is unavailable because email delivery is not configured. For local testing, stop the server and run npm.cmd run dev:auth.",
-      "localMailNotice": "Development test: no email is sent. Enter 123456 on the verification page."
+      "localMailNotice": "Email verification is temporarily off."
     },
     "verify": {
       "metaTitle": "Verify email | FamilyTree",
@@ -535,6 +535,8 @@
       "devResent": "Test code reset. Use 123456."
     },
     "forgot": {
+      "temporarilyUnavailable": "Password recovery is temporarily unavailable",
+      "otpDisabledDescription": "Email codes are turned off for now. Sign in with your password, or create a new account.",
       "metaTitle": "Forgot password | FamilyTree",
       "metaDescription": "Recover your FamilyTree account.",
       "title": "Forgot your password?",
@@ -802,6 +804,9 @@
     "allCategories": "All categories",
     "noCalendarEvents": "No events in this view.",
     "noEvents": "No events found. Try another filter or create one.",
+    "errors": {
+      "unavailable": "The event could not be saved. Please try again."
+    },
     "celebrations": "Family celebrations",
     "celebrationsDescription": "A little reminder of days worth celebrating.",
     "sendWish": "Send a wish",
@@ -833,7 +838,7 @@
     "duplicateEvent": "Make a copy",
     "cancelEvent": "Cancel event",
     "eventOptions": "Event options",
-    "eventSavedNotice": "Event saved in this local preview.",
+    "eventSavedNotice": "Event saved.",
     "eventCancelledNotice": "Event removed from this preview.",
     "eventDuplicatedNotice": "A copy was added to the preview.",
     "wishSent": "A mock wish was added for {name}.",
@@ -861,7 +866,7 @@
     "organizer": "Organizer",
     "coOrganizer": "Co-organizer",
     "addCoOrganizer": "Add co-organizer",
-    "mockInteraction": "Changes are local to this preview.",
+    "mockInteraction": "Co-organizer changes are currently unavailable.",
     "checklist": "Preparation checklist",
     "taskPlaceholder": "Add a preparation task",
     "addTask": "Add task",
@@ -890,7 +895,7 @@
       "partial": "Partly covered",
       "pending": "Pending"
     },
-    "financeMockNote": "For planning only. No money is collected or transferred; details are visible to event participants in this draft.",
+    "financeMockNote": "This records planning amounts only. It does not collect or transfer money.",
     "createPoll": "Create a family poll",
     "pollQuestion": "What shall we decide together?",
     "pollOptionsHint": "Add at least two options, separated by commas",
@@ -1486,6 +1491,7 @@
       "openEmergency": "Open emergency",
       "carePending": "{count, plural, =1 {1 gentle care moment is scheduled for today.} other {# gentle care moments are scheduled for today.}}",
       "openCare": "Open Family Care",
+      "loading": "Loading your family status…",
       "allCalm": "Everyone is cared for today. Everything is calm at home."
     },
     "markDone": "Mark done",
@@ -1767,6 +1773,9 @@
     "gedcomInvalidError": "Could not find any individuals in that GEDCOM (.ged) file."
   },
   "SocialFeed": {
+    "errors": {
+      "unavailable": "The post could not be saved. Please try again."
+    },
     "metaTitle": "Social Feed | FamilyTree",
     "metaDescription": "A fictional family-only social feed development preview.",
     "eyebrow": "FAMILY SPACE",
@@ -1922,9 +1931,10 @@
     "demoNotice": "Fictional updates and assignments stay in this browser session. This is not an emergency service.",
     "recentHistory": "Recent history",
     "noHistory": "No resolved or cancelled cases yet.",
-    "savedLocal": "Emergency update saved in this session.",
-    "resolvedLocal": "Case marked resolved in this session.",
-    "cancelledLocal": "Case cancelled in this session.",
+    "savedLocal": "Emergency update saved.",
+    "resolvedLocal": "Case marked resolved.",
+    "cancelledLocal": "Case cancelled.",
+    "saveFailed": "The emergency update could not be saved. Please try again.",
     "createEmergency": "Share an emergency update",
     "requiredFields": "Add a title, description and location.",
     "quickPost": "Share a family update",
@@ -2442,6 +2452,7 @@
     }
   },
   "Profile": {
+    "name": "Full name",
     "profileEyebrow": "Family profile",
     "privateToFamily": "Private to family",
     "browseFeed": "Explore social feed",
@@ -3255,6 +3266,9 @@
     }
   },
   "EmergencyBridge": {
+    "saveFailed": "The emergency card could not be saved. Please try again.",
+    "noCardsTitle": "No emergency cards yet",
+    "noCardsDescription": "Create a family space and add a real emergency card to see it here.",
     "metaTitle": "Emergency Bridge | FamilyTree",
     "metaDescription": "Generate consent-first Emergency QR cards for family members with instant no-login responder access.",
     "eyebrow": "CARE & URGENT SAFETY",
@@ -3297,6 +3311,7 @@
       "rotateToken": "Revoke & Regenerate QR"
     },
     "responder": {
+      "loading": "Loading emergency card…",
       "previewHeading": "Live Responder View Preview",
       "previewSubtitle": "Exactly what a bystander or doctor sees after scanning the QR code.",
       "banner": "Emergency Medical & Family Card",
@@ -3351,8 +3366,8 @@
     "scans": {
       "title": "QR Scan & Live GPS Alert Log",
       "subtitle": "Every QR scan or AI Photo Identification logs responder GPS coordinates, map pin, and automated SMS/Call receipts.",
-      "simulateScan": "Test Automated GPS Scan",
-      "simulatedLocation": "Simulated QR Scan (Preview)",
+      "simulateScan": "Send emergency location alert",
+      "locationCaptured": "Emergency location captured by the card owner.",
       "responderButtonLocation": "Responder 'Alert Family' Button",
       "familyAlerted": "Family Alerted",
       "silentScan": "Logged Only",
@@ -3361,6 +3376,7 @@
       "empty": "No emergency scans recorded for this card yet."
     },
     "gps": {
+      "error": "Device location is unavailable. No approximate location will be used.",
       "locating": "Capturing responder live GPS...",
       "locked": "Live GPS Location Locked",
       "fallback": "Approximate Area Ready (GPS fallback)",
@@ -3371,9 +3387,12 @@
       "notePlaceholder": "Optional landmark or hospital ER (e.g., Square Hospital ER)"
     },
     "dispatch": {
-      "triggerButton": "Alert Family Now · Send Live GPS, SMS & Auto-Call",
-      "sending": "Dispatching GPS, SMS & Automated Calls...",
+      "triggerButton": "Record emergency scan and location",
+      "sending": "Recording emergency scan…",
       "alertSentTitle": "Family Alerted · Live GPS & Automated Calls Dispatched",
+      "scanRecordedTitle": "Emergency scan recorded. Family alerts were not sent.",
+      "channelsNotConfigured": "SMS and calls are not connected.",
+      "dispatchFailed": "The emergency scan could not be recorded. Please try again.",
       "smsSent": "SMS + Map Sent",
       "callRinging": "Auto-Call Ringing",
       "callQueued": "Auto-Call Queued",
@@ -3405,6 +3424,7 @@
       }
     },
     "photoId": {
+      "aiUnavailable": "Photo identification is not connected. No person was identified and no alert was sent.",
       "portalBrand": "Emergency AI Photo ID",
       "emergencyOnlyBadge": "Emergency Responders Only",
       "consentFirstBadge": "Consent-First AI",
@@ -3461,6 +3481,8 @@
     }
   },
   "Friends": {
+    "requestSent": "Friend request sent to {name}.",
+    "unavailable": "That friend request could not be saved. Please try again.",
     "metaTitle": "Friends | FamilyTree",
     "metaDescription": "Discover and connect with Blue and Golden verified family friends for your Social Feed.",
     "eyebrow": "CONNECTIONS · VERIFIED CIRCLE",

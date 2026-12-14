@@ -1,12 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Link } from "@/i18n/navigation";
 import { useSocialFeed } from "@/features/social-feed/context/SocialFeedContext";
-import { useDemoUser } from "@/features/auth/hooks/useDemoUser";
 import { PostCard } from "@/features/social-feed/components/PostCard";
 import {
   createProfileShare,
@@ -18,7 +17,6 @@ import {
   getShareCount,
   sortPosts,
 } from "@/features/social-feed/utils/feed";
-import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,29 +35,18 @@ import {
   UserRound,
 } from "lucide-react";
 
-const PROFILE_PORTRAITS = {
-  "demo-user-001": "/images/family/Ahsan_Habib_gen3.jpg",
-  mariam: "/images/family/Fatemabegum_1stgen.jpg",
-  jalal: "/images/family/Ajimuddin_ahmed_1stgen.jpg",
-  amina: "/images/family/Aysha_foyez_gen2.jpg",
-  rafiq: "/images/family/Faizur_Rahman_Ahmed_gen2.jpg",
-  nila: "/images/family/Rukhsana_ahmed_gen3.jpg",
-  sami: "/images/family/Ahsan_Habib_gen3.jpg",
-  tara: "/images/family/sufia_hayder_gen3.jpg",
-};
-
-const DEMO_PROFILE = {
-  id: "demo-user-001",
-  initials: "SH",
-  bio: "Collecting family stories, grandmother's recipes, and everyday milestones across generations.",
-  location: "Dhanmondi, Dhaka, Bangladesh",
-  occupation: "Product Designer & Family Historian",
-  education: "B.Sc. in Computer Science",
-  birthday: "1998-07-18",
-  email: "sami.hasan@familytree.app",
-  phone: "+880 1711-000101",
-  cover: "/images/editorial/heritage-roots.webp",
-  avatar: "/images/family/Ahsan_Habib_gen3.jpg",
+const EMPTY_PROFILE = {
+  id: "",
+  initials: "",
+  bio: "",
+  location: "",
+  occupation: "",
+  education: "",
+  birthday: "",
+  email: "",
+  phone: "",
+  cover: null,
+  avatar: null,
   visibility: { contact: false, birthday: true },
 };
 
@@ -68,20 +55,64 @@ const makeId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.
 export function ProfilePage({ initialMember }) {
   const t = useTranslations("Profile");
   const locale = useLocale();
-  const { user } = useDemoUser();
   const { posts, setPosts } = useSocialFeed();
-  const [profile, setProfile] = useState(DEMO_PROFILE);
-  const [selected, setSelected] = useState(() =>
-    FAMILY_MEMBERS.some((member) => member.id === initialMember) ? initialMember : DEMO_PROFILE.id,
-  );
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
+  const [dbMode, setDbMode] = useState(false);
+  const [dbDisplayName, setDbDisplayName] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const [selected, setSelected] = useState("self");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(profile);
 
-  const self = selected === DEMO_PROFILE.id;
-  const family = FAMILY_MEMBERS.find((member) => member.id === selected);
-  const defaultName =
-    user?.firstName && user.firstName !== "Demo" ? `${user.firstName} ${user.lastName || ""}`.trim() : "Sami Hasan";
-  const fullName = self ? defaultName : family?.name || "";
+  useEffect(() => {
+    let active = true;
+    fetch("/api/profile")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.id) return;
+        const name = data.displayName || "Family Member";
+        const mapped = {
+          id: data.id,
+          userId: data.id,
+          initials: name
+            .trim()
+            .split(/\s+/)
+            .map((part) => part[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase(),
+          bio: data.bio || "",
+          location: data.location || "",
+          occupation: data.occupation || "",
+          education: data.education || "",
+          birthday: data.dateOfBirth || "",
+          email: data.email || "",
+          phone: data.phone || "",
+          cover: data.images?.cover
+            ? `/api/profile/images/cover?v=${data.revision}`
+              : null,
+          avatar: data.images?.avatar
+            ? `/api/profile/images/avatar?v=${data.revision}`
+            : null,
+          visibility: {
+            contact: Boolean(data.showContact),
+            birthday: Boolean(data.showBirthday),
+          },
+          displayName: name,
+        };
+        setDbDisplayName(name);
+        setRevision(Number(data.revision || 0));
+        setProfile(mapped);
+        setDraft(mapped);
+        setDbMode(true);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const self = selected === "self";
+  const family = null;
+  const fullName = dbDisplayName || "";
   const initials = self
     ? fullName
         .trim()
@@ -90,11 +121,12 @@ export function ProfilePage({ initialMember }) {
         .slice(0, 2)
         .join("")
     : family?.initials;
-  const uid = self ? (user?.uid && user.uid !== "FT-DEMO-001" ? user.uid : "FT-HASAN-006") : family?.uid || "";
-  const avatarSrc = self ? profile.avatar : PROFILE_PORTRAITS[selected] || null;
+  const uid = profile.uid || "";
+  const avatarSrc = profile.avatar;
   const ownPosts = sortPosts(posts.filter((post) => post.author.id === (self ? profile.id : `member-${selected}`)));
 
-  function publishShare(post, caption) {
+  async function publishShare(post, caption) {
+    if (!dbMode || !post?.id) return;
     const author = { id: profile.id, name: fullName, initials };
     const shared = createProfileShare({
       id: makeId(),
@@ -103,23 +135,63 @@ export function ProfilePage({ initialMember }) {
       caption,
       createdAt: new Date().toISOString(),
     });
-    if (shared) setPosts((all) => [shared, ...all]);
+    if (!shared) return;
+    try {
+      const response = await fetch(`/api/social-feed/${encodeURIComponent(post.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "shareToProfile", note: caption || post.content || "" }) });
+      if (!response.ok) throw new Error("shareFailed");
+      setPosts((all) => [shared, ...all]);
+    } catch { toast.error(t("errors.serverError")); }
   }
 
   function pickImage(key, event) {
     const image = event.target.files?.[0];
-    if (!image || !image.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = () => setProfile((current) => ({ ...current, [key]: reader.result }));
-    reader.readAsDataURL(image);
+    if (!image || !image.type.startsWith("image/") || !dbMode || !["avatar", "cover"].includes(key)) return;
+    {
+      const formData = new FormData();
+      formData.append("file", image);
+      fetch(`/api/profile/images/${key}`, { method: "PUT", body: formData })
+        .then(async (res) => {
+          if (!res.ok) throw new Error("profileImageSaveFailed");
+          const data = await res.json();
+          setProfile((current) => ({ ...current, [key]: `/api/profile/images/${key}?v=${data.revision}` }));
+          toast.success(t("saved"));
+        })
+        .catch(() => toast.error(t("errors.serverError")));
+    }
     event.target.value = "";
   }
 
-  function save(event) {
+  async function save(event) {
     event.preventDefault();
-    setProfile((current) => ({ ...draft, cover: current.cover, avatar: current.avatar }));
-    setEditing(false);
-    toast.success(t("saved"));
+    if (!dbMode) return;
+    const nextProfile = { ...draft, cover: profile.cover, avatar: profile.avatar };
+    try {
+        const res = await fetch("/api/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            displayName: nextProfile.displayName || fullName,
+            dateOfBirth: nextProfile.birthday || null,
+            bio: nextProfile.bio || "",
+            location: nextProfile.location || "",
+            occupation: nextProfile.occupation || "",
+            education: nextProfile.education || "",
+            phone: nextProfile.phone || "",
+            visibleToFamily: true,
+            showBirthday: Boolean(nextProfile.visibility?.birthday),
+            showContact: Boolean(nextProfile.visibility?.contact),
+            revision,
+          }),
+        });
+        const data = await res.json().catch(() => null);
+      if (!res.ok || data?.revision === undefined) throw new Error("profileSaveFailed");
+      setRevision(Number(data.revision));
+      setDbDisplayName(data.displayName || nextProfile.displayName || fullName);
+      setProfile({ ...nextProfile, displayName: data.displayName || nextProfile.displayName || fullName });
+      setDraft({ ...nextProfile, displayName: data.displayName || nextProfile.displayName || fullName });
+      setEditing(false);
+      toast.success(t("saved"));
+    } catch { toast.error(t("errors.serverError")); }
   }
 
   return (
@@ -252,19 +324,7 @@ export function ProfilePage({ initialMember }) {
               <ProfileFact icon={MapPin} label={t("location")} value={self ? profile.location : t("private")} />
               <ProfileFact label={t("occupation")} value={self ? profile.occupation : t("familyMember")} />
               <ProfileFact label={t("education")} value={self ? profile.education : t("private")} />
-              {(self || profile.visibility.birthday) && (
-                <ProfileFact
-                  icon={CalendarDays}
-                  label={t("birthday")}
-                  value={
-                    self
-                      ? new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Asia/Dhaka" }).format(
-                          new Date(`${profile.birthday}T12:00:00`),
-                        )
-                      : t("familyMember")
-                  }
-                />
-              )}
+              {self && profile.birthday && <ProfileFact icon={CalendarDays} label={t("birthday")} value={new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Asia/Dhaka" }).format(new Date(`${profile.birthday}T12:00:00`))} />}
               {self && (
                 <ProfileFact
                   label={t("contact")}
@@ -340,42 +400,14 @@ export function ProfilePage({ initialMember }) {
           <section className="rounded-2xl border border-border/80 bg-surface p-5 shadow-2xs" aria-labelledby="profile-family-heading">
             <h2 id="profile-family-heading" className="text-sm font-bold text-foreground">{t("familyConnections")}</h2>
             <div className="mt-3 space-y-1.5">
-              {FAMILY_MEMBERS.slice(0, 4).map((member) => {
-                const portrait = PROFILE_PORTRAITS[member.id];
-                const isSelected = selected === member.id;
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => setSelected(member.id)}
-                    aria-current={isSelected ? "true" : undefined}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                      isSelected ? "bg-primary-soft/75 text-primary" : "hover:bg-secondary-surface/80"
-                    }`}
-                  >
-                    <span className="relative size-9 shrink-0 overflow-hidden rounded-full bg-primary-soft ring-2 ring-border/70">
-                      {portrait ? (
-                        <Image src={portrait} alt={member.name} fill sizes="36px" className="object-cover" />
-                      ) : (
-                        <span className="flex size-full items-center justify-center text-xs font-bold text-primary">
-                          {member.initials}
-                        </span>
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground" lang={member.lang || "en"}>
-                      {member.name}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">{t(`relationships.${member.roleKey}`)}</span>
-                  </button>
-                );
-              })}
+              <p className="text-xs text-muted-foreground">{t("noPosts")}</p>
             </div>
             {!self && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setSelected(DEMO_PROFILE.id)}
+                onClick={() => setSelected("self")}
                 className="mt-3 w-full gap-1.5 rounded-xl text-xs"
               >
                 <UserRound className="size-3.5" />
@@ -406,6 +438,10 @@ export function ProfilePage({ initialMember }) {
             <DialogDescription>{t("editDescription")}</DialogDescription>
           </DialogHeader>
           <form onSubmit={save} className="space-y-3">
+            <label className="block text-xs font-semibold">
+              {t("name")}
+              <Input className="mt-1 rounded-xl" value={draft.displayName || fullName} onChange={(event) => setDraft({ ...draft, displayName: event.target.value })} required maxLength={120} />
+            </label>
             {[
               ["bio", "bio"],
               ["location", "location"],

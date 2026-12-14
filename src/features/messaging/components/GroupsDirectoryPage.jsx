@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Plus, Search, Users } from "lucide-react";
@@ -16,50 +15,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const makeId = (prefix) =>
-  `${prefix}-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2, 9)}`;
-
-const INITIAL_GROUPS = [
-  {
-    id: "grp-1",
-    name: "Friday Dinner Group",
-    members: 8,
-    unread: 2,
-    avatar: "/images/editorial/birthday-candles.jpg",
-    lastMessage: "Who is bringing sweets for Friday's dinner at Dadi's house?",
-  },
-  {
-    id: "grp-2",
-    name: "Cousins Weekend Plan",
-    members: 6,
-    unread: 0,
-    avatar: "/images/editorial/beach-family.jpg",
-    lastMessage: "Let's finalize the Sylhet trip dates by Saturday.",
-  },
-  {
-    id: "grp-3",
-    name: "Grandmother Care Team",
-    members: 4,
-    unread: 1,
-    avatar: "/images/scenes/care.jpg",
-    lastMessage: "Evening medicine confirmed for today.",
-  },
-  {
-    id: "grp-4",
-    name: "Eid Festival Committee",
-    members: 11,
-    unread: 0,
-    avatar: "/images/editorial/festival-lights.jpg",
-    lastMessage: "Rooftop lights and tea setup ready!",
-  },
-];
-
 export function GroupsDirectoryPage() {
   const t = useTranslations("Messaging");
-  const [groups, setGroups] = useState(INITIAL_GROUPS);
+  const [groups, setGroups] = useState([]);
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/messages/threads", { credentials: "same-origin", cache: "no-store" })
+      .then((res) => res.ok ? res.json() : Promise.reject(new Error("groupsUnavailable")))
+      .then((data) => { if (active) setGroups((data.items || []).filter((thread) => thread.kind === "GROUP").map((thread) => ({ id: thread.id, name: thread.title, members: thread.participants?.length || 0, unread: thread.unreadCount || 0, lastMessage: thread.lastMessage?.body || "" }))); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -70,18 +40,7 @@ export function GroupsDirectoryPage() {
   function handleCreate(event) {
     event.preventDefault();
     if (!name.trim()) return;
-    const next = {
-      id: makeId("grp"),
-      name: name.trim(),
-      members: 2,
-      unread: 0,
-      avatar: "/images/editorial/multigen-garden.avif",
-      lastMessage: t("living.groupsCreate.createdMessage"),
-    };
-    setGroups((all) => [next, ...all]);
-    setName("");
-    setCreateOpen(false);
-    toast.success(t("living.groupsCreate.createdToast"));
+    toast.error(t("unavailable"));
   }
 
   return (
@@ -132,13 +91,7 @@ export function GroupsDirectoryPage() {
             className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md"
           >
             <div className="relative h-28 w-full bg-muted">
-              <Image
-                src={grp.avatar}
-                alt={grp.name}
-                fill
-                sizes="(max-width: 768px) 100vw, 360px"
-                className="object-cover"
-              />
+              <Users aria-hidden="true" className="mx-auto mt-9 size-6 text-muted-foreground" />
               {grp.unread > 0 && (
                 <span className="absolute right-3 top-3 rounded-full bg-primary px-2.5 py-0.5 text-timestamp font-semibold text-primary-foreground shadow-xs">
                   {grp.unread}

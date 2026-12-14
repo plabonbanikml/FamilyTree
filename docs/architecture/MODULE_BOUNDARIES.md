@@ -99,9 +99,11 @@ The following are verified current cross-feature imports. They remain temporary 
 | `src/app/[locale]/(application)/[module]/page.js` → multiple features | valid route composition in a generic dispatcher | this is an app-layer composition, not a feature-to-feature violation; migrate routes gradually |
 | `src/app/[locale]/(application)/layout.js` → feature providers | application preview state setup | valid app composition; scope providers only after regression evidence |
 
-## Future server infrastructure
+## Current server infrastructure
 
-When backend work is assigned, common concerns such as Prisma client configuration, session parsing, file storage adapters, structured logging, and shared authorization primitives may live under `src/server/`. Feature-specific business rules and policies remain feature-owned. Every protected read/write must authorize the requested resource on the server. Do not create `src/server/`, `prisma/`, or empty feature folders as part of the present frontend work.
+The application currently uses API route handlers under `src/app/api/`, the shared Prisma client in `src/lib/prisma.js`, and shared session/family-space access helpers in `src/lib/`. Authentication is configured in `src/features/auth/server/`; feature-specific server operations may remain with their owning feature. Do not move these into a new `src/server/` layer without a concrete maintenance or security benefit.
+
+Every protected read/write must authorize the requested resource on the server. Client components must not import Prisma, credentials, or server-only modules. `src/mocks/` remains fictional development/test data and must not become a production data source or authorization mechanism. For the current request path and persistence model, see [OVERVIEW.md](OVERVIEW.md) and [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md).
 
 ## Circular dependency and enforcement strategy
 

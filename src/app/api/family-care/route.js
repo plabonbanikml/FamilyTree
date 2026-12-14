@@ -42,7 +42,10 @@ export async function GET() {
     if (!spaceIds.length) {
       return { currentUserId: userId, grants: [], tasks: [], prescriptions: [] };
     }
+    const selfPerson = await db.person.findFirst({ where: { spaceId: { in: spaceIds }, linkedUserId: userId, status: "PUBLISHED" }, select: { id: true } });
 
+    const selfPeople = await db.person.findMany({ where: { spaceId: { in: spaceIds }, linkedUserId: userId, status: "PUBLISHED" }, select: { id: true } });
+    const selfPersonIds = selfPeople.map((person) => person.id);
     const [grants, tasks, prescriptions] = await Promise.all([
       db.careAccessGrant.findMany({
         where: { spaceId: { in: spaceIds } },
@@ -50,7 +53,7 @@ export async function GET() {
         include: { caregiver: { select: { id: true, displayName: true } } },
       }),
       db.careTask.findMany({
-        where: { spaceId: { in: spaceIds }, cancelled: false },
+        where: { spaceId: { in: spaceIds }, cancelled: false, OR: [{ assignedToUserId: userId }, { recipientPersonId: { in: selfPersonIds } }] },
         orderBy: { createdAt: "desc" },
         include: {
           assignedTo: { select: { id: true, displayName: true } },
@@ -61,13 +64,14 @@ export async function GET() {
         },
       }),
       db.carePrescription.findMany({
-        where: { spaceId: { in: spaceIds } },
+        where: { spaceId: { in: spaceIds }, OR: [{ recipientPersonId: { in: selfPersonIds } }, { sharedWithJson: { not: null } }] },
         orderBy: { createdAt: "desc" },
       }),
     ]);
 
     return {
       currentUserId: userId,
+      currentPersonId: selfPerson?.id || null,
       grants: grants.map((g) => ({
         id: g.id,
         spaceId: g.spaceId,
@@ -79,7 +83,7 @@ export async function GET() {
         status: g.status,
       })),
       tasks: tasks.map(serializeTask),
-      prescriptions: prescriptions.map((rx) => ({
+      prescriptions: prescriptions.filter((rx) => selfPersonIds.includes(rx.recipientPersonId) || (Array.isArray(rx.sharedWithJson) && rx.sharedWithJson.includes(userId))).map((rx) => ({
         id: rx.id,
         spaceId: rx.spaceId,
         recipientPersonId: rx.recipientPersonId,

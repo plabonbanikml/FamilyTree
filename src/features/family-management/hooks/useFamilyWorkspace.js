@@ -1,11 +1,12 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { createDemoWorkspace, DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
-import { activeSpaces, migrateLegacy } from "../domain/workspace";
+import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
+import { activeSpaces } from "../domain/workspace";
 
 export const WORKSPACE_KEY = "familytree-workspaces-demo-v2";
-const initial = createDemoWorkspace();
+const emptyWorkspace = () => ({ version: 2, revision: 0, onboarding: "new", activeSpaceId: null, spaces: [] });
+const initial = emptyWorkspace();
 const serverSnapshot = JSON.stringify({ state: initial, storage: "saved" });
 let snapshot = serverSnapshot;
 let observedRaw;
@@ -26,10 +27,8 @@ function valid(state) {
 function getSnapshot() {
   if (typeof window === "undefined") return serverSnapshot;
   let raw;
-  let legacy;
   try {
     raw = window.localStorage.getItem(WORKSPACE_KEY);
-    if (!raw) legacy = window.localStorage.getItem("familytree-family-tree-demo-v1");
   } catch {
     const previous = JSON.parse(snapshot);
     snapshot = JSON.stringify({ ...previous, storage: "unavailable" });
@@ -39,12 +38,13 @@ function getSnapshot() {
   observedRaw = raw;
   try {
     if (raw) {
-      const state = JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      const state = { ...parsed, spaces: parsed.spaces.filter((space) => !["maternal-demo", "paternal-demo"].includes(space.id)) };
       if (!valid(state)) throw new Error("invalid");
+      if (state.spaces.length !== parsed.spaces.length) window.localStorage.setItem(WORKSPACE_KEY, JSON.stringify(state));
       snapshot = JSON.stringify({ state, storage: "saved" });
     } else {
-      let state = createDemoWorkspace();
-      if (legacy) state = migrateLegacy(JSON.parse(legacy), state, DEMO_ACCOUNT_ID);
+      const state = emptyWorkspace();
       snapshot = JSON.stringify({ state, storage: "saved" });
     }
   } catch {
@@ -92,7 +92,7 @@ export function downloadCorruptWorkspace() {
 export function resetCorruptWorkspace() {
   const current = JSON.parse(getSnapshot());
   if (current.storage !== "corrupt") throw new Error("invalidTransition");
-  const state = createDemoWorkspace();
+  const state = emptyWorkspace();
   const raw = JSON.stringify(state);
   window.localStorage.setItem(WORKSPACE_KEY, raw);
   observedRaw = raw;
@@ -104,7 +104,7 @@ export function updateActiveSpace(spaceId, action, updater) {
   updateWorkspace((state) => {
     const existing =
       activeSpaces(state, DEMO_ACCOUNT_ID).find((item) => item.id === spaceId) ||
-      state.spaces.find((item) => item.id === spaceId && (item.id === "maternal-demo" || item.id === "paternal-demo"));
+      state.spaces.find((item) => item.id === spaceId);
     if (!existing) throw new Error("noAccess");
     const hasDemoMembership = existing.memberships.some(
       (member) => member.accountId === DEMO_ACCOUNT_ID && member.status === "active",

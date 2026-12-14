@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { NOTIFICATIONS } from "@/mocks/application";
 
 const NotificationContext = createContext(null);
 const EMPTY_INBOX = { items: [], unreadCount: 0, attentionCount: 0, hasMore: false };
@@ -16,7 +15,6 @@ async function inboxRequest(path, options = {}) {
 export function NotificationProvider({ children }) {
   const [mode, setMode] = useState("loading");
   const [inbox, setInbox] = useState(EMPTY_INBOX);
-  const [readIds, setReadIds] = useState(() => new Set(NOTIFICATIONS.filter((item) => item.read).map((item) => item.id)));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -27,7 +25,7 @@ export function NotificationProvider({ children }) {
       const result = await inboxRequest("/api/notifications");
       if (result.signedOut) {
         signedOutRef.current = true;
-        setMode((current) => current === "real" ? "signedOut" : "demo");
+        setMode("signedOut");
         setInbox(EMPTY_INBOX);
       } else {
         signedOutRef.current = false;
@@ -53,14 +51,12 @@ export function NotificationProvider({ children }) {
     return () => { window.clearTimeout(initial); window.clearInterval(interval); window.removeEventListener("focus", onFocus); };
   }, [refresh]);
 
-  const demoNotifications = NOTIFICATIONS.map((item) => ({ ...item, read: readIds.has(item.id) }));
-  const notifications = mode === "demo" ? demoNotifications : mode === "real"
+  const notifications = mode === "real"
     ? inbox.items.map((item) => ({ ...item, read: Boolean(item.readAt), important: false })) : [];
-  const unreadCount = mode === "demo" ? notifications.filter((item) => !item.read).length : mode === "real" ? inbox.unreadCount : 0;
-  const attentionCount = mode === "demo" ? notifications.filter((item) => item.important && item.needsAction).length : mode === "real" ? inbox.attentionCount : 0;
+  const unreadCount = mode === "real" ? inbox.unreadCount : 0;
+  const attentionCount = mode === "real" ? inbox.attentionCount : 0;
 
   async function markAsRead(id) {
-    if (mode === "demo") { setReadIds((current) => new Set([...current, id])); return; }
     if (mode !== "real" || busy) return;
     setBusy(true); setError("");
     try {
@@ -72,7 +68,6 @@ export function NotificationProvider({ children }) {
   }
 
   async function markAllAsRead() {
-    if (mode === "demo") { setReadIds(new Set(NOTIFICATIONS.map((item) => item.id))); return; }
     if (mode !== "real" || busy) return;
     setBusy(true); setError("");
     try {

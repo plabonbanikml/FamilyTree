@@ -27,14 +27,6 @@ import { buildGoogleMapsUrl } from "@/features/emergency-bridge/data/bridgeSeed"
 import { recordBridgeDispatch } from "@/features/emergency-bridge/bridgeStore";
 import { LiveLocationMap } from "@/features/emergency-bridge/components/LiveLocationMap";
 
-const FALLBACK_COORDS = {
-  lat: 23.7509,
-  lng: 90.3776,
-  accuracyMeters: 35,
-  label: "Panthapath / Dhanmondi, Dhaka (Device Fallback)",
-  isLiveGps: false,
-};
-
 export function ResponderCardPreview({
   profile,
   publicMode = false,
@@ -52,26 +44,27 @@ export function ResponderCardPreview({
         label: profile.scans[0].location || "Last recorded scan location",
         isLiveGps: false,
       }
-    : FALLBACK_COORDS;
+    : null;
 
   const [gpsStatus, setGpsStatus] = useState(initialLocation ? "locked" : "ready");
   const [coords, setCoords] = useState(initialLocation || latestScanCoords);
   const [locationNote, setLocationNote] = useState("");
   const [dispatching, setDispatching] = useState(false);
   const [dispatchResult, setDispatchResult] = useState(initialDispatch);
+  const [dispatchError, setDispatchError] = useState(false);
   const autoTriggeredRef = useRef(false);
 
-  const automation = profile?.automation || {
-    autoCaptureGpsOnScan: true,
-    autoSmsContacts: true,
-    autoVoiceCallContacts: true,
-    autoPostEmergencyFeed: true,
-  };
+  const automation = profile?.automation || {};
 
   async function dispatchAlert(resolvedCoords, noteText = "") {
     setDispatching(true);
-    const activeCoords = resolvedCoords || coords || FALLBACK_COORDS;
-    const label = noteText.trim() || activeCoords.label || "Live GPS captured via responder device";
+    const activeCoords = resolvedCoords || coords;
+    if (!activeCoords) {
+      setDispatchError(true);
+      setDispatching(false);
+      return;
+    }
+    const label = noteText.trim() || activeCoords.label || "";
 
     try {
       const response = await fetch("/api/emergency-bridge/alert", {
@@ -91,35 +84,15 @@ export function ResponderCardPreview({
         }),
       });
       const data = await response.json();
+      if (!response.ok || !data?.ok || !data.dispatch) throw new Error("dispatchFailed");
       if (data?.ok && data.dispatch) {
         setDispatchResult(data.dispatch);
+        setDispatchError(false);
         recordBridgeDispatch(profile.id, data.dispatch);
         if (onTriggerAlert) onTriggerAlert(data.dispatch);
-      }
+      } else setDispatchError(true);
     } catch {
-      const fallbackDispatch = {
-        id: `sc-${Date.now()}`,
-        time: new Date().toISOString().replace("T", " ").slice(0, 16),
-        source,
-        situation: source === "ai_photo_id" ? "Emergency AI Photo Match" : "Emergency QR Scan",
-        location: label,
-        lat: activeCoords.lat,
-        lng: activeCoords.lng,
-        accuracyMeters: activeCoords.accuracyMeters,
-        mapsUrl: buildGoogleMapsUrl(activeCoords.lat, activeCoords.lng),
-        notified: true,
-        emergencyFeedPosted: Boolean(automation.autoPostEmergencyFeed),
-        channels: (profile.contacts || []).map((c, idx) => ({
-          contactName: c.name,
-          relation: c.relation,
-          phone: c.phone,
-          smsStatus: automation.autoSmsContacts ? "sent" : "disabled",
-          callStatus: automation.autoVoiceCallContacts ? (idx === 0 ? "ringing" : "queued") : "disabled",
-        })),
-      };
-      setDispatchResult(fallbackDispatch);
-      recordBridgeDispatch(profile.id, fallbackDispatch);
-      if (onTriggerAlert) onTriggerAlert(fallbackDispatch);
+      setDispatchError(true);
     } finally {
       setDispatching(false);
     }
@@ -127,9 +100,9 @@ export function ResponderCardPreview({
 
   function requestLiveGps(andAutoDispatch = false) {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setCoords(FALLBACK_COORDS);
-      setGpsStatus("fallback");
-      if (andAutoDispatch) dispatchAlert(FALLBACK_COORDS);
+      setCoords(null);
+      setGpsStatus("error");
+      if (andAutoDispatch) setDispatchError(true);
       return;
     }
     setGpsStatus("locating");
@@ -147,9 +120,9 @@ export function ResponderCardPreview({
         if (andAutoDispatch) dispatchAlert(nextCoords);
       },
       () => {
-        setCoords(FALLBACK_COORDS);
-        setGpsStatus("fallback");
-        if (andAutoDispatch) dispatchAlert(FALLBACK_COORDS);
+        setCoords(null);
+        setGpsStatus("error");
+        if (andAutoDispatch) setDispatchError(true);
       },
       { enableHighAccuracy: true, timeout: 4500, maximumAge: 15000 },
     );
@@ -233,8 +206,8 @@ export function ResponderCardPreview({
                 ? t("gps.locating")
                 : gpsStatus === "locked"
                   ? t("gps.locked")
-                  : gpsStatus === "fallback"
-                    ? t("gps.fallback")
+                  : gpsStatus === "error"
+                    ? t("gps.error")
                     : t("gps.ready")}
             </span>
             <div className="flex items-center gap-1.5">
@@ -340,17 +313,18 @@ export function ResponderCardPreview({
 
         {/* Automated Multi-Channel Family Alert Dispatch */}
         <div className="space-y-3 border-t pt-4">
+          {dispatchError && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-caption text-destructive">{t("dispatchFailed")}</p>}
           {dispatchResult ? (
             <div className="space-y-2.5 rounded-xl border border-emerald-300/80 bg-emerald-50/75 p-3.5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
               <div className="flex items-center justify-between gap-2">
                 <p role="status" className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                   <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-600" />
-                  {t("dispatch.alertSentTitle")}
+                  {t(dispatchResult.notified ? "dispatch.alertSentTitle" : "dispatch.scanRecordedTitle")}
                 </p>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                {dispatchResult.notified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
                   <Radio className="size-2.5 animate-pulse" />
                   LIVE
-                </span>
+                </span>}
               </div>
 
               <div className="space-y-1.5">
@@ -373,6 +347,7 @@ export function ResponderCardPreview({
                           {ch.callStatus === "ringing" ? t("dispatch.callRinging") : t("dispatch.callQueued")}
                         </span>
                       )}
+                      {ch.smsStatus === "not_configured" && ch.callStatus === "not_configured" && <span className="text-muted-foreground">{t("dispatch.channelsNotConfigured")}</span>}
                     </div>
                   </div>
                 ))}

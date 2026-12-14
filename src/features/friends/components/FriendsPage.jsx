@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -19,116 +19,57 @@ import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
-import { VERIFIED_SUGGESTIONS } from "@/features/social-feed/data/verifiedCircle";
-
-const INITIAL_INCOMING_REQUESTS = [
-  {
-    id: "req-1",
-    name: "Nadia Chowdhury",
-    avatar: "/images/family/sufia_hayder_gen3.jpg",
-    badge: "golden",
-    points: 100,
-    mutualName: "Amina Rahman",
-    mutualCount: 3,
-    mutualAvatar: "/images/family/Aysha_foyez_gen2.jpg",
-  },
-  {
-    id: "req-2",
-    name: "Sajid Hossain",
-    avatar: "/images/family/Abul_hossain_1stgen.jpg",
-    badge: "blue",
-    points: 70,
-    mutualName: "Tariq Mahmud",
-    mutualCount: 2,
-    mutualAvatar: "/images/family/Humayun_ahmed_gen3.jpg",
-  },
-];
-
-const INITIAL_FRIENDS = [
-  {
-    id: "fr-1",
-    name: "Tariq Mahmud",
-    avatar: "/images/family/Humayun_ahmed_gen3.jpg",
-    badge: "golden",
-    points: 100,
-    mutualName: "Amina Rahman",
-    mutualCount: 5,
-    mutualAvatar: "/images/family/Aysha_foyez_gen2.jpg",
-  },
-  {
-    id: "fr-2",
-    name: "Sadia Karim",
-    avatar: "/images/family/Mamtaz_shahid_gen3.jpg",
-    badge: "blue",
-    points: 70,
-    mutualName: "Tariq Mahmud",
-    mutualCount: 2,
-    mutualAvatar: "/images/family/Humayun_ahmed_gen3.jpg",
-  },
-  {
-    id: "fr-3",
-    name: "Amina Rahman",
-    avatar: "/images/family/Aysha_foyez_gen2.jpg",
-    badge: "golden",
-    points: 100,
-    mutualName: "Tariq Mahmud",
-    mutualCount: 6,
-    mutualAvatar: "/images/family/Humayun_ahmed_gen3.jpg",
-  },
-];
-
-const EXTRA_SUGGESTIONS = [
-  {
-    id: "vs-anika",
-    name: "Anika Sultana",
-    avatar: "/images/family/Shawon gen3.png",
-    badge: "golden",
-    points: 100,
-    mutualName: "Amina Rahman",
-    mutualCount: 2,
-    mutualAvatar: "/images/family/Aysha_foyez_gen2.jpg",
-    verifiedFamilyMembers: [],
-  },
-  {
-    id: "vs-nasir",
-    name: "Nasir Uddin",
-    avatar: "/images/family/Ajimuddin_ahmed_1stgen.jpg",
-    badge: "blue",
-    points: 70,
-    mutualName: "Sadia Karim",
-    mutualCount: 1,
-    mutualAvatar: "/images/family/Mamtaz_shahid_gen3.jpg",
-    verifiedFamilyMembers: [],
-  },
-];
 
 export function FriendsPage() {
   const t = useTranslations("Friends");
-  const sf = useTranslations("SocialFeed");
   const nav = useTranslations("AppNav");
+  const sf = useTranslations("SocialFeed");
 
   const [section, setSection] = useState("all");
   const [query, setQuery] = useState("");
   const [badgeFilter, setBadgeFilter] = useState("all");
 
-  const [friends, setFriends] = useState(INITIAL_FRIENDS);
-  const [incoming, setIncoming] = useState(INITIAL_INCOMING_REQUESTS);
+  const [friends, setFriends] = useState([]);
+  const [incoming, setIncoming] = useState([]);
+  const [dbSuggestions, setDbSuggestions] = useState(null);
+  const [dbMode, setDbMode] = useState(false);
   const [connectedIds, setConnectedIds] = useState([]);
   const [dismissedIds, setDismissedIds] = useState([]);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/friends")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.currentUserId) return;
+        const mapEntry = (u) => ({
+          id: u.connectionId || u.userId,
+          connectionId: u.connectionId || null,
+          userId: u.userId,
+          name: u.name,
+          avatar: u.avatar || null,
+          badge: u.badge || null,
+          points: u.points ?? null,
+          mutualName: null,
+          mutualCount: 0,
+          mutualAvatar: null,
+          verifiedFamilyMembers: [],
+        });
+        setFriends((data.friends || []).map(mapEntry));
+        setIncoming((data.incoming || []).map(mapEntry));
+        setDbSuggestions((data.suggestions || []).map(mapEntry));
+        setDbMode(true);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const allSuggestions = useMemo(() => {
-    const base = [...VERIFIED_SUGGESTIONS, ...EXTRA_SUGGESTIONS].map((p) => ({
+    const base = (dbMode && dbSuggestions ? dbSuggestions : []).map((p) => ({
       ...p,
       via: null,
     }));
     const mutual = [];
-    for (const p of VERIFIED_SUGGESTIONS) {
-      if (connectedIds.includes(p.id)) {
-        for (const fam of p.verifiedFamilyMembers || []) {
-          mutual.push(fam);
-        }
-      }
-    }
     const q = query.trim().toLowerCase();
     return [...base, ...mutual].filter((person) => {
       if (dismissedIds.includes(person.id)) return false;
@@ -136,7 +77,7 @@ export function FriendsPage() {
       if (!q) return true;
       return `${person.name} ${person.mutualName || ""}`.toLowerCase().includes(q);
     });
-  }, [connectedIds, dismissedIds, badgeFilter, query]);
+  }, [dbMode, dbSuggestions, dismissedIds, badgeFilter, query]);
 
   const filteredIncoming = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -158,28 +99,49 @@ export function FriendsPage() {
 
   function handleConnect(person) {
     if (connectedIds.includes(person.id)) return;
-    setConnectedIds((all) => [...all, person.id]);
-    setFriends((all) =>
-      all.some((f) => f.id === person.id) ? all : [person, ...all]
-    );
-    toast.success(sf("trust.connectedToast", { name: person.name }));
+    if (dbMode && person.userId) {
+      fetch("/api/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request", targetUserId: person.userId }),
+      }).then((res) => { if (!res.ok) throw new Error(); setConnectedIds((all) => [...all, person.id]); toast.success(t("requestSent", { name: person.name })); })
+        .catch(() => toast.error(t("unavailable")));
+    }
   }
 
   function handleAcceptRequest(req) {
-    setIncoming((all) => all.filter((item) => item.id !== req.id));
-    setFriends((all) => [req, ...all]);
-    toast.success(t("requestAccepted", { name: req.name }));
+    if (dbMode && req.connectionId) {
+      fetch("/api/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "accept", connectionId: req.connectionId }),
+      }).then((res) => { if (!res.ok) throw new Error(); setIncoming((all) => all.filter((item) => item.id !== req.id)); setFriends((all) => [req, ...all]); toast.success(t("requestAccepted", { name: req.name })); })
+        .catch(() => toast.error(t("unavailable")));
+    }
   }
 
   function handleDeclineRequest(reqId) {
-    setIncoming((all) => all.filter((item) => item.id !== reqId));
-    toast.info(t("requestDeclined"));
+    const target = incoming.find((item) => item.id === reqId);
+    if (dbMode && target?.connectionId) {
+      fetch("/api/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "decline", connectionId: target.connectionId }),
+      }).then((res) => { if (!res.ok) throw new Error(); setIncoming((all) => all.filter((item) => item.id !== reqId)); toast.info(t("requestDeclined")); })
+        .catch(() => toast.error(t("unavailable")));
+    }
   }
 
   function handleRemoveFriend(friendId) {
-    setFriends((all) => all.filter((f) => f.id !== friendId));
-    setConnectedIds((all) => all.filter((id) => id !== friendId));
-    toast.info(t("friendRemoved"));
+    const target = friends.find((f) => f.id === friendId);
+    if (dbMode && target?.connectionId) {
+      fetch("/api/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "remove", connectionId: target.connectionId }),
+      }).then((res) => { if (!res.ok) throw new Error(); setFriends((all) => all.filter((f) => f.id !== friendId)); toast.info(t("friendRemoved")); })
+        .catch(() => toast.error(t("unavailable")));
+    }
   }
 
   return (
@@ -265,13 +227,7 @@ export function FriendsPage() {
                 className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md"
               >
                 <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                  <Image
-                    src={req.avatar}
-                    alt={req.name}
-                    fill
-                    sizes="(max-width: 640px) 50vw, 240px"
-                    className="object-cover"
-                  />
+                    {req.avatar ? <Image src={req.avatar} alt={req.name} fill sizes="(max-width: 640px) 50vw, 240px" className="object-cover" /> : <span aria-hidden="true" className="flex size-full items-center justify-center text-2xl font-semibold text-muted-foreground">{req.initials || req.name.slice(0, 2).toUpperCase()}</span>}
                   <div className="absolute right-2 top-2 rounded-full bg-surface/90 p-0.5 shadow-xs backdrop-blur-xs">
                     <VerifiedBadge tier={req.badge} />
                   </div>
@@ -347,13 +303,7 @@ export function FriendsPage() {
                   className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md"
                 >
                   <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                    <Image
-                      src={person.avatar}
-                      alt={person.name}
-                      fill
-                      sizes="(max-width: 640px) 50vw, 240px"
-                      className="object-cover"
-                    />
+                    {person.avatar ? <Image src={person.avatar} alt={person.name} fill sizes="(max-width: 640px) 50vw, 240px" className="object-cover" /> : <span aria-hidden="true" className="flex size-full items-center justify-center text-2xl font-semibold text-muted-foreground">{person.initials || person.name.slice(0, 2).toUpperCase()}</span>}
                     <div className="absolute right-2 top-2 rounded-full bg-surface/90 p-0.5 shadow-xs backdrop-blur-xs">
                       <VerifiedBadge tier={person.badge} />
                     </div>
@@ -441,13 +391,7 @@ export function FriendsPage() {
                   className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md"
                 >
                   <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                    <Image
-                      src={friend.avatar}
-                      alt={friend.name}
-                      fill
-                      sizes="(max-width: 640px) 50vw, 240px"
-                      className="object-cover"
-                    />
+                    {friend.avatar ? <Image src={friend.avatar} alt={friend.name} fill sizes="(max-width: 640px) 50vw, 240px" className="object-cover" /> : <span aria-hidden="true" className="flex size-full items-center justify-center text-2xl font-semibold text-muted-foreground">{friend.initials || friend.name.slice(0, 2).toUpperCase()}</span>}
                     <div className="absolute right-2 top-2 rounded-full bg-surface/90 p-0.5 shadow-xs backdrop-blur-xs">
                       <VerifiedBadge tier={friend.badge} />
                     </div>

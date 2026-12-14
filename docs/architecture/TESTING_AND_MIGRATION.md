@@ -27,7 +27,9 @@ Existing scripts:
 
 The README documents optional Playwright setup via an external temporary prefix and the `PLAYWRIGHT_MODULE` environment variable. Dependencies must not be installed without approval. Browser scripts default to `http://localhost:3000`; `PREVIEW_URL` and `CHROME_PATH` can override these. Some browser scripts create screenshots and `results.json` in `.next/*-qa`.
 
-## Baseline verification status
+## Historical frontend baseline
+
+This section records an earlier frontend-only baseline. It predates the current Better Auth, API, Prisma, and MySQL implementation and must not be used as the current backend status. See [OVERVIEW.md](OVERVIEW.md) for the current implementation and its verification evidence.
 
 The execution record for this baseline is in [BASELINE_REPORT.md](BASELINE_REPORT.md). At recording time, lint and the two Node logic scripts were executed. Build was not run because `.next/` contained existing dev/build/QA state, the dev-server process could not be inspected due access denial, and this Next.js version writes build output to `.next/`; the repository configuration could not be changed to an isolated `distDir` under the approved scope. Browser checks were unavailable because no preview server responded and `playwright-core` could not be resolved from the project or the documented temporary path.
 
@@ -109,7 +111,7 @@ Statuses in the linked `BASELINE_REPORT.md` are actual executed checks only. A p
 | 08 Mock Data Ownership Improvement | fixtures and landing/dashboard data source | every consumer accounted for; preview workflows and tests unchanged; mocks excluded from future production server paths |
 | 09 Final Architecture Validation | complete changed surface | all available checks rerun; failures/unavailable checks explicit; no route or locale regression |
 
-Backend development (MySQL, Prisma, sessions, server authorization, storage, realtime, jobs, audit logging) is a separate future project phase.
+The current application already includes MySQL, Prisma, Better Auth sessions, and protected API routes. Additional backend work such as production storage, realtime delivery, jobs, and audit logging remains future scope and should be planned as a separate phase.
 
 ## Rollback and risks
 

@@ -32,10 +32,6 @@ import { FeedAvatar } from "@/features/social-feed/components/FeedAvatar";
 import { Comments } from "@/features/social-feed/components/Comments";
 import { ShareDialog } from "@/features/social-feed/components/ShareDialog";
 import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
-import {
-  AUTHOR_METADATA,
-  POST_PHOTO_OVERRIDES,
-} from "@/features/social-feed/data/verifiedCircle";
 
 const REACTIONS = [
   { key: "love", icon: Heart, activeClass: "text-rose-600 bg-rose-500/12" },
@@ -65,18 +61,12 @@ export function PostCard({
 
   const ownPost = post.author.id === currentUser.id;
   const timestamp = new Date(post.createdAt);
-  const authorMeta = AUTHOR_METADATA[post.author.id];
-
   const rawImages = post.images?.length
     ? post.images
     : post.image
       ? [post.image]
       : [];
-  const overridePhoto = POST_PHOTO_OVERRIDES[post.id];
-  const images =
-    overridePhoto && rawImages.length === 1 && rawImages[0].src.startsWith("data:image/svg")
-      ? [{ ...rawImages[0], src: overridePhoto }]
-      : rawImages;
+  const images = rawImages;
 
   const originalImages = post.original?.images?.length
     ? post.original.images
@@ -84,7 +74,7 @@ export function PostCard({
       ? [post.original.image]
       : [];
   const visibleText = post.content || "";
-  const baseReactions = post.id === "post-2" ? 7 : post.id === "post-1" ? 4 : 0;
+  const baseReactions = post.reactions?.length || 0;
   const reactionTotal = baseReactions + (reaction ? 1 : 0);
 
   function save(event) {
@@ -142,10 +132,10 @@ export function PostCard({
   return (
     <article className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xs">
       <header className="flex min-w-0 items-center gap-3 p-4 sm:p-5">
-        {authorMeta?.avatar ? (
+        {post.author.avatar ? (
           <div className="relative size-11 shrink-0 overflow-hidden rounded-full border border-border">
             <Image
-              src={authorMeta.avatar}
+              src={post.author.avatar}
               alt={post.author.name}
               fill
               sizes="44px"
@@ -161,7 +151,7 @@ export function PostCard({
             <p className="truncate font-semibold" lang="en">
               {post.author.name}
             </p>
-            <VerifiedBadge tier={post.author.badge || authorMeta?.badge} />
+            {post.author.badge && <VerifiedBadge tier={post.author.badge} />}
           </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-timestamp text-muted-foreground">
             <time dateTime={post.createdAt}>

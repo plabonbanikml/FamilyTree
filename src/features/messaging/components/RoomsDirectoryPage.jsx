@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowLeft, Film, Plus, Radio, Search, Users } from "lucide-react";
@@ -23,63 +23,27 @@ import {
 } from "@/components/ui/select";
 import { LiveRoomStage } from "@/features/messaging/components/LiveRoomStage";
 
-const makeId = (prefix) =>
-  `${prefix}-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2, 9)}`;
-
-const INITIAL_ROOMS = [
-  {
-    id: "room-cinema-1",
-    isRoom: true,
-    roomMode: "cinema",
-    videoId: "PM79Epw_cp8",
-    name: "Sunday Cinema Room",
-    membersOnline: 4,
-    messages: [
-      { id: "rm-1", sender: "Amina", time: "8:00 PM", body: "Popcorn ready! Starting the family video now." },
-    ],
-  },
-  {
-    id: "room-voice-1",
-    isRoom: true,
-    roomMode: "voice",
-    name: "Evening Tea Voice",
-    membersOnline: 3,
-    messages: [
-      { id: "rm-2", sender: "Tariq", time: "6:15 PM", body: "Hop into voice whenever everyone is free." },
-    ],
-  },
-  {
-    id: "room-cinema-2",
-    isRoom: true,
-    roomMode: "cinema",
-    videoId: "PM79Epw_cp8",
-    name: "Classic Bengali Movie Night",
-    membersOnline: 5,
-    messages: [
-      { id: "rm-3", sender: "Nuhash", time: "9:00 PM", body: "Watching Humayun Ahmed classics together tonight!" },
-    ],
-  },
-  {
-    id: "room-voice-2",
-    isRoom: true,
-    roomMode: "voice",
-    name: "Grandparents Story Hour",
-    membersOnline: 6,
-    messages: [
-      { id: "rm-4", sender: "Mariam", time: "5:30 PM", body: "Sharing old village stories with the grandkids." },
-    ],
-  },
-];
-
 export function RoomsDirectoryPage() {
   const t = useTranslations("Messaging");
-  const [rooms, setRooms] = useState(INITIAL_ROOMS);
+  const [rooms, setRooms] = useState([]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [activeRoomId, setActiveRoomId] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [mode, setMode] = useState("cinema");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/messages/rooms", { credentials: "same-origin", cache: "no-store" })
+      .then((res) => res.ok ? res.json() : Promise.reject(new Error("roomsUnavailable")))
+      .then((data) => { if (active) setRooms((data.rooms || []).map((room) => ({
+        id: room.id, isRoom: true, roomMode: room.roomMode, name: room.title,
+        membersOnline: room.activeParticipants?.length || 0, messages: [],
+      }))); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
 
@@ -95,45 +59,20 @@ export function RoomsDirectoryPage() {
   function handleCreate(event) {
     event.preventDefault();
     if (!name.trim()) return;
-    const id = makeId("room");
-    const next = {
-      id,
-      isRoom: true,
-      roomMode: mode,
-      videoId: "PM79Epw_cp8",
-      name: name.trim(),
-      membersOnline: 1,
-      messages: [
-        {
-          id: makeId("m"),
-          sender: "Demo",
-          time: t("living.justNow"),
-          body: t("living.rooms.roomStartedMessage"),
-        },
-      ],
-    };
-    setRooms((all) => [next, ...all]);
-    setActiveRoomId(id);
-    setName("");
-    setCreateOpen(false);
-    toast.success(t("living.rooms.createdToast"));
+    fetch("/api/messages/rooms", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: name.trim(), roomMode: mode }) })
+      .then((res) => res.ok ? res.json() : Promise.reject(new Error("roomCreateFailed")))
+      .then(({ room }) => {
+        const next = { id: room.id, isRoom: true, roomMode: room.roomMode, name: room.title, membersOnline: 0, messages: [] };
+        setRooms((all) => [next, ...all]); setActiveRoomId(next.id); setName(""); setCreateOpen(false); toast.success(t("living.rooms.createdToast"));
+      }).catch(() => toast.error(t("unavailable")));
   }
 
   function handleRoomMessage(body) {
     if (!activeRoom) return;
-    setRooms((all) =>
-      all.map((r) =>
-        r.id === activeRoom.id
-          ? {
-              ...r,
-              messages: [
-                ...r.messages,
-                { id: makeId("m"), sender: "Demo", time: t("living.justNow"), body },
-              ],
-            }
-          : r
-      )
-    );
+    fetch(`/api/messages/threads/${encodeURIComponent(activeRoom.id)}/messages`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, kind: "text" }) })
+      .then((res) => res.ok ? res.json() : Promise.reject(new Error("messageSendFailed")))
+      .then((message) => setRooms((all) => all.map((room) => room.id === activeRoom.id ? { ...room, messages: [...room.messages, { id: message.id, sender: message.sender?.displayName || t("living.you"), time: new Date(message.createdAt).toLocaleTimeString(), body: message.body }] } : room)))
+      .catch(() => toast.error(t("unavailable")));
   }
 
   return (

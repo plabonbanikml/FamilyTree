@@ -10,10 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EVENT_CATEGORIES, EVENT_MEMBERS } from "@/mocks/events";
+import { EVENT_CATEGORIES } from "@/features/events/utils/events";
+const EVENT_MEMBERS = [];
 import { isValidEventRange } from "@/features/events/utils/events";
 
-const EMPTY = { name: "", category: "gathering", description: "", start: "2026-12-10T12:00", end: "2026-12-10T16:00", location: "", allDay: false, mode: "simple", visibility: "family", reminder: "1day", recurrence: "none", guests: [] };
+const EMPTY = { name: "", category: "gathering", description: "", start: "", end: "", location: "", allDay: false, mode: "simple", visibility: "family", reminder: "1day", recurrence: "none", guests: [] };
 
 export function EventFormDialog({ event, onSave, children }) {
   const t = useTranslations("Events");
@@ -30,7 +31,7 @@ export function EventFormDialog({ event, onSave, children }) {
         ? { id: entry, rsvp: event?.guests?.find((g) => g.id === entry)?.rsvp || "awaiting" }
         : entry,
     );
-    onSave({ ...form, id: event?.id || `event-${Date.now()}`, name: form.name.trim(), description: form.description.trim(), location: form.location.trim(), organizer: event?.organizer || "demo-user-001", guests: normalizedGuests, cover: event?.cover || null, expenses: event?.expenses || [], contributions: event?.contributions || [], tasks: event?.tasks || [], agenda: event?.agenda || [], polls: event?.polls || [], comments: event?.comments || [], photos: event?.photos || [], announcements: event?.announcements || [], coOrganizers: event?.coOrganizers || [], invited: event?.invited ?? false });
+    onSave({ ...form, id: event?.id || `event-${Date.now()}`, name: form.name.trim(), description: form.description.trim(), location: form.location.trim(), organizer: event?.organizer || "", guests: normalizedGuests, cover: event?.cover || null, expenses: event?.expenses || [], contributions: event?.contributions || [], tasks: event?.tasks || [], agenda: event?.agenda || [], polls: event?.polls || [], comments: event?.comments || [], photos: event?.photos || [], announcements: event?.announcements || [], coOrganizers: event?.coOrganizers || [], invited: event?.invited ?? false });
     setOpen(false); setError("");
   }
   return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) setForm(event ? { ...event } : EMPTY); }}><DialogTrigger asChild>{children || <Button><CalendarPlus aria-hidden="true" className="size-4" />{t("createEvent")}</Button>}</DialogTrigger><DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{t(event ? "editEvent" : "createEvent")}</DialogTitle><DialogDescription>{t("formDescription")}</DialogDescription></DialogHeader><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">

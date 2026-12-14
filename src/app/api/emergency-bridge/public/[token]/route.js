@@ -34,10 +34,10 @@ export async function GET(_request, context) {
     contacts,
     visibility: vis,
     automation: card.automationJson || {
-      autoCaptureGpsOnScan: true,
-      autoSmsContacts: true,
-      autoVoiceCallContacts: true,
-      autoPostEmergencyFeed: true,
+      autoCaptureGpsOnScan: false,
+      autoSmsContacts: false,
+      autoVoiceCallContacts: false,
+      autoPostEmergencyFeed: false,
     },
   });
 }

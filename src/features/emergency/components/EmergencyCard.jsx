@@ -1,20 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
-import { toast } from "sonner";
 import {
   ArrowRight,
   Car,
-  Check,
-  ChevronDown,
-  ChevronUp,
   Droplet,
-  HeartHandshake,
   MessageSquare,
   MoreHorizontal,
-  Phone,
   Pill,
   PlusSquare,
   Stethoscope,
@@ -27,16 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EMERGENCY_MEMBERS } from "@/mocks/emergency";
 import { canManageEmergency } from "@/features/emergency/utils/emergency";
-
-const MEMBER_AVATARS = {
-  "member-amina": "/images/family/Aysha_foyez_gen2.jpg",
-  "member-tariq": "/images/family/Humayun_ahmed_gen3.jpg",
-  "member-farah": "/images/family/Guliketin_gen3.png",
-  "member-jalal": "/images/family/Muhammed_Zafar_Iqbal_gen3.jpg",
-  "demo-user-001": "/images/family/Ahsan_Habib_gen3.jpg",
-};
 
 const CATEGORY_STYLES = {
   hospital: {
@@ -77,19 +61,6 @@ export function EmergencyCard({
   const t = useTranslations("EmergencyFeed");
   const locale = useLocale();
 
-  const baseVotes =
-    emergency.priority === "critical"
-      ? 24
-      : emergency.priority === "urgent"
-        ? 17
-        : emergency.priority === "high"
-          ? 11
-          : 8;
-
-  const [voteDelta, setVoteDelta] = useState(0);
-  const [helping, setHelping] = useState(false);
-
-  const votes = baseVotes + voteDelta;
   const need = [
     ...emergency.slots
       .filter((slot) => slot.status !== "cancelled")
@@ -121,12 +92,8 @@ export function EmergencyCard({
   const critical =
     emergency.priority === "critical" && emergency.lifecycle === "active";
 
-  const coordinator = EMERGENCY_MEMBERS.find(
-    (person) => person.id === emergency.coordinatorId
-  );
-  const avatarSrc =
-    MEMBER_AVATARS[emergency.coordinatorId] ||
-    "/images/family/Aysha_foyez_gen2.jpg";
+  const coordinator = emergency.createdByName ? { name: emergency.createdByName } : null;
+  const avatarSrc = null;
 
   const catStyle =
     CATEGORY_STYLES[emergency.category] || CATEGORY_STYLES.default;
@@ -147,26 +114,6 @@ export function EmergencyCard({
   const responseCount =
     (emergency.updates?.length || 0) + (emergency.comments?.length || 0);
 
-  const primaryCtaLabel =
-    emergency.category === "blood"
-      ? t("cardUi.iCanDonate")
-      : emergency.category === "medicine"
-        ? t("cardUi.callNow")
-        : t("cardUi.iCanHelp");
-
-  const PrimaryIcon =
-    emergency.category === "blood"
-      ? Droplet
-      : emergency.category === "medicine"
-        ? Phone
-        : HeartHandshake;
-
-  function handleHelpClick() {
-    const next = !helping;
-    setHelping(next);
-    if (next) toast.success(t("cardUi.helpingToast"));
-  }
-
   return (
     <article
       className={`overflow-hidden rounded-2xl border transition-shadow hover:shadow-md ${
@@ -176,35 +123,6 @@ export function EmergencyCard({
       }`}
     >
       <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:p-5">
-        {/* LEFT RAIL: Priority Boost Votes */}
-        <div className="flex flex-row items-center gap-1.5 sm:w-11 sm:flex-col sm:gap-0.5 sm:pt-1">
-          <button
-            type="button"
-            onClick={() => setVoteDelta((d) => (d === 1 ? 0 : 1))}
-            aria-label={t("cardUi.boostUrgency")}
-            aria-pressed={voteDelta === 1}
-            className={`flex size-7 items-center justify-center rounded-lg transition-colors hover:bg-secondary-surface ${
-              voteDelta === 1 ? catStyle.arrow : "text-muted-foreground"
-            }`}
-          >
-            <ChevronUp aria-hidden="true" className="size-5" />
-          </button>
-          <span className="text-nav font-bold tabular-nums text-foreground">
-            {votes}
-          </span>
-          <button
-            type="button"
-            onClick={() => setVoteDelta((d) => (d === -1 ? 0 : -1))}
-            aria-label={t("cardUi.lowerUrgency")}
-            aria-pressed={voteDelta === -1}
-            className={`flex size-7 items-center justify-center rounded-lg transition-colors hover:bg-secondary-surface ${
-              voteDelta === -1 ? "text-primary" : "text-muted-foreground"
-            }`}
-          >
-            <ChevronDown aria-hidden="true" className="size-5" />
-          </button>
-        </div>
-
         {/* CENTER CONTENT */}
         <div className="min-w-0 flex-1 space-y-2.5">
           {/* Author Row */}
@@ -328,25 +246,6 @@ export function EmergencyCard({
             <CatIcon aria-hidden="true" className="size-3.5" />
             {t(`categories.${emergency.category}`)}
           </span>
-
-          {emergency.lifecycle === "active" && (
-            <Button
-              type="button"
-              size="sm"
-              variant={helping ? "secondary" : "default"}
-              onClick={handleHelpClick}
-              className={`mt-1 h-9 w-full rounded-xl font-semibold ${
-                helping ? "bg-success-soft text-success hover:bg-success-soft" : ""
-              }`}
-            >
-              {helping ? (
-                <Check aria-hidden="true" className="size-4" />
-              ) : (
-                <PrimaryIcon aria-hidden="true" className="size-4" />
-              )}
-              {helping ? t("cardUi.helping") : primaryCtaLabel}
-            </Button>
-          )}
 
           <Button
             type="button"

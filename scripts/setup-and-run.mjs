@@ -218,8 +218,12 @@ async function main() {
   // 6. Wait for server, seed family data (idempotent), and open browser
   const ready = await waitForHttp(`${baseUrl}/api/auth/get-session`, 45000);
   if (ready) {
-    console.log("\n==> Ensuring 4-generation Rahman-Hasan Family data is seeded...");
+    console.log("\n==> Ensuring Rahman-Hasan & Chowdhury Families are seeded...");
     spawnSync(process.execPath, [path.join(ROOT, "scripts", "seed-real-family.mjs")], {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
+    spawnSync(process.execPath, [path.join(ROOT, "scripts", "seed-chowdhury-family.mjs")], {
       cwd: ROOT,
       stdio: "inherit",
     });

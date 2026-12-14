@@ -2,15 +2,12 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   ArrowLeft,
   Camera,
-  CheckCircle2,
-  ExternalLink,
   Loader2,
   MapPin,
-  Radio,
   ScanFace,
   ShieldAlert,
   ShieldCheck,
@@ -23,42 +20,25 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { buildGoogleMapsUrl } from "@/features/emergency-bridge/data/bridgeSeed";
-import { recordBridgeDispatch, useBridgeStore } from "@/features/emergency-bridge/bridgeStore";
-import { QrCodeGraphic } from "@/features/emergency-bridge/components/QrCodeGraphic";
-import { ResponderCardPreview } from "@/features/emergency-bridge/components/ResponderCardPreview";
-
-const FALLBACK_COORDS = {
-  lat: 23.7509,
-  lng: 90.3776,
-  accuracyMeters: 28,
-  label: "Square Hospital ER / Panthapath, Dhaka",
-};
 
 const SITUATIONS = ["accident", "hospital", "unconscious", "elder"];
 
 export function EmergencyPhotoIdentifyClient() {
   const t = useTranslations("EmergencyBridge");
-  const locale = useLocale();
-  const profiles = useBridgeStore();
 
   const [photoUrl, setPhotoUrl] = useState(null);
   const [photoLabel, setPhotoLabel] = useState("");
-  const [targetHintId, setTargetHintId] = useState(null);
   const [situation, setSituation] = useState("accident");
   const [locationNote, setLocationNote] = useState("");
   const [coords, setCoords] = useState(null);
   const [gpsLoading, setGpsLoading] = useState(false);
 
   const [phase, setPhase] = useState("idle"); // idle | scanning | matched | blocked
-  const [matchedProfile, setMatchedProfile] = useState(null);
-  const [confidence, setConfidence] = useState(96.4);
-  const [autoDispatch, setAutoDispatch] = useState(null);
 
   function captureGps() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setCoords(FALLBACK_COORDS);
-      return Promise.resolve(FALLBACK_COORDS);
+      setCoords(null);
+      return Promise.resolve(null);
     }
     setGpsLoading(true);
     return new Promise((resolve) => {
@@ -75,9 +55,9 @@ export function EmergencyPhotoIdentifyClient() {
           resolve(next);
         },
         () => {
-          setCoords(FALLBACK_COORDS);
+          setCoords(null);
           setGpsLoading(false);
-          resolve(FALLBACK_COORDS);
+          resolve(null);
         },
         { enableHighAccuracy: true, timeout: 4000, maximumAge: 10000 },
       );
@@ -90,100 +70,13 @@ export function EmergencyPhotoIdentifyClient() {
     const url = URL.createObjectURL(file);
     setPhotoUrl(url);
     setPhotoLabel(file.name);
-    // Match filename against opted-in member names if uploaded manually, else default to first opted-in member
-    const lower = file.name.toLowerCase();
-    const matched =
-      profiles.find((p) => lower.includes(p.id) || lower.includes(p.name.split(" ")[0].toLowerCase())) ||
-      profiles.find((p) => p.photoId?.enabled) ||
-      profiles[0];
-    setTargetHintId(matched?.id || null);
     setPhase("idle");
-    setMatchedProfile(null);
-    setAutoDispatch(null);
   }
 
-  function pickSample(profile) {
-    setPhotoUrl(profile.portrait);
-    setPhotoLabel(`${profile.name} (Sample ER photo)`);
-    setTargetHintId(profile.id);
-    setPhase("idle");
-    setMatchedProfile(null);
-    setAutoDispatch(null);
-  }
-
-  async function runIdentification() {
+  function runIdentification() {
     if (!photoUrl) return;
-    setPhase("scanning");
-    const activeCoords = coords || (await captureGps());
-
-    await new Promise((resolve) => setTimeout(resolve, 1100));
-
-    const candidate =
-      profiles.find((p) => p.id === targetHintId) ||
-      profiles.find((p) => p.photoId?.enabled) ||
-      profiles[0];
-
-    if (!candidate || !candidate.active || !candidate.photoId?.enabled) {
-      setMatchedProfile(candidate || null);
-      setPhase("blocked");
-      return;
-    }
-
-    setMatchedProfile(candidate);
-    setConfidence(candidate.id === "mariam" ? 97.2 : 95.8);
-
-    // Automatically dispatch live GPS + SMS + Automated Call Cascade to family!
-    const locLabel = locationNote.trim() || activeCoords.label;
-    try {
-      const response = await fetch("/api/emergency-bridge/alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          profileId: candidate.id,
-          token: candidate.token,
-          source: "ai_photo_id",
-          situation: t(`photoId.situations.${situation}`),
-          locationLabel: locLabel,
-          lat: activeCoords.lat,
-          lng: activeCoords.lng,
-          accuracyMeters: activeCoords.accuracyMeters,
-          contacts: candidate.contacts,
-          automation: candidate.automation,
-        }),
-      });
-      const data = await response.json();
-      if (data?.ok && data.dispatch) {
-        setAutoDispatch(data.dispatch);
-        recordBridgeDispatch(candidate.id, data.dispatch);
-      }
-    } catch {
-      const fallback = {
-        id: `sc-${Date.now()}`,
-        time: new Date().toISOString().replace("T", " ").slice(0, 16),
-        source: "ai_photo_id",
-        situation: t(`photoId.situations.${situation}`),
-        location: locLabel,
-        lat: activeCoords.lat,
-        lng: activeCoords.lng,
-        accuracyMeters: activeCoords.accuracyMeters,
-        mapsUrl: buildGoogleMapsUrl(activeCoords.lat, activeCoords.lng),
-        notified: true,
-        channels: candidate.contacts.map((c, idx) => ({
-          contactName: c.name,
-          phone: c.phone,
-          smsStatus: "sent",
-          callStatus: idx === 0 ? "ringing" : "queued",
-        })),
-      };
-      setAutoDispatch(fallback);
-      recordBridgeDispatch(candidate.id, fallback);
-    }
-
-    setPhase("matched");
+    setPhase("blocked");
   }
-
-  const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-  const matchedUrl = matchedProfile ? `${origin}/${locale}/bridge/${matchedProfile.token}` : "";
 
   return (
     <main className="mx-auto max-w-5xl space-y-5 px-4 py-8">
@@ -267,33 +160,6 @@ export function EmergencyPhotoIdentifyClient() {
               </div>
             </div>
 
-            {/* Quick Sample Test Strip */}
-            <div className="space-y-2 rounded-xl bg-secondary-surface/65 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("photoId.sampleTestTitle")}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {profiles.map((person) => (
-                  <button
-                    key={person.id}
-                    type="button"
-                    onClick={() => pickSample(person)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                      targetHintId === person.id
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-white text-foreground hover:border-primary/40"
-                    }`}
-                  >
-                    <span className="relative size-4 overflow-hidden rounded-full">
-                      {person.portrait && <Image src={person.portrait} alt={person.name} fill sizes="16px" className="object-cover" />}
-                    </span>
-                    {person.name.split(" ")[0]}
-                    {!person.photoId?.enabled && <span className="text-[10px] opacity-75">({t("photoId.optOutTag")})</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Situation + GPS */}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
@@ -350,58 +216,7 @@ export function EmergencyPhotoIdentifyClient() {
 
         {/* RIGHT: Match Result -> Unlocked Emergency QR Card + Auto-Dispatched Family Alert */}
         <div className="space-y-4">
-          {phase === "matched" && matchedProfile ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-950">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
-                  <div>
-                    <p className="font-bold">
-                      {t("photoId.matchConfirmed", { name: matchedProfile.name, confidence })}
-                    </p>
-                    <p className="text-[11px] text-emerald-800">{t("photoId.autoNotifiedNote")}</p>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
-                  <Radio className="size-2.5 animate-pulse" />
-                  AUTO-DISPATCHED
-                </span>
-              </div>
-
-              {/* Unlocked QR Card Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface p-4 shadow-2xs">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-xs font-bold text-primary">{t("photoId.qrUnlockedTitle")}</p>
-                  <p className="text-xs text-muted-foreground">{t("photoId.qrUnlockedDesc")}</p>
-                  <Link
-                    href={`/bridge/${matchedProfile.token}`}
-                    className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-primary underline-offset-2 hover:underline"
-                  >
-                    {t("photoId.openDirectQrPage")}
-                    <ExternalLink className="size-3" />
-                  </Link>
-                </div>
-                <div className="shrink-0">
-                  <QrCodeGraphic
-                    value={matchedUrl}
-                    label={t("card.qrAlt", { name: matchedProfile.name })}
-                    downloadLabel={t("card.downloadPng")}
-                    fileName={`emergency-qr-${matchedProfile.id}`}
-                    size={112}
-                  />
-                </div>
-              </div>
-
-              {/* Full Emergency Card + Live Dispatch Receipt */}
-              <ResponderCardPreview
-                key={`${matchedProfile.id}-${autoDispatch?.id || "match"}`}
-                profile={matchedProfile}
-                source="ai_photo_id"
-                initialLocation={coords || FALLBACK_COORDS}
-                initialDispatch={autoDispatch}
-              />
-            </>
-          ) : phase === "blocked" ? (
+          {phase === "blocked" ? (
             <Card className="rounded-2xl border border-amber-300 bg-amber-50/75 shadow-2xs">
               <CardContent className="space-y-3 p-8 text-center">
                 <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-800">
@@ -409,7 +224,7 @@ export function EmergencyPhotoIdentifyClient() {
                 </div>
                 <h2 className="text-base font-bold text-foreground">{t("photoId.blockedTitle")}</h2>
                 <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
-                  {t("photoId.blockedDesc")}
+                  {t("photoId.aiUnavailable")}
                 </p>
               </CardContent>
             </Card>

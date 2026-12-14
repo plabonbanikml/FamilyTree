@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateActiveSpace, requestClaim, reviewClaim } from "@/features/family-management/client";
 import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
-import { INVITATION_DIRECTORY } from "@/mocks/familyTree";
 
 export function PersonReviewPanel({ space, onAction }) {
   const t = useTranslations("FamilyWorkspace");
@@ -15,7 +14,7 @@ export function PersonReviewPanel({ space, onAction }) {
   const [personId, setPersonId] = useState("");
   const [accountId, setAccountId] = useState("");
   const personName = (id) => space.persons.find((person) => person.id === id)?.name || t("unknown");
-  const accountName = (id) => id === DEMO_ACCOUNT_ID ? t("demoAccount") : INVITATION_DIRECTORY.find((person) => person.uid === id)?.name || t("unknown");
+  const accountName = (id) => id === DEMO_ACCOUNT_ID ? t("demoAccount") : id || t("unknown");
   const drafts = space.persons.filter((person) => person.draft);
   return <section className="space-y-4 rounded-xl border bg-card p-4">
     <h2 className="text-section font-semibold">{t("personReviews")}</h2><p className="text-caption text-muted-foreground">{t("draftHint")}</p>

@@ -8,8 +8,6 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Gift,
-  Heart,
   ListFilter,
   MapPin,
   Search,
@@ -22,18 +20,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EventCard } from "@/features/events/components/EventCard";
 import { EventFormDialog } from "@/features/events/components/EventFormDialog";
 import { EventWorkspace } from "@/features/events/components/EventWorkspace";
-import { INITIAL_EVENTS, CELEBRATIONS } from "@/mocks/events";
 
-const INITIAL_MONTH = new Date(2026, 11, 1);
-const createEventId = () => `event-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)}`;
-const EVENT_REFERENCE_DATE = new Date("2026-12-10T00:00:00+06:00");
 
 export function EventsPage() {
   const t = useTranslations("Events");
   const locale = useLocale();
-  const [events, setEvents] = useState(INITIAL_EVENTS);
+  const [events, setEvents] = useState([]);
   const [dbMode, setDbMode] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState("demo-user-001");
+  const [currentUserId, setCurrentUserId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
 
   useEffect(() => {
@@ -45,8 +39,8 @@ export function EventsPage() {
         if (data.currentUserId) setCurrentUserId(data.currentUserId);
         const mapped = data.events.map((ev) => ({
           ...ev,
-          organizer: ev.organizerId || "demo-user-001",
-          cover: ev.category === "birthday" ? "/images/editorial/birthday-candles.jpg" : "/images/editorial/multigen-garden.avif",
+                  organizer: ev.organizerId,
+          cover: null,
           guests: (ev.guests || []).map((g) => ({ id: g.userId || g.personId || g.id, name: g.name, rsvp: g.rsvp })),
           coOrganizers: [],
           photos: [],
@@ -62,15 +56,15 @@ export function EventsPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [view, setView] = useState("month");
-  const [month, setMonth] = useState(INITIAL_MONTH);
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [weekStart, setWeekStart] = useState(() => {
-    const d = new Date(EVENT_REFERENCE_DATE);
+    const d = new Date();
     d.setDate(d.getDate() - d.getDay());
     d.setHours(0, 0, 0, 0);
     return d;
   });
 
-  const now = EVENT_REFERENCE_DATE;
+  const now = useMemo(() => new Date(), []);
   const selectedEvent = events.find((event) => event.id === selectedId);
   const upcoming = events
     .filter((event) => new Date(event.start) >= now)
@@ -88,7 +82,7 @@ export function EventsPage() {
               : section === "invitations"
                 ? event.invited && !isPast
                 : section === "mine"
-                  ? (event.organizer === currentUserId || event.organizer === "demo-user-001") && !isPast
+                  ? event.organizer === currentUserId && !isPast
                   : !isPast;
           return (
             matchesSection &&
@@ -104,111 +98,47 @@ export function EventsPage() {
 
   function saveEvent(event) {
     const isEdit = events.some((item) => item.id === event.id);
-    setEvents((current) =>
-      isEdit ? current.map((item) => (item.id === event.id ? event : item)) : [event, ...current],
-    );
-    if (dbMode) {
-      if (isEdit) {
-        fetch(`/api/events/${encodeURIComponent(event.id)}`, {
+    if (!dbMode) return;
+    const request = isEdit
+      ? fetch(`/api/events/${encodeURIComponent(event.id)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(event),
-        }).catch(() => {});
-      } else {
-        fetch("/api/events", {
+        })
+      : fetch("/api/events", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(event),
-        })
-          .then((res) => (res.ok ? res.json() : null))
-          .then((data) => {
-            if (data?.event?.id) {
-              setEvents((current) =>
-                current.map((item) =>
-                  item.id === event.id
-                    ? { ...item, id: data.event.id, organizer: data.event.organizerId }
-                    : item,
-                ),
-              );
-            }
-          })
-          .catch(() => {});
-      }
-    }
-    toast.success(t("eventSavedNotice"));
+        });
+    request.then(async (res) => {
+      if (!res.ok) throw new Error("eventSaveFailed");
+      const data = await res.json();
+      const saved = data.event;
+      setEvents((current) => isEdit
+        ? current.map((item) => item.id === event.id ? { ...event, ...saved, id: saved.id } : item)
+        : [{ ...event, ...saved, id: saved.id, organizer: saved.organizerId }, ...current]);
+      toast.success(t("eventSavedNotice"));
+    }).catch(() => toast.error(t("errors.unavailable")));
   }
 
   function changeEvent(id, updater) {
-    setEvents((current) => current.map((event) => (event.id === id ? updater(event) : event)));
+    const event = events.find((item) => item.id === id);
+    if (event) saveEvent(updater(event));
   }
 
   function cancelEvent(id) {
-    setEvents((current) => current.filter((event) => event.id !== id));
-    setSelectedId(null);
-    if (dbMode) {
-      fetch(`/api/events/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
-    }
-    toast.success(t("eventCancelledNotice"));
+    if (!dbMode) return;
+    fetch(`/api/events/${encodeURIComponent(id)}`, { method: "DELETE" })
+      .then((res) => { if (!res.ok) throw new Error("eventDeleteFailed"); setEvents((all) => all.filter((event) => event.id !== id)); setSelectedId(null); toast.success(t("eventCancelledNotice")); })
+      .catch(() => toast.error(t("errors.unavailable")));
   }
 
   function duplicateEvent(event) {
-    const clone = {
-      ...event,
-      id: createEventId(),
-      name: `${event.name} (${t("copy")})`,
-      start: new Date(new Date(event.start).getTime() + 7 * 86400000).toISOString().slice(0, 16),
-      end: new Date(new Date(event.end).getTime() + 7 * 86400000).toISOString().slice(0, 16),
-      guests: [],
-      expenses: [],
-      contributions: [],
-      tasks: [],
-      polls: [],
-      comments: [],
-      photos: [],
-    };
-    setEvents((current) => [clone, ...current]);
-    setSection("upcoming");
-    toast.success(t("eventDuplicatedNotice"));
-  }
-
-  function wish(celebration) {
-    toast.success(t("wishSent", { name: celebration.name }));
-  }
-
-  function makeCelebration(celebration) {
-    const match = events.find((event) => event.name.includes(celebration.name));
-    if (match) {
-      setSelectedId(match.id);
-      return;
-    }
-    const start = `${celebration.date}T12:00`;
-    saveEvent({
-      id: createEventId(),
-      name: `${celebration.name} ${t(`categories.${celebration.kind}`)}`,
-      category: celebration.kind,
-      description: "",
-      start,
-      end: `${celebration.date}T15:00`,
-      location: "",
-      allDay: false,
-      mode: "simple",
-      visibility: "family",
-      reminder: "1day",
-      recurrence: "yearly",
-      organizer: "demo-user-001",
-      guests: [{ id: celebration.memberId, rsvp: "awaiting" }],
-      cover: "/images/editorial/birthday-candles.jpg",
-      expenses: [],
-      contributions: [],
-      tasks: [],
-      agenda: [],
-      polls: [],
-      comments: [],
-      photos: [],
-      announcements: [],
-      coOrganizers: [],
-      invited: false,
-    });
+    if (!dbMode) return;
+    fetch(`/api/events/${encodeURIComponent(event.id)}/duplicate`, { method: "POST" })
+      .then((res) => { if (!res.ok) throw new Error("eventDuplicateFailed"); return res.json(); })
+      .then((data) => { if (data.event) setEvents((current) => [data.event, ...current]); setSection("upcoming"); toast.success(t("eventDuplicatedNotice")); })
+      .catch(() => toast.error(t("errors.unavailable")));
   }
 
   const monthTitle = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month);
@@ -305,13 +235,13 @@ export function EventsPage() {
           </div>
 
           <div className="relative min-h-48 bg-secondary-surface md:min-h-full">
-            <Image
-              src={featured.cover || "/images/editorial/multigen-garden.avif"}
+            {featured.cover ? <Image
+              src={featured.cover}
               alt={featured.name}
               fill
               sizes="(max-width: 768px) 100vw, 480px"
               className="object-cover"
-            />
+            /> : <CalendarDays aria-hidden="true" className="absolute inset-0 m-auto size-12 text-muted-foreground" />}
           </div>
         </section>
       )}
@@ -525,64 +455,7 @@ export function EventsPage() {
           </section>
         </div>
 
-        {/* Right Sidebar: Family Celebrations (real portraits + non-clipping actions) */}
         <aside className="space-y-4">
-          <section className="rounded-2xl border border-border/80 bg-surface p-4 shadow-2xs">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-foreground">{t("celebrations")}</h2>
-              <span className="flex size-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700">
-                <Gift aria-hidden="true" className="size-4" />
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">{t("celebrationsDescription")}</p>
-
-            <ul className="mt-3 space-y-2.5">
-              {CELEBRATIONS.map((item) => (
-                <li key={item.id} className="rounded-xl border border-border/70 bg-background/60 p-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-amber-500/15 ring-2 ring-amber-200/70">
-                      {item.portrait ? (
-                        <Image src={item.portrait} alt={item.name} fill sizes="40px" className="object-cover" />
-                      ) : (
-                        <span className="flex size-full items-center justify-center text-xs font-bold text-amber-800">
-                          {item.initials}
-                        </span>
-                      )}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-foreground" lang="en">{item.name}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {t(`categories.${item.kind}`)} ·{" "}
-                        {new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${item.date}T12:00`))}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => makeCelebration(item)}
-                      className="h-8 rounded-lg px-2 text-[11px]"
-                    >
-                      {t("createEvent")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => wish(item)}
-                      className="h-8 gap-1 rounded-lg px-2 text-[11px]"
-                    >
-                      <Heart aria-hidden="true" className="size-3 text-rose-600" />
-                      {t("sendWish")}
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-
           <section className="rounded-2xl border border-primary/15 bg-primary-soft/55 p-4">
             <h2 className="text-xs font-bold text-primary">{t("eventPlanningTip")}</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{t("planningTipDescription")}</p>

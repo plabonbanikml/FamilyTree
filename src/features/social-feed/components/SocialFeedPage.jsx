@@ -1,29 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
   ArrowRight,
-  Check,
   Search,
   ShieldCheck,
-  Sparkles,
-  UserPlus,
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { useDemoUser } from "@/features/auth/hooks/useDemoUser";
 import { useSocialFeed } from "@/features/social-feed/context/SocialFeedContext";
-import { ActivePresenceBar } from "@/features/social-feed/components/ActivePresenceBar";
 import { PostComposer } from "@/features/social-feed/components/PostComposer";
 import { PostCard } from "@/features/social-feed/components/PostCard";
 import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
-import {
-  VERIFIED_SUGGESTIONS,
-  computeTrustProfile,
-} from "@/features/social-feed/data/verifiedCircle";
+import { computeTrustProfile } from "@/features/social-feed/data/verifiedCircle";
 import {
   addComment,
   createPost,
@@ -39,50 +31,77 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 
-function nextId(prefix) {
-  return `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Math.random().toString(36).slice(2)}`}`;
-}
-
 export function SocialFeedPage() {
   const t = useTranslations("SocialFeed");
-  const { user } = useDemoUser();
   const { posts, setPosts } = useSocialFeed();
 
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [trustState, setTrustState] = useState({
-    profileComplete: true,
-    kycVerified: true,
+    profileComplete: false,
+    kycVerified: false,
     vaultActive: false,
   });
-  const [connectedIds, setConnectedIds] = useState([]);
+  const [dbMode, setDbMode] = useState(false);
+  const [dbUser, setDbUser] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/social-feed")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || !Array.isArray(data.posts)) return;
+        const mapped = data.posts.map((p) => ({
+          id: p.id,
+          kind: p.sharedToProfile ? "share" : "post",
+          scope: p.visibility === "verifiedCircle" ? "verifiedCircle" : "family",
+          author: {
+            id: p.authorId,
+            name: p.authorName,
+            initials: p.authorInitials,
+            badge: p.authorBadge !== "none" ? p.authorBadge : undefined,
+          },
+          content: p.content,
+          image: p.imageUrl ? { src: p.imageUrl, name: "post-image" } : null,
+          images: p.imageUrl ? [{ src: p.imageUrl, name: "post-image" }] : [],
+          createdAt: p.createdAt,
+          updatedAt: null,
+          comments: (p.comments || []).map((c) => ({
+            id: c.id,
+            author: { id: c.authorId, name: c.authorName, initials: c.authorName.slice(0, 2).toUpperCase() },
+            content: c.text,
+            createdAt: c.createdAt,
+            updatedAt: null,
+          })),
+        }));
+        setPosts(mapped);
+        setDbMode(true);
+        if (data.currentUserId) {
+          setDbUser({ id: data.currentUserId });
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [setPosts]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/profile", { credentials: "same-origin", cache: "no-store" })
+      .then((res) => res.ok ? res.json() : null)
+      .then((data) => { if (active && data?.id) setDbUser({ id: data.id, name: data.displayName || "", initials: (data.displayName || "").trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase() }); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const trust = useMemo(() => computeTrustProfile(trustState), [trustState]);
 
   const author = {
-    id: user.id,
-    name: `${user.firstName} ${user.lastName}`,
-    initials: `${user.firstName[0]}${user.lastName[0]}`,
+    id: dbUser?.id || "",
+    name: dbUser?.name || "",
+    initials: dbUser?.initials || "",
     badge: trust.tier,
   };
 
-  // Mutual verified family discovery: once connected with a verified user,
-  // their verified family members also become discoverable (strictly in Social Feed!).
-  const visibleSuggestions = useMemo(() => {
-    const base = VERIFIED_SUGGESTIONS.map((person) => ({
-      ...person,
-      via: null,
-    }));
-    const expanded = [];
-    for (const person of VERIFIED_SUGGESTIONS) {
-      if (connectedIds.includes(person.id)) {
-        for (const fam of person.verifiedFamilyMembers || []) {
-          expanded.push(fam);
-        }
-      }
-    }
-    return [...base, ...expanded];
-  }, [connectedIds]);
 
   const orderedPosts = useMemo(() => {
     const sorted = sortPosts(posts);
@@ -99,40 +118,50 @@ export function SocialFeedPage() {
   }, [posts, filter, query]);
 
   function publish(content, images, scope = "family") {
+    if (!dbMode || !author.id) return;
     const post = createPost({
-      id: nextId("post"),
+      id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
       author,
       content,
       images,
       createdAt: new Date().toISOString(),
     });
     if (post) {
-      setPosts((current) => [{ ...post, scope }, ...current]);
-      toast.success(t("postPublished"));
+        fetch("/api/social-feed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: post.content,
+            imageUrl: post.images?.[0]?.src || null,
+            visibility: scope,
+          }),
+        })
+          .then((res) => res.ok ? res.json() : Promise.reject(new Error("postSaveFailed")))
+          .then((data) => {
+            const saved = data.post;
+            setPosts((current) => [{ ...post, id: saved.id, author: { id: saved.authorId, name: saved.authorName, initials: saved.authorInitials, badge: saved.authorBadge }, createdAt: saved.createdAt, scope: saved.visibility, comments: [] }, ...current]);
+            toast.success(t("postPublished"));
+          })
+          .catch(() => toast.error(t("errors.unavailable")));
     }
   }
 
   function share(original, caption) {
+    if (!dbMode || !author.id || !original?.id) return;
     const post = createProfileShare({
-      id: nextId("share"),
+      id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
       original,
       author,
       caption,
       createdAt: new Date().toISOString(),
     });
     if (post) {
-      setPosts((current) => [post, ...current]);
-      toast.success(t("postShared"));
-    }
-  }
-
-  function toggleConnect(person) {
-    const exists = connectedIds.includes(person.id);
-    if (exists) {
-      setConnectedIds((all) => all.filter((id) => id !== person.id));
-    } else {
-      setConnectedIds((all) => [...all, person.id]);
-      toast.success(t("trust.connectedToast", { name: person.name }));
+      fetch(`/api/social-feed/${encodeURIComponent(original.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "shareToProfile", note: caption || original.content || "" }),
+        }).then((res) => { if (!res.ok) throw new Error(); setPosts((current) => [post, ...current]); toast.success(t("postShared")); })
+          .catch(() => toast.error(t("errors.unavailable")));
     }
   }
 
@@ -158,7 +187,6 @@ export function SocialFeedPage() {
             />
           </label>
 
-          <ActivePresenceBar />
 
           <PostComposer
             author={author}
@@ -196,48 +224,49 @@ export function SocialFeedPage() {
                   post={post}
                   currentUser={author}
                   shareCount={getShareCount(posts, post.id)}
-                  onEdit={(postId, content) =>
-                    setPosts((current) =>
-                      editPost(
-                        current,
-                        postId,
-                        author.id,
-                        content,
-                        new Date().toISOString()
-                      )
-                    )
-                  }
-                  onDelete={(postId) =>
-                    setPosts((current) => deletePost(current, postId, author.id))
-                  }
-                  onCommentAdd={(postId, content) =>
-                    setPosts((current) =>
-                      addComment(current, postId, {
-                        id: nextId("comment"),
-                        author,
-                        content,
-                        createdAt: new Date().toISOString(),
-                        updatedAt: null,
-                      })
-                    )
-                  }
-                  onCommentEdit={(postId, commentId, content) =>
-                    setPosts((current) =>
-                      editComment(
-                        current,
-                        postId,
-                        commentId,
-                        author.id,
-                        content,
-                        new Date().toISOString()
-                      )
-                    )
-                  }
-                  onCommentDelete={(postId, commentId) =>
-                    setPosts((current) =>
-                      deleteComment(current, postId, commentId, author.id)
-                    )
-                  }
+                  onEdit={(postId, content) => {
+                    if (dbMode) {
+                      fetch(`/api/social-feed/${encodeURIComponent(postId)}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "edit", content }),
+                      }).then((response) => { if (!response.ok) throw new Error(); setPosts((current) => editPost(current, postId, author.id, content, new Date().toISOString())); }).catch(() => toast.error(t("errors.unavailable")));
+                    }
+                  }}
+                  onDelete={(postId) => {
+                    if (dbMode) {
+                      fetch(`/api/social-feed/${encodeURIComponent(postId)}`, {
+                        method: "DELETE",
+                      }).then((response) => { if (!response.ok) throw new Error(); setPosts((current) => deletePost(current, postId, author.id)); }).catch(() => toast.error(t("errors.unavailable")));
+                    }
+                  }}
+                  onCommentAdd={(postId, content) => {
+                    if (dbMode) {
+                      fetch(`/api/social-feed/${encodeURIComponent(postId)}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "addComment", text: content }),
+                      }).then((response) => { if (!response.ok) throw new Error(); return response.json(); }).then((data) => setPosts((current) => addComment(current, postId, { id: data.comment?.id || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`, author, content, createdAt: data.comment?.createdAt || new Date().toISOString(), updatedAt: null }))).catch(() => toast.error(t("errors.unavailable")));
+                    }
+                  }}
+                  onCommentEdit={(postId, commentId, content) => {
+                    if (dbMode) {
+                      fetch(`/api/social-feed/${encodeURIComponent(postId)}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "editComment", commentId, text: content }),
+                      }).then((response) => { if (!response.ok) throw new Error(); setPosts((current) => editComment(current, postId, commentId, author.id, content, new Date().toISOString())); }).catch(() => toast.error(t("errors.unavailable")));
+                    }
+                  }}
+                  onCommentDelete={(postId, commentId) => {
+                    if (dbMode) {
+                      fetch(`/api/social-feed/${encodeURIComponent(postId)}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "deleteComment", commentId }),
+                      }).then((response) => { if (!response.ok) throw new Error(); setPosts((current) => deleteComment(current, postId, commentId, author.id)); }).catch(() => toast.error(t("errors.unavailable")));
+                    }
+                  }}
                   onShare={share}
                 />
               ))
@@ -325,71 +354,8 @@ export function SocialFeedPage() {
               {t("trust.socialFeedOnlyNotice")}
             </p>
 
-            <div className="relative h-[19.5rem] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_8%,black_92%,transparent)]">
-              <div className="verified-vertical-scroll flex flex-col gap-3 will-change-transform">
-                {[...visibleSuggestions, ...visibleSuggestions].map((person, idx) => {
-                  const connected = connectedIds.includes(person.id);
-                  return (
-                    <div
-                      key={`${person.id}-${idx}`}
-                      className="flex items-start gap-3 rounded-xl border border-border/70 bg-background/60 p-2.5"
-                    >
-                      <div className="relative size-10 shrink-0 overflow-hidden rounded-full">
-                        <Image
-                          src={person.avatar}
-                          alt={person.name}
-                          fill
-                          sizes="40px"
-                          className="object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1">
-                          <p className="truncate text-caption font-semibold text-foreground">
-                            {person.name}
-                          </p>
-                          <VerifiedBadge tier={person.badge} />
-                        </div>
-                        <p className="truncate text-[0.7rem] text-muted-foreground">
-                          {t("trust.mutualWith", {
-                            name: person.mutualName,
-                            count: person.mutualCount,
-                          })}
-                        </p>
+            <p className="rounded-xl border border-dashed border-border p-5 text-center text-caption text-muted-foreground">{t("emptyTitle")}</p>
 
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={connected ? "secondary" : "outline"}
-                          onClick={() => toggleConnect(person)}
-                          className={`mt-2 h-7 w-full rounded-lg text-[0.72rem] ${
-                            connected
-                              ? "bg-success-soft text-success hover:bg-success-soft"
-                              : ""
-                          }`}
-                        >
-                          {connected ? (
-                            <Check aria-hidden="true" className="size-3" />
-                          ) : (
-                            <UserPlus aria-hidden="true" className="size-3" />
-                          )}
-                          {connected
-                            ? t("trust.connectedInFeed")
-                            : t("trust.connectFeedOnly")}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {connectedIds.length > 0 && (
-              <p className="flex items-start gap-1.5 rounded-xl bg-primary-soft/60 p-2.5 text-[0.72rem] text-primary">
-                <Sparkles aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                {t("trust.mutualDiscoveryActive")}
-              </p>
-            )}
           </section>
         </aside>
       </div>

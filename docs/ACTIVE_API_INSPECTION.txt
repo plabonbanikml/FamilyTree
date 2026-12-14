@@ -1,0 +1,113 @@
+﻿UI-সংযুক্ত ও database-backed API পরিদর্শন
+পরিদর্শনের তারিখ: ১৪ ডিসেম্বর ২০২৬
+প্রকল্প: Family-Tree
+
+গুরুত্বপূর্ণ অর্থ
+----------------
+এই তালিকায় “কাজ করছে” বলতে code-এ বর্তমান UI থেকে API call আছে এবং endpoint-এ authentication/Prisma database read বা write path দেখা গেছে বোঝানো হয়েছে। এখানে live server, MySQL connection, real user session, বা production deployment চালিয়ে ফল যাচাই করা হয়নি। তাই runtime-এ সফল—এমন নিশ্চয়তা নয়; এটি source-based verification।
+
+Protected API-র সাধারণ শর্ত
+--------------------------
+- অধিকাংশ application API `protectedJson` দিয়ে চলে এবং Better Auth-এর বাস্তব session চায়। Session না থাকলে সাধারণত 401 ফেরত আসে।
+- `/demo`-এর fictional demo user বাস্তব Better Auth session নয়; protected API-তে তার data access ধরে নেওয়া যাবে না।
+- Prisma MariaDB adapter ব্যবহার করে এবং `DATABASE_URL` না থাকলে database client তৈরি হয় না।
+- App-এর module UI development-only route group-এ সীমাবদ্ধ। তাই নিচের UI/API সংযোগ source-এ থাকলেও production-এ সেই screen-গুলো চালু আছে—এ কথা বলা যাচ্ছে না।
+
+১. UI থেকে call হয় এবং server-side database path আছে
+--------------------------------------------------
+
+Authentication
+- Better Auth catch-all: /api/auth/[...all]
+- UI client থেকে email registration, email sign-in, session read এবং sign-out call হয়।
+- Password recovery/reset UI এখনও unavailable; এই তালিকায় অন্তর্ভুক্ত নয়।
+
+Dashboard
+- GET /api/dashboard/overview
+- Dashboard-এর পরিবার, আসন্ন event, active emergency, recent post, care task ও unread notification-এর overview পড়ে।
+
+Notifications
+- GET /api/notifications (পরের পৃষ্ঠা: `?offset=...`)
+- PATCH /api/notifications/[notificationId] — notification read করা
+- POST /api/notifications/read-all — সব notification read করা
+- Shared NotificationProvider এগুলো ডাকে; badge, panel এবং history-র state refresh হয়।
+
+Family tree: বর্তমানে সংযুক্ত অংশ
+- GET /api/family-spaces — ব্যবহারকারীর family spaces তালিকা
+- GET /api/family-spaces/[spaceId] — tree data পড়া
+- POST /api/family-spaces/[spaceId]/people/quick-add — quick add দিয়ে person তৈরি
+- PATCH /api/family-spaces/[spaceId]/people/[personId] — বিদ্যমান person edit
+- Family create/join, GEDCOM import, relationship/claim review এবং অন্যান্য tree edit-এর পুরো flow এই API-গুলো দিয়ে হয় না; সেগুলোর কিছু UI local state-এ থাকে। Person edit path-এ revision/payload mismatch-এর inspection note আছে।
+
+Family Social & Communication: feed
+- GET /api/social-feed — post, reaction ও comment-সহ feed পড়া
+- POST /api/social-feed — post তৈরি
+- PATCH /api/social-feed/[postId] — post edit, like toggle, comment add/edit/delete, profile-এ share
+- DELETE /api/social-feed/[postId] — post delete
+- Feed page এবং Profile page call-site পাওয়া গেছে। Server code active family spaces-এর Prisma data-তে read/write করে। UI-তে image-only publish, audience visibility ও share ID handling-এ integration সীমা নথিভুক্ত আছে।
+
+Friends
+- GET /api/friends — connection, incoming/outgoing request ও suggestion পড়া
+- POST /api/friends — `request`, `accept`, `decline`, `remove` action
+- UI-তে request পাঠানো, incoming request গ্রহণ/প্রত্যাখ্যান এবং connection remove call পাওয়া গেছে। `cancel` API action থাকলেও বর্তমান UI call নেই।
+
+Events: সংযুক্ত কিন্তু কিছু integration ঝুঁকি আছে
+- GET /api/events — event ও family member তালিকা
+- POST /api/events — event তৈরি
+- PATCH /api/events/[eventId] — event edit call
+- DELETE /api/events/[eventId] — event delete/cancel
+- POST /api/events/[eventId]/duplicate — UI থেকে call হয়, কিন্তু UI `data.event` আশা করে; inspection-এ server response shape আলাদা পাওয়া গেছে। Duplicate-কে নির্ভরযোগ্যভাবে কাজ করা feature হিসেবে ধরা হয়নি। Event planning/edit payload-এও mismatch note আছে।
+
+Emergency Feed (Family Social & Communication-এর অংশ)
+- GET /api/emergencies — incident তালিকা
+- POST /api/emergencies — incident তৈরি
+- PATCH /api/emergencies/[alertId] — UI-তে resolve/cancel action call হয়
+- Endpoint-এ আরও coordination action আছে, কিন্তু workspace-এর অনেক control local; সব action persisted ধরে নেওয়া যাবে না।
+
+Family Health & Care Management: সংযুক্ত অংশ
+- GET /api/family-care — care grants, tasks ও prescriptions পড়া
+- POST /api/family-care — UI থেকে task তৈরি, access request/respond/revoke, prescription তৈরি এবং prescription sharing toggle
+- PATCH /api/family-care/[taskId] — task edit/cancel flow call হয়
+- Task occurrence/review-এর কিছু UI handling পুরো server-এ যায় না; care permission scope-এও inspection note আছে। `DELETE` call পাওয়া যায়নি।
+
+Messaging ও Rooms
+- GET /api/messages/threads — thread তালিকা
+- GET /api/messages/rooms — room তালিকা
+- POST /api/messages/rooms — room তৈরি
+- POST /api/messages/threads/[threadId]/messages — text/room message বা gesture পাঠানো
+- PATCH /api/messages/threads/[threadId]/messages/[messageId]/keepsake — keepsake toggle
+- Text message API response দিয়ে local temporary ID বদলায়; কিছু room/gesture/keepsake call fire-and-forget। পূর্ণ message history load/read-sync UI flow নেই। Group create UI call নেই।
+
+Profile
+- GET /api/profile — নিজের profile পড়া
+- PATCH /api/profile — নিজের profile update
+- GET /api/profile/images/[kind] — avatar/cover image দেখানো
+- PUT /api/profile/images/[kind] — avatar/cover upload
+- Profile page ও Social Feed-এ profile data call পাওয়া গেছে। Member profile/connection API-গুলো বর্তমান ProfilePage থেকে call হয় না।
+
+Emergency Bridge
+- GET /api/emergency-bridge — নিজের responder card ও log পড়া
+- POST /api/emergency-bridge — card update ও token rotate action call হয়
+- GET /api/emergency-bridge/public/[token] — public token দিয়ে সীমিত responder card পড়া
+- POST /api/emergency-bridge/alert — scan/alert log server-এ পাঠানো; authenticated preview এবং public responder UI থেকে call পাওয়া গেছে
+- Scan/alert log থাকা মানে SMS, phone call বা Emergency Feed-এ বাইরের notification dispatch হচ্ছে—এমন নয়। Outbound dispatch integration নেই বলে inspection-এ উল্লেখ আছে। Card creation API আছে, কিন্তু বর্তমান management UI-তে creation flow পাওয়া যায়নি।
+
+Account data export
+- GET /api/settings/export — Settings UI থেকে export URL খোলা হয়; server account JSON response দেয়।
+
+২. API call আছে, কিন্তু “নির্ভরযোগ্যভাবে সম্পূর্ণ কাজ করে” বলা যাচ্ছে না
+-------------------------------------------------------------------
+- Event edit/planning/duplicate: UI ও server payload/response shape-এ mismatch note আছে।
+- Family tree person edit: revision field mismatch note আছে; server-generated ID/state সব ক্ষেত্রে UI-তে reconcile হয় না।
+- Messaging: text send আছে, তবে history, read marking ও synchronization অসম্পূর্ণ; কিছু mutation fire-and-forget।
+- Care: task/occurrence field mapping এবং actor/consent checks-এ ভিন্নতা আছে।
+- Emergency Feed: create ও resolve/cancel call আছে; অন্যান্য coordination control-কে database-backed বলা যাবে না।
+- Emergency Bridge: alert record হয়; outbound SMS/call/feed delivery হয় না।
+
+পরিদর্শনের উৎস ও সীমা
+--------------------
+- UI call-site: src/features/** component/context/client files এবং Better Auth client
+- Route handler: src/app/api/**/route.js
+- Authentication/DB boundary: src/lib/protectedApi.js, src/lib/prisma.js, src/features/auth/server/currentUser.js
+- API handler-এ Prisma query/mutation এবং UI fetch/client call মিলিয়ে তালিকা করা হয়েছে।
+- এই নথি তৈরির সময় API request, test, lint বা build চালানো হয়নি; কোনো application code পরিবর্তন করা হয়নি।
+

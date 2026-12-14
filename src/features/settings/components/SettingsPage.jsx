@@ -1,8 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
 import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { Button } from "@/components/ui/button";
@@ -60,25 +59,7 @@ export function SettingsPage({ initial = "account" }) {
   const locale = useLocale();
   const router = useRouter();
   const [tab, setTab] = useState(initial);
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(
-      Object.values(SWITCHES)
-        .flatMap((list) => list.map((key) => [key, ["profileVisibility", "birthdayVisibility", "inApp", "email", "securityAlerts"].includes(key)])),
-    ),
-  );
   const [dialog, setDialog] = useState("");
-  const [blocked, setBlocked] = useState(["FT-MOCK-011 · Sadia Ali"]);
-  const [email, setEmail] = useState("sami.hasan@familytree.app");
-  const [phone, setPhone] = useState("+880 1711-000101");
-
-  function toggle(key, checked) {
-    setValues((all) => ({ ...all, [key]: checked }));
-  }
-
-  function save() {
-    toast.success(t("saved"));
-    setDialog("");
-  }
 
   function switchRows(group) {
     return (
@@ -90,8 +71,8 @@ export function SettingsPage({ initial = "account" }) {
             </label>
             <Switch
               id={`setting-${key}`}
-              checked={Boolean(values[key])}
-              onCheckedChange={(checked) => toggle(key, checked)}
+              checked={false}
+              disabled
             />
           </div>
         ))}
@@ -114,7 +95,7 @@ export function SettingsPage({ initial = "account" }) {
   return (
     <main id="main-content" className="mx-auto max-w-6xl space-y-4 pb-10">
       <div className="flex justify-end">
-        <Button size="sm" onClick={save} className="h-9 gap-1.5 rounded-xl px-4 text-xs">
+        <Button size="sm" disabled className="h-9 gap-1.5 rounded-xl px-4 text-xs">
           <Check aria-hidden="true" className="size-4" />
           {t("savePreferences")}
         </Button>
@@ -148,12 +129,11 @@ export function SettingsPage({ initial = "account" }) {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="space-y-1.5 text-xs font-semibold text-foreground">
                     {t("email")}
-                    <Input className="rounded-xl" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                    <span className="block text-[11px] font-medium text-emerald-700">{t("verifiedEmail")}</span>
+                    <Input className="rounded-xl" type="email" value="" readOnly />
                   </label>
                   <label className="space-y-1.5 text-xs font-semibold text-foreground">
                     {t("phone")}
-                    <Input className="rounded-xl" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                    <Input className="rounded-xl" value="" readOnly />
                   </label>
                 </div>
                 <div className="flex flex-wrap gap-2 border-t border-border/70 pt-4">
@@ -180,31 +160,8 @@ export function SettingsPage({ initial = "account" }) {
                 {switchRows("privacy")}
                 <div className="space-y-2 border-t border-border/70 pt-4">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t("blockedMembers")}</h3>
-                  {blocked.length ? (
-                    blocked.map((name) => (
-                      <div key={name} className="flex items-center justify-between gap-2 rounded-xl bg-secondary-surface/70 px-3 py-2">
-                        <span className="text-xs font-medium" lang="en">{name}</span>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 rounded-lg text-xs"
-                          onClick={() => setBlocked((all) => all.filter((person) => person !== name))}
-                        >
-                          {t("unblock")}
-                        </Button>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-xs text-muted-foreground">{t("noBlocked")}</p>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="rounded-xl text-xs"
-                    onClick={() =>
-                      setBlocked((all) => (all.includes("FT-MOCK-011 · Sadia Ali") ? all : [...all, "FT-MOCK-011 · Sadia Ali"]))
-                    }
-                  >
+                  <p className="text-xs text-muted-foreground">{t("noBlocked")}</p>
+                  <Button disabled size="sm" variant="outline" className="rounded-xl text-xs">
                     {t("addBlocked")}
                   </Button>
                 </div>
@@ -218,7 +175,7 @@ export function SettingsPage({ initial = "account" }) {
               t("securityDescription"),
               <>
                 {switchRows("security")}
-                <Button size="sm" variant="outline" className="rounded-xl text-xs" onClick={() => toast.success(t("sessionsEnded"))}>
+                <Button size="sm" disabled variant="outline" className="rounded-xl text-xs" >
                   {t("logoutDevices")}
                 </Button>
               </>,
@@ -227,15 +184,7 @@ export function SettingsPage({ initial = "account" }) {
               t("activeSessions"),
               null,
               <div className="grid gap-3 sm:grid-cols-2">
-                {["currentSession", "mobileSession"].map((key, i) => (
-                  <div key={key} className="rounded-xl border border-border/70 bg-secondary-surface/55 p-3.5">
-                    <p className="flex items-center gap-2 text-xs font-bold text-foreground">
-                      <Smartphone className="size-4 text-primary" />
-                      {t(key)}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">{t(i === 0 ? "currentDevice" : "sampleDevice")}</p>
-                  </div>
-                ))}
+                <p className="text-xs text-muted-foreground">{t("unknownDevice")}</p>
               </div>,
             )}
             {section(t("loginActivity"), null, <p className="text-xs text-muted-foreground">{t("recentLogin")}</p>)}
@@ -250,11 +199,11 @@ export function SettingsPage({ initial = "account" }) {
                 <div className="grid gap-3 border-t border-border/70 pt-4 sm:grid-cols-2">
                   <label className="space-y-1 text-xs font-semibold">
                     {t("quietStart")}
-                    <Input className="rounded-xl" type="time" defaultValue="22:00" />
+                    <Input className="rounded-xl" type="time" disabled />
                   </label>
                   <label className="space-y-1 text-xs font-semibold">
                     {t("quietEnd")}
-                    <Input className="rounded-xl" type="time" defaultValue="07:00" />
+                    <Input className="rounded-xl" type="time" disabled />
                   </label>
                 </div>
                 <p className="rounded-xl bg-emergency-soft p-3 text-xs text-emergency">{t("criticalAlerts")}</p>
@@ -270,7 +219,7 @@ export function SettingsPage({ initial = "account" }) {
                 <ThemeSwitcher />
                 <div className="space-y-2 text-xs font-semibold">
                   {t("textSize")}
-                  <Select defaultValue="normal">
+                  <Select disabled>
                     <SelectTrigger className="w-full rounded-xl sm:w-64">
                       <SelectValue />
                     </SelectTrigger>
@@ -305,7 +254,7 @@ export function SettingsPage({ initial = "account" }) {
                   </label>
                   <label className="space-y-1.5 text-xs font-semibold">
                     {t("timezone")}
-                    <Select defaultValue="Asia/Dhaka">
+                    <Select disabled>
                       <SelectTrigger className="w-full rounded-xl">
                         <SelectValue />
                       </SelectTrigger>
@@ -318,7 +267,7 @@ export function SettingsPage({ initial = "account" }) {
                 </div>
                 <label className="block space-y-1.5 text-xs font-semibold">
                   {t("dateFormat")}
-                  <Select defaultValue="locale">
+                  <Select disabled>
                     <SelectTrigger className="w-full rounded-xl sm:w-64">
                       <SelectValue />
                     </SelectTrigger>
@@ -336,7 +285,7 @@ export function SettingsPage({ initial = "account" }) {
             {section(
               t("dataExport"),
               t("dataDescription"),
-              <Button size="sm" variant="outline" className="rounded-xl text-xs" onClick={() => toast.success(t("exportRequested"))}>
+              <Button size="sm" variant="outline" className="rounded-xl text-xs" onClick={() => router.push("/api/settings/export")}>
                 {t("requestExport")}
               </Button>,
             )}
@@ -367,7 +316,7 @@ export function SettingsPage({ initial = "account" }) {
                   {t("feedback")}
                   <Input className="rounded-xl" placeholder={t("feedbackPlaceholder")} />
                 </label>
-                <Button size="sm" variant="outline" className="rounded-xl text-xs" onClick={() => toast.success(t("feedbackSent"))}>
+                <Button size="sm" disabled variant="outline" className="rounded-xl text-xs">
                   {t("sendFeedback")}
                 </Button>
                 <p className="text-xs text-muted-foreground">{t("draftTerms")}</p>
@@ -388,11 +337,7 @@ export function SettingsPage({ initial = "account" }) {
             {dialog === "password" ? (
               <form
                 className="space-y-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  toast.success(t("passwordChanged"));
-                  setDialog("");
-                }}
+                onSubmit={(e) => e.preventDefault()}
               >
                 <Input className="rounded-xl" type="password" autoComplete="current-password" placeholder={t("currentPassword")} />
                 <Input className="rounded-xl" type="password" autoComplete="new-password" placeholder={t("newPassword")} />
@@ -400,7 +345,7 @@ export function SettingsPage({ initial = "account" }) {
                   <Button type="button" variant="outline" className="rounded-xl" onClick={() => setDialog("")}>
                     {t("cancel")}
                   </Button>
-                  <Button type="submit" className="rounded-xl">{t("save")}</Button>
+                  <Button type="submit" className="rounded-xl" disabled>{t("save")}</Button>
                 </div>
               </form>
             ) : (
@@ -412,10 +357,7 @@ export function SettingsPage({ initial = "account" }) {
                   type="button"
                   variant="destructive"
                   className="rounded-xl"
-                  onClick={() => {
-                    toast.success(t(dialog === "delete" ? "deleteDraft" : "deactivateDraft"));
-                    setDialog("");
-                  }}
+                  disabled
                 >
                   {t("confirmDemo")}
                 </Button>

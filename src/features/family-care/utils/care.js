@@ -1,4 +1,5 @@
 const DAY_MS = 86400000;
+export const CARE_CATEGORIES = ["medical", "nutrition", "hydration", "physical", "appointment", "wellness", "daily", "custom"];
 
 export function isValidCareRange(start, end) {
   const first = new Date(`${start}T00:00:00`).getTime();

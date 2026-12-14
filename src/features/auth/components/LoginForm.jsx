@@ -9,14 +9,12 @@ import { FormField } from "@/features/auth/components/FormField";
 import { PasswordField } from "@/features/auth/components/PasswordField";
 import { validateLogin, focusFirstError, hasErrors, refreshVisibleErrors } from "@/features/auth/validations/authValidation";
 import { authClient } from "@/features/auth/authClient";
-import { useDemoContext } from "@/features/auth/context/DemoUserContext";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function LoginForm({ demoEnabled }) {
   const t = useTranslations("Auth");
   const router = useRouter();
-  const { setPendingEmail } = useDemoContext();
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState(null);

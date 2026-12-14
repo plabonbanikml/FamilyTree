@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -38,187 +38,13 @@ import { LiveRoomStage } from "@/features/messaging/components/LiveRoomStage";
 const makeId = (prefix) =>
   `${prefix}-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2, 9)}`;
 
-const INITIAL_THREADS = [
-  {
-    id: "dock-mariam",
-    group: "family",
-    name: "Mariam Begum",
-    shortName: "Mariam",
-    relationKey: "living.relations.grandmother",
-    avatar: "/images/family/Fatemabegum_1stgen.jpg",
-    unread: 1,
-    messages: [
-      {
-        id: "m-1",
-        type: "text",
-        from: "them",
-        sender: "Mariam Begum",
-        time: "9:15 AM",
-        body: "Did you eat breakfast properly today? Don't rush out to class on an empty stomach.",
-        keepsake: true,
-      },
-      {
-        id: "m-2",
-        type: "text",
-        from: "them",
-        sender: "Mariam Begum",
-        time: "9:20 AM",
-        body: "Whenever you feel tired during exam week, remember that your whole family is proud of your effort.",
-        keepsake: false,
-      },
-    ],
-  },
-  {
-    id: "dock-amina",
-    group: "family",
-    name: "Amina Rahman",
-    shortName: "Amina",
-    relationKey: "living.relations.sister",
-    avatar: "/images/family/Aysha_foyez_gen2.jpg",
-    unread: 1,
-    messages: [
-      {
-        id: "m-3",
-        type: "text",
-        from: "them",
-        sender: "Amina Rahman",
-        time: "Yesterday",
-        body: "I found the old photo album from our Cox's Bazar trip! Bringing it over this Friday evening.",
-        keepsake: false,
-      },
-      {
-        id: "m-4",
-        type: "blessing",
-        from: "me",
-        sender: "Demo",
-        time: "Yesterday",
-        kind: "thinking",
-      },
-    ],
-  },
-  {
-    id: "dock-tariq",
-    group: "family",
-    name: "Tariq Rahman",
-    shortName: "Tariq",
-    relationKey: "living.relations.father",
-    avatar: "/images/family/Humayun_ahmed_gen3.jpg",
-    unread: 0,
-    messages: [
-      {
-        id: "m-5",
-        type: "text",
-        from: "them",
-        sender: "Tariq Rahman",
-        time: "2 days ago",
-        body: "Grandmother's blood pressure check went well today. Doctor said to continue the morning routine.",
-        keepsake: true,
-      },
-    ],
-  },
-  {
-    id: "dock-cinema",
-    group: "rooms",
-    isRoom: true,
-    roomMode: "cinema",
-    videoId: "PM79Epw_cp8",
-    name: "Sunday Cinema Room",
-    shortName: "Cinema",
-    relationKey: "living.relations.cinemaRoom",
-    avatar: "/images/editorial/festival-lights.jpg",
-    unread: 2,
-    messages: [
-      {
-        id: "rm-1",
-        type: "text",
-        from: "them",
-        sender: "Amina",
-        time: "8:00 PM",
-        body: "Popcorn ready! Starting the family video now.",
-        keepsake: false,
-      },
-      {
-        id: "rm-2",
-        type: "text",
-        from: "them",
-        sender: "Nuhash",
-        time: "8:02 PM",
-        body: "Joining voice in 1 minute!",
-        keepsake: false,
-      },
-    ],
-  },
-  {
-    id: "dock-voice",
-    group: "rooms",
-    isRoom: true,
-    roomMode: "voice",
-    name: "Evening Tea Voice",
-    shortName: "Tea Talk",
-    relationKey: "living.relations.voiceRoom",
-    avatar: "/images/editorial/multigen-garden.avif",
-    unread: 0,
-    messages: [
-      {
-        id: "rm-3",
-        type: "text",
-        from: "them",
-        sender: "Tariq",
-        time: "6:15 PM",
-        body: "Hop into voice whenever everyone is free after tea.",
-        keepsake: false,
-      },
-    ],
-  },
-  {
-    id: "dock-group-dinner",
-    group: "groups",
-    name: "Friday Dinner Group",
-    shortName: "Dinner",
-    relationKey: "living.relations.groupChat",
-    avatar: "/images/editorial/birthday-candles.jpg",
-    unread: 1,
-    messages: [
-      {
-        id: "grp-1",
-        type: "text",
-        from: "them",
-        sender: "Amina Rahman",
-        time: "10:05 AM",
-        body: "Who is bringing sweets for Friday's dinner at Dadi's house?",
-        keepsake: false,
-      },
-    ],
-  },
-  {
-    id: "dock-rafiq",
-    group: "friends",
-    name: "Rafiq Hasan",
-    shortName: "Rafiq",
-    relationKey: "living.relations.verifiedFriend",
-    avatar: "/images/family/Ahsan_Habib_gen3.jpg",
-    unread: 0,
-    messages: [
-      {
-        id: "m-8",
-        type: "text",
-        from: "them",
-        sender: "Rafiq Hasan",
-        time: "3 days ago",
-        body: "Lovely connecting with you on Social Feed! Hope your family is doing well.",
-        keepsake: false,
-      },
-    ],
-  },
-];
-
 export function MessagingPage() {
   const t = useTranslations("Messaging");
 
-  const [threads, setThreads] = useState(INITIAL_THREADS);
+  const [threads, setThreads] = useState([]);
   const [groupFilter, setGroupFilter] = useState("all");
   const [peopleQuery, setPeopleQuery] = useState("");
-  const [activeId, setActiveId] = useState(INITIAL_THREADS[0].id);
+  const [activeId, setActiveId] = useState(null);
   const [draft, setDraft] = useState("");
   const [showKeepsakesOnly, setShowKeepsakesOnly] = useState(false);
 
@@ -228,7 +54,72 @@ export function MessagingPage() {
 
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
+  const [dbMode, setDbMode] = useState(false);
   const chatStageRef = useRef(null);
+
+  useEffect(() => {
+    let activeReq = true;
+    Promise.all([
+      fetch("/api/messages/threads").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/messages/rooms").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([tData, rData]) => {
+      if (!activeReq) return;
+      setDbMode(Array.isArray(tData?.items) || Array.isArray(rData?.rooms));
+      const mappedThreads = (tData?.items || []).map((th) => {
+        const title = th.title || th.participants?.map((p) => p.displayName).filter(Boolean).join(", ") || "";
+        const isGroup = th.kind === "GROUP";
+        const isRoom = th.kind === "ROOM";
+        return {
+          id: th.id,
+          group: isRoom ? "rooms" : isGroup ? "groups" : "family",
+          isRoom,
+          roomMode: th.roomMode || "voice",
+          name: title,
+          shortName: title.split(" ")[0],
+          relationKey: isRoom
+            ? "living.relations.voiceRoom"
+            : isGroup
+              ? "living.relations.groupChat"
+              : "living.relations.family",
+          avatar: null,
+          unread: th.unreadCount || 0,
+          messages: th.lastMessage
+            ? [
+                {
+                  id: th.lastMessage.id,
+                  type: th.lastMessage.kind === "blessing" || th.lastMessage.kind === "thinking" ? "blessing" : "text",
+                  kind: th.lastMessage.kind || "text",
+                  from: "them",
+                  sender: th.lastMessage.sender?.displayName || title,
+                  time: new Date(th.lastMessage.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  body: th.lastMessage.body || "",
+                  keepsake: Boolean(th.lastMessage.isKeepsake),
+                },
+              ]
+            : [],
+        };
+      });
+      const existingIds = new Set(mappedThreads.map((x) => x.id));
+      const mappedRooms = (rData?.rooms || [])
+        .filter((r) => !existingIds.has(r.id))
+        .map((r) => ({
+          id: r.id,
+          group: "rooms",
+          isRoom: true,
+          roomMode: r.roomMode || "cinema",
+          name: r.title || "Family Live Room",
+          shortName: (r.title || "Room").split(" ")[0],
+          relationKey: r.roomMode === "cinema" ? "living.relations.cinemaRoom" : "living.relations.voiceRoom",
+          avatar: null,
+          unread: 0,
+          messages: [],
+        }));
+      const combined = [...mappedThreads, ...mappedRooms];
+      setThreads(combined);
+      setActiveId((current) => current && combined.some((thread) => thread.id === current) ? current : combined[0]?.id || null);
+    });
+    return () => { activeReq = false; };
+  }, []);
 
   const peopleThreads = useMemo(() => {
     const q = peopleQuery.trim().toLowerCase();
@@ -250,8 +141,9 @@ export function MessagingPage() {
     [threads]
   );
 
-  const activeThread =
-    threads.find((item) => item.id === activeId) || threads[0];
+  const activeThread = useMemo(() =>
+    threads.find((item) => item.id === activeId) || { id: null, name: "", messages: [], unread: 0, group: "family" },
+  [threads, activeId]);
 
   const keepsakeCount = useMemo(
     () => activeThread.messages.filter((m) => m.keepsake).length,
@@ -289,48 +181,85 @@ export function MessagingPage() {
 
   function handleSendText(event) {
     event.preventDefault();
-    if (!draft.trim()) return;
+    if (!draft.trim() || !dbMode || !activeThread.id) return;
+    const text = draft.trim();
+    const localId = makeId("msg");
     setShowKeepsakesOnly(false);
     appendMessage({
-      id: makeId("msg"),
+      id: localId,
       type: "text",
       from: "me",
-      sender: "Demo",
+      sender: "You",
       time: t("living.justNow"),
-      body: draft.trim(),
+      body: text,
       keepsake: false,
     });
+    fetch(`/api/messages/threads/${encodeURIComponent(activeThread.id)}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: text, kind: "text" }),
+      })
+        .then((r) => r.ok ? r.json() : Promise.reject(new Error("messageSendFailed")))
+        .then((saved) => {
+          if (saved?.id) {
+            setThreads((all) =>
+              all.map((item) =>
+                item.id === activeThread.id
+                  ? { ...item, messages: item.messages.map((m) => (m.id === localId ? { ...m, id: saved.id } : m)) }
+                  : item,
+              ),
+            );
+          }
+        })
+        .catch(() => { setThreads((all) => all.map((item) => item.id === activeThread.id ? { ...item, messages: item.messages.filter((message) => message.id !== localId) } : item)); toast.error(t("unavailable")); });
     setDraft("");
   }
 
   function handleSendRoomMessage(body) {
+    if (!dbMode || !activeThread.id) return;
     appendMessage({
       id: makeId("rmsg"),
       type: "text",
       from: "me",
-      sender: "Demo",
+      sender: "You",
       time: t("living.justNow"),
       body,
       keepsake: false,
     });
+    if (dbMode) {
+      fetch(`/api/messages/threads/${encodeURIComponent(activeThread.id)}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body, kind: "text" }),
+      }).catch(() => {});
+    }
   }
 
   function handleSendQuickGesture(kind) {
+    if (!dbMode || !activeThread.id) return;
     setShowKeepsakesOnly(false);
     appendMessage({
       id: makeId("bless"),
       type: "blessing",
       from: "me",
-      sender: "Demo",
+      sender: "You",
       time: t("living.justNow"),
       kind,
     });
+    if (dbMode) {
+      fetch(`/api/messages/threads/${encodeURIComponent(activeThread.id)}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind }),
+      }).catch(() => {});
+    }
     toast.success(
       t(`living.gestures.${kind}Sent`, { name: activeThread.shortName })
     );
   }
 
   function toggleKeepsake(messageId) {
+    if (!dbMode || !activeThread.id) return;
     setThreads((all) =>
       all.map((item) =>
         item.id === activeThread.id
@@ -343,80 +272,53 @@ export function MessagingPage() {
           : item
       )
     );
+    if (dbMode) {
+      fetch(
+        `/api/messages/threads/${encodeURIComponent(activeThread.id)}/messages/${encodeURIComponent(messageId)}/keepsake`,
+        { method: "PATCH" },
+      ).catch(() => {});
+    }
     toast.success(t("living.keepsakeUpdated"));
   }
 
   function handleCreateRoom(event) {
     event.preventDefault();
-    if (!roomName.trim()) return;
-    const id = makeId("room");
-    const newRoom = {
-      id,
-      group: "rooms",
-      isRoom: true,
-      roomMode,
-      videoId: "PM79Epw_cp8",
-      name: roomName.trim(),
-      shortName: roomName.trim().split(" ")[0],
-      relationKey:
-        roomMode === "cinema"
-          ? "living.relations.cinemaRoom"
-          : "living.relations.voiceRoom",
-      avatar:
-        roomMode === "cinema"
-          ? "/images/editorial/festival-lights.jpg"
-          : "/images/editorial/multigen-garden.avif",
-      unread: 0,
-      messages: [
-        {
-          id: makeId("init"),
-          type: "text",
-          from: "me",
-          sender: "Demo",
-          time: t("living.justNow"),
-          body: t("living.rooms.roomStartedMessage"),
-          keepsake: false,
-        },
-      ],
-    };
-    setThreads((all) => [newRoom, ...all]);
-    setGroupFilter("all");
-    setActiveId(id);
-    setRoomName("");
-    setRoomDialogOpen(false);
-    toast.success(t("living.rooms.createdToast"));
+    if (!roomName.trim() || !dbMode) return;
+    const trimmed = roomName.trim();
+    fetch("/api/messages/rooms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: trimmed, roomMode }),
+      })
+        .then((response) => response.ok ? response.json() : Promise.reject(new Error("roomCreateFailed")))
+        .then(({ room }) => {
+          if (!room?.id) throw new Error("roomCreateFailed");
+          const newRoom = {
+            id: room.id,
+            group: "rooms",
+            isRoom: true,
+            roomMode: room.roomMode || roomMode,
+            name: room.title || trimmed,
+            shortName: (room.title || trimmed).split(" ")[0],
+            relationKey: roomMode === "cinema" ? "living.relations.cinemaRoom" : "living.relations.voiceRoom",
+            avatar: null,
+            unread: 0,
+            messages: [],
+          };
+          setThreads((all) => [newRoom, ...all]);
+          setGroupFilter("all");
+          setActiveId(room.id);
+          setRoomName("");
+          setRoomDialogOpen(false);
+          toast.success(t("living.rooms.createdToast"));
+        })
+        .catch(() => toast.error(t("unavailable")));
   }
 
   function handleCreateGroup(event) {
     event.preventDefault();
     if (!groupName.trim()) return;
-    const id = makeId("group");
-    const newGroup = {
-      id,
-      group: "groups",
-      name: groupName.trim(),
-      shortName: groupName.trim().split(" ")[0],
-      relationKey: "living.relations.groupChat",
-      avatar: "/images/editorial/birthday-candles.jpg",
-      unread: 0,
-      messages: [
-        {
-          id: makeId("init"),
-          type: "text",
-          from: "me",
-          sender: "Demo",
-          time: t("living.justNow"),
-          body: t("living.groupsCreate.createdMessage"),
-          keepsake: false,
-        },
-      ],
-    };
-    setThreads((all) => [newGroup, ...all]);
-    setGroupFilter("all");
-    setActiveId(id);
-    setGroupName("");
-    setGroupDialogOpen(false);
-    toast.success(t("living.groupsCreate.createdToast"));
+    toast.error(t("unavailable"));
   }
 
   return (
@@ -534,13 +436,7 @@ export function MessagingPage() {
                   }`}
                 >
                   <div className="relative size-8 shrink-0 overflow-hidden rounded-lg border border-border">
-                    <Image
-                      src={grp.avatar}
-                      alt={grp.name}
-                      fill
-                      sizes="32px"
-                      className="object-cover"
-                    />
+                    <Users aria-hidden="true" className="m-auto size-4 text-muted-foreground" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-caption font-semibold text-foreground">
@@ -577,13 +473,9 @@ export function MessagingPage() {
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-5 py-3.5">
             <div className="flex items-center gap-3">
               <div className="relative size-10 overflow-hidden rounded-full border border-border">
-                <Image
-                  src={activeThread.avatar}
-                  alt={activeThread.name}
-                  fill
-                  sizes="40px"
-                  className="object-cover"
-                />
+                <span className="flex size-full items-center justify-center bg-primary-soft text-primary">
+                  <Users aria-hidden="true" className="size-4" />
+                </span>
               </div>
               <div>
                 <h2 className="text-nav font-semibold text-foreground">

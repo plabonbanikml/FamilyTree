@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPrisma } from "@/lib/prisma";
-import { INITIAL_BRIDGE_PROFILES, buildGoogleMapsUrl } from "@/features/emergency-bridge/data/bridgeSeed";
+import { buildGoogleMapsUrl } from "@/features/emergency-bridge/data/bridgeSeed";
 
 /**
  * Automated Emergency Bridge Dispatch Endpoint.
@@ -20,8 +20,6 @@ export async function POST(request) {
       lat = null,
       lng = null,
       accuracyMeters = null,
-      contacts = null,
-      automation = null,
     } = body || {};
 
     const db = getPrisma();
@@ -36,10 +34,7 @@ export async function POST(request) {
         },
       });
     }
-
-    const seedProfile =
-      INITIAL_BRIDGE_PROFILES.find((p) => (token && p.token === token) || (profileId && p.id === profileId)) ||
-      null;
+    if (!dbCard) return NextResponse.json({ ok: false, error: "card_not_found" }, { status: 404 });
 
     const dbContacts =
       Array.isArray(dbCard?.contactsJson) && dbCard.contactsJson.length
@@ -48,43 +43,21 @@ export async function POST(request) {
           ? [{ name: dbCard.emergencyContactName, relation: "Family", phone: dbCard.emergencyContactPhone }]
           : [];
 
-    const resolvedContacts =
-      Array.isArray(contacts) && contacts.length
-        ? contacts
-        : dbContacts.length
-          ? dbContacts
-          : seedProfile?.contacts || [];
+    const resolvedContacts = dbContacts;
 
-    const resolvedAutomation =
-      automation ||
-      dbCard?.automationJson ||
-      seedProfile?.automation || {
-        autoCaptureGpsOnScan: true,
-        autoSmsContacts: true,
-        autoVoiceCallContacts: true,
-        autoPostEmergencyFeed: true,
-      };
 
     const validLat = typeof lat === "number" && Number.isFinite(lat) ? lat : null;
     const validLng = typeof lng === "number" && Number.isFinite(lng) ? lng : null;
     const mapsUrl = buildGoogleMapsUrl(validLat, validLng);
     const timestamp = new Date().toISOString().replace("T", " ").slice(0, 16);
 
-    const twilioConfigured = Boolean(
-      process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER,
-    );
-
-    const channelReceipts = resolvedContacts.map((contact, idx) => ({
+    const channelReceipts = resolvedContacts.map((contact) => ({
       contactName: contact.name,
       relation: contact.relation || "Family",
       phone: contact.phone,
-      smsStatus: resolvedAutomation.autoSmsContacts ? "sent" : "disabled",
-      callStatus: resolvedAutomation.autoVoiceCallContacts
-        ? idx === 0
-          ? "ringing"
-          : "queued"
-        : "disabled",
-      carrierMode: twilioConfigured ? "twilio_live" : "simulated_ready",
+      smsStatus: "not_configured",
+      callStatus: "not_configured",
+      carrierMode: "not_configured",
     }));
 
     const cleanSource = source === "ai_photo_id" ? "ai_photo_id" : "qr_scan";
@@ -105,7 +78,7 @@ export async function POST(request) {
           longitude: validLng,
           accuracyMeters: cleanAccuracy,
           mapsUrl,
-          notified: true,
+          notified: false,
           channelsJson: channelReceipts,
           responderNote: cleanSituation,
         },
@@ -114,7 +87,7 @@ export async function POST(request) {
     }
 
     const dispatch = {
-      id: savedLogId || `sc-${Date.now()}`,
+      id: savedLogId,
       persisted: Boolean(savedLogId),
       time: timestamp,
       source: cleanSource,
@@ -124,9 +97,9 @@ export async function POST(request) {
       lng: validLng,
       accuracyMeters: cleanAccuracy,
       mapsUrl,
-      notified: true,
-      emergencyFeedPosted: Boolean(resolvedAutomation.autoPostEmergencyFeed),
-      carrierMode: twilioConfigured ? "twilio_live" : "simulated_ready",
+      notified: false,
+      emergencyFeedPosted: false,
+      carrierMode: "not_configured",
       channels: channelReceipts,
     };
 

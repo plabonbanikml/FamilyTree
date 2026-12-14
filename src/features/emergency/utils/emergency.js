@@ -56,3 +56,4 @@ export function taskCoverage(task) {
   if (task.status === "completed") return 100;
   return Math.min(100, Math.round(task.volunteers.filter((person) => person.status === "accepted").length / task.required * 100));
 }
+export const EMERGENCY_CATEGORIES = ["hospital", "blood", "transport", "medicine", "financial", "missing", "manpower", "accident", "other"];

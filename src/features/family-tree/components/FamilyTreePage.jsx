@@ -79,7 +79,7 @@ export function FamilyTreePage() {
         updateWorkspace((current) => ({
           ...current,
           activeSpaceId: dbIds.has(current.activeSpaceId) ? current.activeSpaceId : dbSpaces[0].id,
-          spaces: [...dbSpaces, ...current.spaces.filter((s) => !dbIds.has(s.id))],
+          spaces: dbSpaces,
         }));
       })
       .catch(() => {});
@@ -87,14 +87,7 @@ export function FamilyTreePage() {
   }, []);
 
   const available = activeSpaces(state, DEMO_ACCOUNT_ID);
-  // Always surface populated sample trees alongside any active spaces so the
-  // interactive tree canvas never loads as an empty or lonely single-node screen.
-  const displaySpaces = useMemo(() => {
-    const map = new Map();
-    for (const item of state.spaces) map.set(item.id, item);
-    for (const item of available) map.set(item.id, item);
-    return [...map.values()];
-  }, [available, state.spaces]);
+  const displaySpaces = available;
 
   const preferredSpace = useMemo(() => {
     const active = displaySpaces.find((item) => item.id === state.activeSpaceId);
@@ -177,7 +170,7 @@ export function FamilyTreePage() {
         <FamilyStorageRecovery onAction={onAction} />
       ) : preferredSpace ? (
         <SpaceTree
-          key={preferredSpace.id}
+          key={`${preferredSpace.id}-${preferredSpace.myLinkedPersonId || "anon"}`}
           space={preferredSpace}
           spaces={displaySpaces}
           onSwitchSpace={(id) => onAction(() => updateWorkspace((current) => ({ ...current, activeSpaceId: id })))}

@@ -26,7 +26,8 @@ export async function PATCH(request, context) {
     } else if (body.action === "addComment") {
       const text = String(body.text || "").trim();
       if (!text) throw new HttpError("invalidInput", 400);
-      await db.socialComment.create({ data: { postId, authorId: userId, text } });
+      const comment = await db.socialComment.create({ data: { postId, authorId: userId, text }, include: { author: { select: { id: true, displayName: true } } } });
+      return { ok: true, comment: { id: comment.id, authorId: userId, authorName: comment.author?.displayName || "Family member", text: comment.text, createdAt: comment.createdAt.toISOString() } };
     } else if (body.action === "editComment") {
       const commentId = String(body.commentId || "");
       const text = String(body.text || "").trim();

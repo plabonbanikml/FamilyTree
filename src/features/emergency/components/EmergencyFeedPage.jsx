@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   AlertTriangle,
@@ -26,7 +26,6 @@ import { EmergencyCard } from "@/features/emergency/components/EmergencyCard";
 import { EmergencyFormDialog } from "@/features/emergency/components/EmergencyFormDialog";
 import { EmergencyWorkspace } from "@/features/emergency/components/EmergencyWorkspace";
 import { useEmergency } from "@/features/emergency/context/EmergencyContext";
-import { EMERGENCY_MEMBERS } from "@/mocks/emergency";
 import { canViewEmergency } from "@/features/emergency/utils/emergency";
 
 const PRIORITY_ORDER = { critical: 0, urgent: 1, high: 2, normal: 3 };
@@ -47,10 +46,88 @@ export function EmergencyFeedPage() {
   const { emergencies, setEmergencies, currentMemberId, setCurrentMemberId } =
     useEmergency();
   const [selectedId, setSelectedId] = useState(null);
+  const [familyPeople, setFamilyPeople] = useState([]);
   const [view, setView] = useState("active");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let activeReq = true;
+    fetch("/api/emergencies")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!activeReq || !data || !Array.isArray(data.alerts)) return;
+        if (data.currentUserId) setCurrentMemberId(data.currentUserId);
+        const mapped = data.alerts.map((a) => ({
+          id: a.id,
+          title: a.title,
+          category: a.category || "hospital",
+          priority: a.priority || "urgent",
+          status: a.lifecycle || "active",
+          lifecycle: a.lifecycle || "active",
+          description: a.description || "",
+          location: a.location || "",
+          affectedMember: a.affectedMemberName || "Family member",
+          createdBy: a.authorId,
+          createdByName: a.authorName,
+          coordinatorId: a.authorId,
+          participants: [a.authorId],
+          coordinators: Array.isArray(a.coordinators) && a.coordinators.length ? a.coordinators : [a.authorId],
+          visibility: a.visibility || "family",
+          audience: [],
+          urgencyScore: a.urgencyScore ?? 0,
+          resolutionSummary: a.resolutionSummary || "",
+          createdAt: a.createdAt,
+          updatedAt: a.updatedAt || a.createdAt,
+          slots: (a.slots || []).map((s) => ({
+            id: s.id,
+            title: s.title,
+            start: s.startAt,
+            end: s.endAt,
+            location: s.location || a.location || "",
+            instructions: s.instructions || "",
+            capacity: s.capacity || 1,
+            status: s.status || "open",
+            volunteers: Array.isArray(s.volunteers) ? s.volunteers : [],
+          })),
+          tasks: (a.tasks || []).map((tk) => ({
+            id: tk.id,
+            title: tk.title,
+            status: tk.status || "open",
+            capacity: 1,
+            volunteers: tk.volunteerId ? [{ id: tk.volunteerId, name: tk.volunteerName || "Family member", status: "accepted" }] : [],
+          })),
+          updates: (a.updates || []).map((u) => ({
+            id: u.id,
+            author: u.authorName || "Family member",
+            text: u.text,
+            time: u.createdAt,
+          })),
+          comments: (a.comments || []).map((c) => ({
+            id: c.id,
+            author: c.authorName || "Family member",
+            text: c.text,
+            time: c.createdAt,
+          })),
+          assignmentRequests: a.assignmentRequests || [],
+          history: [],
+        }));
+        setEmergencies(mapped);
+      })
+      .catch(() => {});
+    return () => { activeReq = false; };
+  }, [setEmergencies, setCurrentMemberId]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/family-spaces", { credentials: "same-origin", cache: "no-store" })
+      .then((res) => res.ok ? res.json() : [])
+      .then(async (spaces) => Promise.all((spaces || []).map((space) => fetch(`/api/family-spaces/${space.id}`, { credentials: "same-origin", cache: "no-store" }).then((res) => res.ok ? res.json() : null))))
+      .then((details) => { if (active) setFamilyPeople(details.filter(Boolean).flatMap((space) => (space.persons || []).map((person) => ({ id: person.id, name: person.name })))); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const selected = emergencies.find((item) => item.id === selectedId);
   const visible = emergencies.filter((item) =>
@@ -141,40 +218,50 @@ export function EmergencyFeedPage() {
     }).format(new Date(value));
 
   function save(emergency) {
-    setEmergencies((items) =>
-      items.some((item) => item.id === emergency.id)
-        ? items.map((item) => (item.id === emergency.id ? emergency : item))
-        : [emergency, ...items]
-    );
-    setNotice(t("savedLocal"));
+    if (emergencies.some((item) => item.id === emergency.id)) return;
+    fetch("/api/emergencies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: emergency.title,
+          category: emergency.category,
+          priority: emergency.priority,
+          description: emergency.description,
+          location: emergency.location,
+          affectedMemberName: familyPeople.find((person) => person.id === emergency.affectedMemberId)?.name || "",
+          visibility: emergency.visibility,
+        }),
+      }).then(async (res) => {
+        if (!res.ok) throw new Error("emergencySaveFailed");
+        const { alert } = await res.json();
+        setEmergencies((items) => [{ ...emergency, id: alert.id, createdBy: alert.authorId, createdByName: alert.authorName, coordinatorId: alert.authorId, affectedMember: alert.affectedMemberName, participants: [alert.authorId], coordinators: alert.coordinators, slots: [], tasks: [], updates: [], comments: [], assignmentRequests: [] }, ...items]);
+        setNotice(t("saved"));
+      }).catch(() => setNotice(t("saveFailed")));
   }
 
   function change(id, updater) {
-    setEmergencies((items) =>
-      items.map((item) => (item.id === id ? updater(item) : item))
-    );
+    setEmergencies((items) => items.map((item) => item.id === id ? updater(item) : item));
   }
 
-  function finish(id, lifecycle, summary) {
-    change(id, (item) => ({
-      ...item,
-      lifecycle,
-      resolutionSummary:
-        lifecycle === "resolved" ? summary : item.resolutionSummary,
-      updatedAt: new Date().toISOString(),
-      history: [
-        {
-          id: "history-" + Math.random().toString(36).slice(2, 8),
-          action: lifecycle,
-          note: summary,
-          actorId: currentMemberId,
-          time: new Date().toISOString(),
-        },
-        ...item.history,
-      ],
-    }));
-    setSelectedId(null);
-    setNotice(t(lifecycle === "resolved" ? "resolvedLocal" : "cancelledLocal"));
+  async function finish(id, lifecycle, summary) {
+    try {
+      const response = await fetch(`/api/emergencies/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: lifecycle === "resolved" ? "resolve" : "cancel", resolutionSummary: summary }),
+      });
+      if (!response.ok) throw new Error("emergencyUpdateFailed");
+      setEmergencies((items) => items.map((item) => item.id === id ? {
+        ...item,
+        lifecycle,
+        resolutionSummary: lifecycle === "resolved" ? summary : item.resolutionSummary,
+        updatedAt: new Date().toISOString(),
+      } : item));
+      setSelectedId(null);
+      setNotice(t(lifecycle === "resolved" ? "resolvedLocal" : "cancelledLocal"));
+    } catch {
+      setNotice(t("saveFailed"));
+    }
   }
 
   if (selected && !selectedId?.startsWith("edit:")) {
@@ -183,6 +270,7 @@ export function EmergencyFeedPage() {
         emergency={selected}
         emergencies={emergencies}
         memberId={currentMemberId}
+        members={familyPeople}
         onChange={change}
         onBack={() => setSelectedId(null)}
         onFinish={finish}
@@ -219,22 +307,7 @@ export function EmergencyFeedPage() {
         </div>
 
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <Select value={currentMemberId} onValueChange={setCurrentMemberId}>
-            <SelectTrigger
-              className="h-9 w-40 rounded-xl bg-surface text-xs"
-              aria-label={t("demoRole")}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {EMERGENCY_MEMBERS.map((person) => (
-                <SelectItem key={person.id} value={person.id}>
-                  {person.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <EmergencyFormDialog memberId={currentMemberId} onSave={save} />
+          <EmergencyFormDialog memberId={currentMemberId} members={familyPeople} onSave={save} />
         </div>
       </div>
 
@@ -386,6 +459,7 @@ export function EmergencyFeedPage() {
             (item) => item.id === selectedId.slice(5)
           )}
           memberId={currentMemberId}
+          members={familyPeople}
           open
           onOpenChange={(open) => {
             if (!open) setSelectedId(null);

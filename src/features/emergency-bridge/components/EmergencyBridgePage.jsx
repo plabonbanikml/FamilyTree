@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Link } from "@/i18n/navigation";
@@ -33,11 +33,11 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { generateBridgeToken } from "@/features/emergency-bridge/data/bridgeSeed";
 import { recordBridgeDispatch, updateBridgeProfiles, useBridgeStore } from "@/features/emergency-bridge/bridgeStore";
 import { QrCodeGraphic } from "@/features/emergency-bridge/components/QrCodeGraphic";
 import { ResponderCardPreview } from "@/features/emergency-bridge/components/ResponderCardPreview";
 import { LiveLocationMap } from "@/features/emergency-bridge/components/LiveLocationMap";
+import { EmptyState } from "@/components/shared/EmptyState";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -50,8 +50,61 @@ export function EmergencyBridgePage() {
   const [selectedScanId, setSelectedScanId] = useState(null);
   const [tab, setTab] = useState("card");
   const [copied, setCopied] = useState(false);
+  const [dbMode, setDbMode] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/emergency-bridge")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || !Array.isArray(data.cards)) return;
+        const mapped = data.cards.map((c) => ({
+          id: c.id,
+          name: c.personName,
+          relationKey: "relations.self",
+          portrait: null,
+          age: c.age ?? 27,
+          token: c.token,
+          active: c.active,
+          bloodGroup: c.bloodGroup || "",
+          allergies: c.allergies || "",
+          medications: c.medications || "",
+          conditions: c.conditions || "",
+          doctorNote: c.medicalNotes || "",
+          contacts: c.contacts || [
+            { id: "c-1", name: c.emergencyContactName, relation: "Family", phone: c.emergencyContactPhone, priority: 1 },
+          ],
+          visibility: c.visibility || {},
+          automation: c.automation || {},
+          photoId: {
+            enabled: Boolean(c.aiPhotoIdEnabled),
+            consentDate: c.aiPhotoIdConsentDate || null,
+            strictEmergencyOnly: true,
+          },
+          scans: (c.logs || []).map((l) => ({
+            id: l.id,
+            time: l.createdAt.replace("T", " ").slice(0, 16),
+            source: l.source || "qr_scan",
+            situation: l.situation || l.eventType,
+            location: l.locationLabel || l.responderNote || "GPS location captured",
+            lat: l.latitude,
+            lng: l.longitude,
+            accuracyMeters: l.accuracyMeters,
+            mapsUrl: l.mapsUrl,
+            notified: l.notified,
+            channels: l.channels || [],
+          })),
+        }));
+        updateBridgeProfiles(() => mapped);
+        if (mapped[0]) setSelectedId(mapped[0].id);
+        setDbMode(true);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const profile = profiles.find((entry) => entry.id === selectedId) || profiles[0];
+  if (!profile) return <main id="main-content" className="mx-auto max-w-6xl pb-10"><EmptyState title={t("noCardsTitle")} description={t("noCardsDescription")} /></main>;
 
   const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   const publicPath = `/bridge/${profile.token}`;
@@ -59,7 +112,29 @@ export function EmergencyBridgePage() {
   const publicUrl = `${origin}${localePrefix}${publicPath}`;
 
   function updateProfile(updater) {
-    updateBridgeProfiles((all) => all.map((entry) => (entry.id === profile.id ? updater(entry) : entry)));
+    if (!dbMode || !profile) return Promise.reject(new Error("bridgeUnavailable"));
+    const updatedEntry = updater(profile);
+    return fetch("/api/emergency-bridge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update",
+          id: updatedEntry.id,
+          active: updatedEntry.active,
+          age: updatedEntry.age,
+          aiPhotoIdEnabled: Boolean(updatedEntry.photoId?.enabled),
+          aiPhotoIdConsentDate: updatedEntry.photoId?.consentDate || null,
+          bloodGroup: updatedEntry.bloodGroup,
+          allergies: updatedEntry.allergies,
+          conditions: updatedEntry.conditions,
+          medications: updatedEntry.medications,
+          medicalNotes: updatedEntry.doctorNote,
+          contacts: updatedEntry.contacts,
+          visibility: updatedEntry.visibility,
+          automation: updatedEntry.automation,
+        }),
+      }).then((res) => { if (!res.ok) throw new Error("bridgeSaveFailed"); updateBridgeProfiles((all) => all.map((entry) => entry.id === profile.id ? updatedEntry : entry)); return true; })
+      .catch(() => { toast.error(t("saveFailed")); return false; });
   }
 
   function toggleVisibility(field) {
@@ -74,7 +149,6 @@ export function EmergencyBridgePage() {
       ...current,
       automation: { ...(current.automation || {}), [field]: !current.automation?.[field] },
     }));
-    toast.success(t("automation.savedToast"));
   }
 
   function togglePhotoIdConsent() {
@@ -86,19 +160,18 @@ export function EmergencyBridgePage() {
         consentDate: !current.photoId?.enabled ? new Date().toISOString().slice(0, 10) : null,
       },
     }));
-    toast.success(t("automation.savedToast"));
   }
 
   function handleRotateToken() {
-    const nextToken = generateBridgeToken(profile.id);
-    updateProfile((current) => ({ ...current, token: nextToken }));
-    toast.success(t("notices.tokenRotated"));
+    fetch("/api/emergency-bridge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "rotateToken", id: profile.id }) })
+      .then((res) => res.ok ? res.json() : Promise.reject(new Error("tokenRotationFailed")))
+      .then(({ card }) => { updateBridgeProfiles((all) => all.map((item) => item.id === card.id ? { ...item, token: card.token } : item)); toast.success(t("notices.tokenRotated")); })
+      .catch(() => toast.error(t("saveFailed")));
   }
 
   function handleToggleActive() {
     const nextActive = !profile.active;
-    updateProfile((current) => ({ ...current, active: nextActive }));
-    toast.success(nextActive ? t("notices.cardResumed") : t("notices.cardPaused"));
+    updateProfile((current) => ({ ...current, active: nextActive })).then((saved) => { if (saved) toast.success(nextActive ? t("notices.cardResumed") : t("notices.cardPaused")); });
   }
 
   async function handleCopyLink() {
@@ -114,6 +187,7 @@ export function EmergencyBridgePage() {
 
   async function handleSimulateAutomatedScan() {
     try {
+      const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }));
       const res = await fetch("/api/emergency-bridge/alert", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -121,22 +195,23 @@ export function EmergencyBridgePage() {
           profileId: profile.id,
           token: profile.token,
           source: "qr_scan",
-          situation: t("scans.simulatedLocation"),
-          locationLabel: "Panthapath / Square Hospital ER, Dhaka",
-          lat: 23.7529,
-          lng: 90.3816,
-          accuracyMeters: 18,
+          situation: t("scans.locationCaptured"),
+          locationLabel: `${position.coords.latitude.toFixed(5)}, ${position.coords.longitude.toFixed(5)}`,
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracyMeters: position.coords.accuracy,
           contacts: profile.contacts,
           automation: profile.automation,
         }),
       });
+      if (!res.ok) throw new Error("scanDispatchFailed");
       const data = await res.json();
       if (data?.ok && data.dispatch) {
         recordBridgeDispatch(profile.id, data.dispatch);
         toast.success(t("notices.scanLogged"));
       }
     } catch {
-      toast.error("Could not dispatch test scan.");
+      toast.error(t("saveFailed"));
     }
   }
 

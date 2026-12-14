@@ -3,9 +3,7 @@ import { randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
-import { emailOTP } from "better-auth/plugins";
 import { getPrisma } from "@/lib/prisma";
-import { sendAuthCode } from "./mail";
 
 const trustedProxies = process.env.AUTH_TRUSTED_PROXY_IPS?.split(",").map((value) => value.trim()).filter(Boolean);
 const development = process.env.NODE_ENV === "development";
@@ -38,11 +36,7 @@ export const auth = betterAuth({
     enabled: !development,
     storage: "database",
     modelName: "AuthRateLimit",
-    customRules: {
-      "/sign-in/email": { window: 60, max: 5 },
-      "/sign-up/email": { window: 3600, max: 3 },
-      "/email-otp/*": { window: 60, max: 5 },
-    },
+    customRules: { "/sign-in/email": { window: 60, max: 5 }, "/sign-up/email": { window: 3600, max: 3 } },
   },
   advanced: {
     database: { generateId: () => randomUUID() },
@@ -53,20 +47,8 @@ export const auth = betterAuth({
     autoSignIn: true,
     requireEmailVerification: false,
     disableSignUp: false,
-    minPasswordLength: 8,
+    minPasswordLength: 4,
     maxPasswordLength: 128,
     revokeSessionsOnPasswordReset: true,
   },
-  plugins: [emailOTP({
-    overrideDefaultEmailVerification: true,
-    sendVerificationOnSignUp: false,
-    disableSignUp: true,
-    storeOTP: "hashed",
-    allowedAttempts: 5,
-    expiresIn: 300,
-    // Temporary development flow: no email is sent; use 123456 on the verification screen.
-    // Production keeps generated codes and requires configured email delivery.
-    ...(development ? { generateOTP: () => "123456" } : {}),
-    sendVerificationOTP: development ? async () => {} : sendAuthCode,
-  })],
 });

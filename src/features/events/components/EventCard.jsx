@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EventFormDialog } from "@/features/events/components/EventFormDialog";
-import { EVENT_MEMBERS } from "@/mocks/events";
+const EVENT_MEMBERS = [];
 
 export function EventCard({ event, onOpen, onSave, onDuplicate, onCancel, compact = false, locale }) {
   const t = useTranslations("Events");
@@ -17,7 +17,7 @@ export function EventCard({ event, onOpen, onSave, onDuplicate, onCancel, compac
   const month = new Intl.DateTimeFormat(locale, { month: "short" }).format(start);
   const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", weekday: "short" }).format(start);
   const time = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(start);
-  const coverSrc = event.cover || "/images/editorial/multigen-garden.avif";
+  const coverSrc = event.cover;
 
   return (
     <Card className={`group overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-2xs transition-all hover:border-primary/40 hover:shadow-sm ${compact ? "flex" : ""}`}>
@@ -27,14 +27,14 @@ export function EventCard({ event, onOpen, onSave, onDuplicate, onCancel, compac
         className={`${compact ? "w-28 shrink-0" : "block w-full"} relative overflow-hidden bg-secondary-surface text-left focus-visible:outline-2 focus-visible:outline-ring`}
       >
         <div className={`relative w-full ${compact ? "h-full min-h-32" : "h-36 sm:h-40"}`}>
-          <Image
+          {coverSrc ? <Image
             src={coverSrc}
             alt={event.name}
             fill
             sizes="(max-width: 768px) 100vw, 420px"
             className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             unoptimized={coverSrc.startsWith("data:") || coverSrc.startsWith("blob:")}
-          />
+          /> : <CalendarDays aria-hidden="true" className="absolute inset-0 m-auto size-10 text-muted-foreground" />}
         </div>
         <span className="absolute left-3 top-3 flex size-11 flex-col items-center justify-center rounded-xl bg-white/95 text-center shadow-xs backdrop-blur-sm">
           <span className="text-[10px] font-bold uppercase tracking-wider text-primary">{month}</span>

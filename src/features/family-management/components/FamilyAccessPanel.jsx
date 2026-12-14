@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DEMO_ACCOUNT_ID, DEMO_JOIN_CODES, DEMO_PERSON } from "@/mocks/familyWorkspaces";
+import { DEMO_ACCOUNT_ID, DEMO_PERSON } from "@/mocks/familyWorkspaces";
 import { activeSpaces, changeMembership, createSpace, requestMembership } from "@/features/family-management/domain/workspace";
 import { updateWorkspace } from "@/features/family-management/hooks/useFamilyWorkspace";
 
@@ -39,7 +39,6 @@ export function FamilyAccessPanel({ state, space, onAction, showSwitcher = true 
         </form>
       </div>
       <Button className="mt-4" variant="ghost" onClick={() => onAction(() => updateWorkspace((current) => ({ ...current, onboarding: "skipped" })))}>{t("skip")}</Button>
-      <details className="mt-3 text-caption"><summary className="cursor-pointer py-3">{t("sampleCodes")}</summary><p>{t("sampleCodesNote")}</p>{DEMO_JOIN_CODES.map((value) => <code key={value} className="my-2 block break-all rounded bg-secondary-surface p-2" lang="en">{value}</code>)}</details>
     </details>
     {requests.length > 0 && <section className="space-y-3" aria-label={t("requests")}><h3 className="font-semibold">{t("requests")}</h3>{requests.map(({ space: item, member }, index) => <div key={item.id} className="space-y-2 rounded-lg border p-3">
       <p className="text-nav">{member.status === "approved" ? <span lang={item.lang}>{item.name}</span> : t("requestNumber", { number: format.number(index + 1) })}</p><p className="text-caption">{t(`status.${member.status}`)}</p>

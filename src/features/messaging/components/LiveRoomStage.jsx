@@ -34,18 +34,14 @@ function extractYoutubeId(raw) {
 export function LiveRoomStage({ room, onSendMessage, overlayOpen = false }) {
   const t = useTranslations("Messaging");
 
-  const [inVoice, setInVoice] = useState(true);
+  const [inVoice, setInVoice] = useState(false);
   const [muted, setMuted] = useState(false);
   const [deafened, setDeafened] = useState(false);
   const [videoInput, setVideoInput] = useState("");
-  const [videoId, setVideoId] = useState(room.videoId || "PM79Epw_cp8");
+  const [videoId, setVideoId] = useState(room.videoId || "");
   const [chatDraft, setChatDraft] = useState("");
 
-  const participants = room.voiceMembers || [
-    { id: "v1", name: "Amina", avatar: "/images/family/Aysha_foyez_gen2.jpg", speaking: true },
-    { id: "v2", name: "Tariq", avatar: "/images/family/Humayun_ahmed_gen3.jpg", speaking: false },
-    { id: "v3", name: "Nuhash", avatar: "/images/family/Nuhash_humayun_gen4.png", speaking: false },
-  ];
+  const participants = room.voiceMembers || [];
 
   function handleLoadVideo(event) {
     event.preventDefault();
