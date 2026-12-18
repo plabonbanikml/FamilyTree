@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateActiveSpace, requestClaim, reviewClaim } from "@/features/family-management/client";
 import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
-import { INVITATION_DIRECTORY } from "@/mocks/familyTree";
 
 async function readApiResponse(response) {
   const result = await response.json().catch(() => null);
@@ -29,7 +28,7 @@ function normalizeClaim(claim, sessionUserId) {
   };
 }
 
-export function PersonReviewPanel({ space, onAction, onRefresh, sessionUserId = null }) {
+export function PersonReviewPanel({ space, onAction, onRefresh, sessionUserId = null, sessionUserName = null }) {
   const t = useTranslations("FamilyWorkspace");
   const format = useFormatter();
   const [personId, setPersonId] = useState("");
@@ -53,7 +52,11 @@ export function PersonReviewPanel({ space, onAction, onRefresh, sessionUserId = 
   }, [canReviewDb, space.id]);
 
   const personName = (id) => space.persons.find((person) => person.id === id)?.name || t("unknown");
-  const accountName = (id) => id === DEMO_ACCOUNT_ID ? t("demoAccount") : INVITATION_DIRECTORY.find((person) => person.uid === id)?.name || t("unknown");
+  const accountName = (id) => {
+    if (space.isDbSpace) return id === sessionUserId ? sessionUserName || t("unknown") : t("unknown");
+    if (id === DEMO_ACCOUNT_ID) return t("demoAccount");
+    return space.persons.find((person) => person.accountId === id)?.name || t("unknown");
+  };
   const drafts = space.persons.filter((person) => person.draft);
   const claimAccounts = space.isDbSpace
     ? (sessionUserId && !space.myLinkedPersonId ? [{ accountId: sessionUserId, status: "active" }] : [])
