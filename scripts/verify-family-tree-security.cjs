@@ -119,6 +119,91 @@ async function main() {
   role = "OWNER";
   const ownerExport = await GET(null, context);
   assert.equal(ownerExport.count, 3);
+
+  const workspaceSource = fs.readFileSync(path.join(__dirname, "../src/features/family-tree/hooks/useFamilyTreeWorkspace.js"), "utf8");
+  const identitySource = workspaceSource.slice(
+    workspaceSource.indexOf("function dbSpaceFromResponse(data)"),
+    workspaceSource.indexOf("async function refreshDbSpaceFromServer"),
+  );
+  const identityModule = { exports: {} };
+  vm.runInNewContext(`${identitySource}\nmodule.exports = { dbSpaceFromResponse, displayTreeSpaces, selfPersonId };`, {
+    module: identityModule,
+    DEMO_ACCOUNT_ID: "demo-user-001",
+    activeSpaces: (state, accountId) => state.spaces.filter((space) => space.memberships.some((member) => member.accountId === accountId && member.status === "active")),
+  });
+  const { dbSpaceFromResponse, displayTreeSpaces, selfPersonId } = identityModule.exports;
+  const dbSpace = dbSpaceFromResponse({
+    id: "real-db", name: "Real family", role: "OWNER", myLinkedPersonId: "linked-person",
+    persons: [{ id: "linked-person", accountId: "real-user" }, { id: "other-person" }],
+    relationships: [],
+  });
+  assert.equal(dbSpace.persons[0].accountId, "real-user");
+  assert.equal(dbSpace.memberships.length, 0, "DB space must not gain demo membership");
+  assert.equal(selfPersonId(dbSpace, dbSpace.persons), "linked-person");
+  const demoSpace = { id: "local-demo", memberships: [{ accountId: "demo-user-001", status: "active" }] };
+  const hiddenDemo = { id: "hidden-demo", memberships: [] };
+  const displayed = displayTreeSpaces({ spaces: [dbSpace, demoSpace, hiddenDemo] });
+  assert.deepEqual(Array.from(displayed, (space) => space.id), ["real-db", "local-demo"]);
+  assert.equal(selfPersonId(demoSpace, [{ id: "demo-self", accountId: "demo-user-001" }]), "demo-self");
+
+  let savedPeople = [];
+  let savedEdges = [];
+  const importDb = {
+    $transaction: async (action) => {
+      const stagedPeople = [];
+      const stagedEdges = [];
+      const transaction = {
+        person: {
+          findMany: async ({ where }) => {
+            assert.equal(where.spaceId, "space");
+            assert.equal(where.status, "PUBLISHED");
+            return [{ id: "existing-person" }];
+          },
+          create: async ({ data }) => {
+            const person = { ...data, id: `imported-${stagedPeople.length + 1}` };
+            stagedPeople.push(person);
+            return person;
+          },
+        },
+        relationship: {
+          findMany: async () => [],
+          create: async ({ data }) => { stagedEdges.push(data); return data; },
+        },
+        familySpace: { update: async () => ({}) },
+      };
+      const result = await action(transaction);
+      savedPeople = [...savedPeople, ...stagedPeople];
+      savedEdges = [...savedEdges, ...stagedEdges];
+      return result;
+    },
+  };
+  const importedPeople = ["a", "b"].map((id) => ({ id, uid: id, name: id, lang: "en" }));
+  const { POST: importGedcom } = loadRoute("../src/app/api/family-spaces/[spaceId]/gedcom/route.js", {
+    getPrisma: () => importDb, protectedJson, readJson: async (request) => request,
+    HttpError, assertSpaceAccess, validateRelationship,
+    parseGedcomToSpace: (text) => ({
+      persons: importedPeople,
+      relationships: text === "cycle"
+        ? [{ from: "a", to: "b", type: "parent" }, { from: "b", to: "a", type: "parent" }]
+        : text === "invalid"
+          ? [{ from: "a", to: "a", type: "parent" }]
+          : [{ from: "a", to: "b", type: "parent" }, { from: "a", to: "b", type: "parent" }],
+    }),
+    exportSpaceToGedcom,
+  }, ["POST"]);
+  const duplicates = await importGedcom({ gedcom: "duplicates" }, context);
+  assert.equal(duplicates.importedLinks, 1, "Duplicate GEDCOM edges should be skipped");
+  assert.equal(savedEdges.length, 1);
+  const peopleBeforeRejection = savedPeople.length;
+  const edgesBeforeRejection = savedEdges.length;
+  const cycle = await importGedcom({ gedcom: "cycle" }, context);
+  assert.equal(cycle.error, "ancestryCycle");
+  assert.equal(cycle.status, 400);
+  const invalid = await importGedcom({ gedcom: "invalid" }, context);
+  assert.equal(invalid.error, "selfRelationship");
+  assert.equal(invalid.status, 400);
+  assert.equal(savedPeople.length, peopleBeforeRejection, "Rejected import must roll back people");
+  assert.equal(savedEdges.length, edgesBeforeRejection, "Rejected import must roll back edges");
   console.log("Family tree security checks passed");
 }
 
