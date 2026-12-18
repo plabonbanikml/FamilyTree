@@ -5,7 +5,7 @@ import { validateRelationship } from "../domain/relationships";
 import { parsePersonDetails } from "../domain/personDetails";
 import { createFamilyNotifications, resolveFamilyNotifications } from "@/features/notifications/server";
 
-const TO_DB_TYPE = {
+export const TO_DB_TYPE = {
   parent: "PARENT", adoptiveParent: "ADOPTIVE_PARENT", stepParent: "STEP_PARENT",
   partner: "PARTNER", guardian: "GUARDIAN",
   reportedSibling: "REPORTED_SIBLING", reportedRelative: "REPORTED_RELATIVE",
@@ -26,11 +26,11 @@ function safePerson(person, viewerId) {
     customPhoto };
 }
 
-function safeEdge(edge) {
+export function safeEdge(edge) {
   return { id: edge.id, from: edge.fromPersonId, to: edge.toPersonId, type: FROM_DB_TYPE[edge.type] };
 }
 
-function visiblePersonWhere(userId, canReview) {
+export function visiblePersonWhere(userId, canReview) {
   return canReview ? { status: "PUBLISHED" } : { status: "PUBLISHED", OR: [{ visibility: "FAMILY" }, { linkedUserId: userId }] };
 }
 
@@ -43,6 +43,11 @@ const PERSON_SELECT = { id: true, uid: true, name: true, gender: true, lang: tru
   linkedUser: { select: { image: true, profile: { select: { visibleToFamily: true } },
     profileImages: { select: { kind: true, updatedAt: true } } } } };
 const EDGE_SELECT = { id: true, fromPersonId: true, toPersonId: true, type: true };
+const TREE_HISTORY_ACTIONS = [
+  "personDrafted", "personPublished", "quickAddPerson", "personEdited",
+  "relationshipProposed", "relationshipReviewed", "claimRequested", "claimReviewed",
+  "peopleMerged", "peopleMergeUndone", "gedcomImported",
+];
 
 async function graphForValidation(db, spaceId) {
   const [persons, relationships] = await Promise.all([
@@ -97,6 +102,12 @@ export async function getFamilyTree(userId, spaceId, requestedLimit = 200) {
         select: { id: true, fromPersonId: true, toPersonId: true, type: true, operation: true, replacesId: true, status: true, baseRevision: true } },
       claims: { where: { userId, status: "PENDING" }, orderBy: { createdAt: "desc" },
         select: { id: true, personId: true, status: true, createdAt: true } },
+      auditEvents: canReview && {
+        where: { action: { in: TREE_HISTORY_ACTIONS } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 50,
+        select: { id: true, action: true, createdAt: true },
+      },
     } });
   if (!space) throw new FamilyAccessError("notFound", 404);
   const [totalPeople, drafts, myLinkedPerson, recentClaims] = await Promise.all([
@@ -122,6 +133,7 @@ export async function getFamilyTree(userId, spaceId, requestedLimit = 200) {
     persons: persons.map((person) => publicPerson(person, userId, canReview)),
     reviewPeople: reviewPeople.map((person) => ({ id: person.id, name: person.name, lang: person.lang })),
     relationships: relationships.map(safeEdge),
+    audit: (space.auditEvents || []).map(({ id, action, createdAt }) => ({ id, action, time: createdAt })).reverse(),
     myClaims: [...space.claims, ...recentClaims].filter((claim) => visibleIds.has(claim.personId)),
     proposals: space.proposals.filter((item) => visibleIds.has(item.fromPersonId) && visibleIds.has(item.toPersonId)).map((item) => ({ id: item.id,
       edge: { from: item.fromPersonId, to: item.toPersonId, type: FROM_DB_TYPE[item.type] },
