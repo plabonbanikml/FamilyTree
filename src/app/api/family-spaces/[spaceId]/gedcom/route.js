@@ -3,6 +3,7 @@ import { protectedJson, readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
 import { assertSpaceAccess } from "@/features/family-management/server";
 import { exportSpaceToGedcom, parseGedcomToSpace } from "@/features/family-tree/utils/gedcom";
+import { validateRelationship } from "@/features/family-tree/domain/relationships";
 
 const FROM_DB_TYPE = {
   PARENT: "parent",
@@ -73,6 +74,23 @@ export async function POST(request, context) {
     const parsed = parseGedcomToSpace(gedcomText, body.name || "Imported GEDCOM", userId);
 
     return db.$transaction(async (tx) => {
+      const published = await tx.person.findMany({
+        where: { spaceId, status: "PUBLISHED" },
+        select: { id: true },
+      });
+      const publishedIds = published.map((person) => person.id);
+      const existingRelationships = publishedIds.length ? await tx.relationship.findMany({
+        where: { spaceId, fromPersonId: { in: publishedIds }, toPersonId: { in: publishedIds } },
+        select: { fromPersonId: true, toPersonId: true, type: true },
+      }) : [];
+      const graph = {
+        persons: published.map(({ id }) => ({ id, draft: false })),
+        relationships: existingRelationships.map((edge) => ({
+          from: edge.fromPersonId,
+          to: edge.toPersonId,
+          type: FROM_DB_TYPE[edge.type],
+        })),
+      };
       const idMap = new Map();
       for (const p of parsed.persons) {
         const created = await tx.person.create({
@@ -91,15 +109,20 @@ export async function POST(request, context) {
           },
         });
         idMap.set(p.id, created.id);
+        graph.persons.push({ id: created.id, draft: false });
       }
 
       let importedLinks = 0;
       for (const r of parsed.relationships) {
         const fromPersonId = idMap.get(r.from);
         const toPersonId = idMap.get(r.to);
-        if (!fromPersonId || !toPersonId || fromPersonId === toPersonId) continue;
-        const type = r.type === "partner" ? "PARTNER" : "PARENT";
+        const edgeType = r.type;
+        const error = validateRelationship(graph, { from: fromPersonId, to: toPersonId, type: edgeType });
+        if (error === "duplicateRelationship") continue;
+        if (error) throw new HttpError(error, 400);
+        const type = edgeType === "partner" ? "PARTNER" : "PARENT";
         await tx.relationship.create({ data: { spaceId, fromPersonId, toPersonId, type } });
+        graph.relationships.push({ from: fromPersonId, to: toPersonId, type: edgeType });
         importedLinks++;
       }
 
