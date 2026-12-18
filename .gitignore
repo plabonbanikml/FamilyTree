@@ -31,3 +31,6 @@ yarn-error.log*
 
 *.tsbuildinfo
 next-env.d.ts
+
+# Local database dump; Prisma migration SQL remains versioned.
+/familytree_dev.sql
