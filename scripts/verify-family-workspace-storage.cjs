@@ -52,6 +52,12 @@ assert.equal(JSON.parse(storage.get(WORKSPACE_KEY)).activeSpaceId, null);
 const currentUserDb = space("current-user-db", true);
 replaceSessionFamilySpaces([currentUserDb]);
 assert.deepEqual(visibleIds(), [local.id, currentUserDb.id]);
+replaceSessionFamilySpaces([], new Set([currentUserDb.id]));
+assert.deepEqual(visibleIds(), [local.id, currentUserDb.id], "Transient errors retain the current session's space");
+replaceSessionFamilySpaces([]);
+replaceSessionFamilySpaces([], new Set([currentUserDb.id]));
+assert.deepEqual(visibleIds(), [local.id], "Retry cannot restore a previous session's space");
+replaceSessionFamilySpaces([currentUserDb]);
 assert.deepEqual(JSON.parse(storage.get(WORKSPACE_KEY)).spaces.map(({ id }) => id), [local.id]);
 
 const imported = space("new-import");
