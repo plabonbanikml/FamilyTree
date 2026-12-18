@@ -44,6 +44,7 @@ export function AddMemberDialog({
   const [distinct, setDistinct] = useState(false);
   const [pending, setPending] = useState(false);
   const canDirectAdd = !space.isDbSpace || ["OWNER", "ADMIN"].includes(space.role);
+  const addHint = space.isDbSpace ? t(canDirectAdd ? "directAddHint" : "submitDraftHint") : t("draftHint");
   const maxYear = new Date().getFullYear();
 
   const duplicate = space.persons.some(
@@ -101,7 +102,7 @@ export function AddMemberDialog({
         const createdId = canDirectAdd ? result?.person?.id : result?.id;
         if (typeof createdId !== "string") throw new Error("generic");
 
-        toast.success(tree("memberAddedToast", { name: trimmedName }));
+        toast.success(canDirectAdd ? tree("memberAddedToast", { name: trimmedName }) : t("draftSubmitted", { name: trimmedName }));
         setName("");
         setGender("unspecified");
         setBirthYear("");
@@ -203,7 +204,7 @@ export function AddMemberDialog({
           <DialogDescription>
             {targetPerson && canDirectAdd && relation !== "none"
               ? tree("quickAddSubtitle", { relation: tree(`quickRelations.${relation}`), name: targetPerson.name })
-              : t("draftHint")}
+              : addHint}
           </DialogDescription>
         </DialogHeader>
 
@@ -297,7 +298,7 @@ export function AddMemberDialog({
               <Input
                 id="add-birth-year"
                 type="number"
-                min={1850}
+                min={1000}
                 max={maxYear}
                 placeholder="1975"
                 value={birthYear}
@@ -320,7 +321,7 @@ export function AddMemberDialog({
               <Input
                 id="add-death-year"
                 type="number"
-                min={1850}
+                min={1000}
                 max={maxYear}
                 placeholder="2022"
                 value={deathYear}
@@ -348,7 +349,7 @@ export function AddMemberDialog({
               {t("cancel")}
             </Button>
             <Button type="submit" disabled={pending || !name.trim() || (duplicate && !distinct)} className="rounded-xl">
-              {t("save")}
+              {t(canDirectAdd ? "save" : "saveDraft")}
             </Button>
           </div>
         </form>
