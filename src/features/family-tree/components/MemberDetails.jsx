@@ -1,14 +1,15 @@
 ﻿import Image from "next/image";
-import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowRight, BookHeart, ChevronRight, Compass, GitBranch, Link2, Pencil, Sparkles, UserPlus, UserRound } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { ArrowRight, Compass, Sparkles, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 import { getGenerationTheme, getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
-import { findKinship } from "@/features/family-tree/utils/relationshipCalculator";
+import { useFamilyTreeKinship } from "@/features/family-tree/hooks/useFamilyTreeWorkspace";
+import { MemberDetailsActions } from "@/features/family-tree/components/MemberDetailsActions";
+import { MemberDetailsFacts } from "@/features/family-tree/components/MemberDetailsFacts";
+import { MemberDetailsConnections } from "@/features/family-tree/components/MemberDetailsConnections";
 
 export function MemberDetails({
   memberId,
@@ -31,7 +32,6 @@ export function MemberDetails({
   const workspace = useTranslations("FamilyWorkspace");
   const detailsText = useTranslations("RealFamilyTree");
   const format = useFormatter();
-  const [compareFromOverride, setCompareFromOverride] = useState(null);
 
   const member = members.find((item) => item.id === memberId);
   const sortedGenerations = [...new Set(members.map((item) => item.generation))].sort((a, b) => a - b);
@@ -79,20 +79,14 @@ export function MemberDetails({
   const hasProfileRoute =
     member && (showProfileLink || FAMILY_MEMBERS.some((person) => person.id === member.id && person.name === member.name));
 
-  const fallbackCompareId = selfId || members.find((m) => m.id !== member?.id)?.id || member?.id || "";
-  const compareFromId =
-    compareFromOverride && members.some((m) => m.id === compareFromOverride) ? compareFromOverride : fallbackCompareId;
-  const kinship = member && compareFromId ? findKinship(compareFromId, member.id, members) : null;
+  const { compareFromId, setCompareFromOverride, kinship, isPathHighlighted } =
+    useFamilyTreeKinship(member, members, selfId, highlightedPathIds);
   const kinshipRoleLabel =
     kinship?.roleKey && t.has(`roles.${kinship.roleKey}`) ? t(`roles.${kinship.roleKey}`) : t("roles.relative");
   const kinshipLineageLabel =
     kinship?.lineage && t.has(`kinshipLineages.${kinship.lineage}`)
       ? t(`kinshipLineages.${kinship.lineage}`)
       : t("kinshipLineages.extended");
-  const isPathHighlighted =
-    Boolean(kinship?.pathIds?.length > 1) &&
-    highlightedPathIds.length === kinship.pathIds.length &&
-    kinship.pathIds.every((id, idx) => highlightedPathIds[idx] === id);
 
   return (
     <Card className="min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-xs">
@@ -108,7 +102,7 @@ export function MemberDetails({
             <div className="flex items-center gap-3.5">
               <div className={`relative size-14 shrink-0 overflow-hidden rounded-2xl ring-2 shadow-xs ${theme.ring}`}>
                 {portrait ? (
-                  <Image src={portrait} alt={member.name} fill sizes="56px" className="object-cover" />
+                  <Image src={portrait} alt={member.name} fill sizes="56px" className="object-cover" unoptimized={portrait.startsWith("data:") || portrait.startsWith("/api/")} />
                 ) : (
                   <span className={`flex size-full items-center justify-center text-base font-bold ${theme.avatarBg}`}>
                     {member.initials}
@@ -134,43 +128,18 @@ export function MemberDetails({
           </div>
 
           <CardContent className="space-y-4 p-5">
-            {/* Primary & Secondary Action Buttons */}
-            <div className="space-y-2">
-              <Button type="button" onClick={onManageRelationships} className="w-full gap-1.5 rounded-xl">
-                <Link2 aria-hidden="true" className="size-4" />
-                {workspace("manageRelationships")}
-              </Button>
-              <div className={`grid gap-2 ${canEdit && hasProfileRoute ? "grid-cols-2" : "grid-cols-1"}`}>
-                {canEdit && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => onEdit(member)} className="h-9 gap-1.5 rounded-xl text-xs">
-                    <Pencil aria-hidden="true" className="size-3.5" />
-                    {t("editMember")}
-                  </Button>
-                )}
-                {hasProfileRoute && (
-                  <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs">
-                    <Link href={`/profile?member=${member.id}`}>
-                      <UserRound aria-hidden="true" className="size-3.5" />
-                      {t("viewProfile")}
-                    </Link>
-                  </Button>
-                )}
-              </div>
-              {descendantCount > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={onToggleDescendants} className="h-8 w-full gap-1.5 rounded-xl text-xs text-muted-foreground hover:text-foreground">
-                  <GitBranch aria-hidden="true" className="size-3.5" />
-                  {workspace(descendantsCollapsed ? "expandDescendants" : "collapseDescendants", { count: descendantCount })}
-                </Button>
-              )}
-              {member.deathYear && (
-                <Button asChild variant="outline" size="sm" className="h-8 w-full gap-1.5 rounded-xl border-fuchsia-200 bg-fuchsia-50/50 text-xs text-fuchsia-700 hover:bg-fuchsia-100/60">
-                  <Link href="/memorial">
-                    <BookHeart aria-hidden="true" className="size-3.5" />
-                    {t("viewMemorial")}
-                  </Link>
-                </Button>
-              )}
-            </div>
+            <MemberDetailsActions
+              member={member}
+              t={t}
+              workspace={workspace}
+              onManageRelationships={onManageRelationships}
+              canEdit={canEdit}
+              hasProfileRoute={hasProfileRoute}
+              onEdit={onEdit}
+              descendantCount={descendantCount}
+              onToggleDescendants={onToggleDescendants}
+              descendantsCollapsed={descendantsCollapsed}
+            />
 
             {/* Smart South Asian / Bengali Relationship Calculator */}
             {members.length > 1 && kinship && (
@@ -302,116 +271,15 @@ export function MemberDetails({
               </div>
             )}
 
-            {/* Metadata Grid */}
-            <dl className="grid grid-cols-2 gap-2.5 rounded-xl bg-secondary-surface/65 p-3 text-xs">
-              {member.uid && (
-                <div className="col-span-2 flex items-center justify-between gap-2">
-                  <dt className="text-muted-foreground">{t("uidLabel")}</dt>
-                  <dd lang="en" className="font-mono text-[11px] font-semibold text-foreground">
-                    {member.uid}
-                  </dd>
-                </div>
-              )}
-              {member.birthYear && (
-                <div>
-                  <dt className="text-muted-foreground">{detailsText("birthYear")}</dt>
-                  <dd className="mt-0.5 font-semibold text-foreground">
-                    {format.number(member.birthYear, { useGrouping: false })}
-                  </dd>
-                </div>
-              )}
-              {member.deathYear && (
-                <div>
-                  <dt className="text-muted-foreground">{detailsText("deathYear")}</dt>
-                  <dd className="mt-0.5 font-semibold text-foreground">
-                    {format.number(member.deathYear, { useGrouping: false })}
-                  </dd>
-                </div>
-              )}
-              {member.visibility === "RESTRICTED" && (
-                <div className="col-span-2">
-                  <dt className="text-muted-foreground">{detailsText("visibility")}</dt>
-                  <dd className="mt-0.5 font-medium text-foreground">{detailsText("visibilityRestricted")}</dd>
-                </div>
-              )}
-            </dl>
+            <MemberDetailsFacts member={member} t={t} detailsText={detailsText} format={format} />
 
-            {member.biography && (
-              <div className="space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {detailsText("biography")}
-                </p>
-                <p
-                  lang={/[\u0980-\u09ff]/.test(member.biography) ? "bn" : "en"}
-                  className="whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground/90"
-                >
-                  {member.biography}
-                </p>
-              </div>
-            )}
-
-            {/* Clickable Confirmed Connections */}
-            <div className="space-y-2 border-t border-border/70 pt-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {workspace("confirmedConnections")}
-                </h3>
-                <span className="rounded-full bg-secondary-surface px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                  {format.number(connections.length)}
-                </span>
-              </div>
-              {connections.length ? (
-                <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
-                  {connections.map(({ id, label }, index) => {
-                    const person = members.find((item) => item.id === id);
-                    if (!person) return null;
-                    const personPortrait = getMemberPortrait(person.id);
-                    const inner = (
-                      <>
-                        <span className="relative size-7 shrink-0 overflow-hidden rounded-full bg-primary-soft text-[10px] font-bold text-primary">
-                          {personPortrait ? (
-                            <Image src={personPortrait} alt={person.name} fill sizes="28px" className="object-cover" />
-                          ) : (
-                            <span className="flex size-full items-center justify-center">{person.initials}</span>
-                          )}
-                        </span>
-                        <span className="min-w-0 flex-1 text-left">
-                          <span lang={person.lang} className="block truncate text-xs font-semibold text-foreground">
-                            {person.name}
-                          </span>
-                          <span className="block truncate text-[11px] text-muted-foreground">{label}</span>
-                        </span>
-                        {onSelectMember && (
-                          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground/70" />
-                        )}
-                      </>
-                    );
-
-                    return (
-                      <li key={`${id}-${index}`}>
-                        {onSelectMember ? (
-                          <button
-                            type="button"
-                            onClick={() => onSelectMember(person.id)}
-                            className="flex w-full items-center gap-2.5 rounded-xl border border-transparent bg-secondary-surface/65 px-2.5 py-2 transition-colors hover:border-border hover:bg-secondary-surface focus-visible:outline-2 focus-visible:outline-ring"
-                          >
-                            {inner}
-                          </button>
-                        ) : (
-                          <div className="flex items-center gap-2.5 rounded-xl bg-secondary-surface/65 px-2.5 py-2">
-                            {inner}
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="rounded-xl bg-secondary-surface/50 px-3 py-2.5 text-xs text-muted-foreground">
-                  {workspace("noConnections")}
-                </p>
-              )}
-            </div>
+            <MemberDetailsConnections
+              workspace={workspace}
+              format={format}
+              connections={connections}
+              members={members}
+              onSelectMember={onSelectMember}
+            />
           </CardContent>
         </>
       ) : (

@@ -69,7 +69,7 @@ export function MemberList({ members, selectedId, selfId = null, onSelect }) {
                 >
                   <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-primary-soft text-xs font-bold text-primary ring-2 ring-border/70">
                     {portrait ? (
-                      <Image src={portrait} alt={member.name} fill sizes="44px" className="object-cover" />
+                      <Image src={portrait} alt={member.name} fill sizes="44px" className="object-cover" unoptimized={portrait.startsWith("data:") || portrait.startsWith("/api/")} />
                     ) : (
                       <span className="flex size-full items-center justify-center">{member.initials}</span>
                     )}

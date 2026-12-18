@@ -1624,6 +1624,12 @@
     "nameRequired": "Enter a name.",
     "saveMember": "Save changes",
     "roles": {
+      "stepMother": "Stepmother",
+      "stepFather": "Stepfather",
+      "stepParent": "Step-parent",
+      "stepDaughter": "Stepdaughter",
+      "stepSon": "Stepson",
+      "stepChild": "Stepchild",
       "self": "You",
       "grandmother": "Grandmother",
       "grandfather": "Grandfather",
@@ -2937,6 +2943,7 @@
       "used": "Used",
       "confirmed": "Confirmed",
       "accepted": "Accepted",
+      "expired": "Expired",
       "unknown": "Unknown"
     },
     "errors": {
@@ -2978,6 +2985,8 @@
       "ancestors": "Selected person's ancestors",
       "descendants": "Selected person's descendants"
     },
+    "branchNoDescendants": "{name} has no descendants yet — select a parent or grandparent to see descendants.",
+    "branchNoAncestors": "{name} is at the top generation (no recorded ancestors).",
     "centerOnMe": "Center on me",
     "showingPeople": "Showing {visible} of {total}",
     "personDetails": "Person details",
@@ -3026,6 +3035,7 @@
     "leave": "Leave this space",
     "invites": "Invitations",
     "inviteNote": "Codes are for this fictional demo. A code is bound to one recipient and expires after 48 hours.",
+    "inviteNoteDb": "Each invitation is tied to a recipient account and expires after 7 days.",
     "recipient": "Recipient",
     "generateInvite": "Generate invitation code",
     "expires": "Expires {date}",

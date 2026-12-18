@@ -54,8 +54,11 @@ export function exportSpaceToGedcom(space) {
   }
 
   for (const [childId, parentList] of childParents.entries()) {
-    const fam = getOrCreateFam(parentList[0], parentList[1]);
-    fam.children.add(childId);
+    const [firstParent, secondParent, ...additionalParents] = parentList;
+    getOrCreateFam(firstParent, secondParent).children.add(childId);
+    for (const parentId of additionalParents) {
+      getOrCreateFam(parentId, null).children.add(childId);
+    }
   }
 
   // Track FAMS and FAMC per individual

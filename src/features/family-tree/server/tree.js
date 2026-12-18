@@ -12,10 +12,18 @@ const TO_DB_TYPE = {
 };
 const FROM_DB_TYPE = Object.fromEntries(Object.entries(TO_DB_TYPE).map(([key, value]) => [value, key]));
 
-function safePerson(person) {
+function safePerson(person, viewerId) {
+  const canSeeAvatar = person.status === "PUBLISHED" &&
+    (person.linkedUserId === viewerId || person.linkedUser?.profile?.visibleToFamily);
+  const avatar = canSeeAvatar && person.linkedUser?.profileImages?.find((item) => String(item.kind).toLowerCase() === "avatar");
+  const customPhoto = canSeeAvatar
+    ? person.linkedUser?.image ||
+      (avatar ? `/api/profile/images/avatar?personId=${encodeURIComponent(person.id)}&v=${avatar.updatedAt.getTime()}` : null)
+    : null;
   return { id: person.id, uid: person.uid || "", name: person.name, gender: person.gender || undefined, lang: person.lang,
     accountId: person.linkedUserId, linked: Boolean(person.linkedUserId), draft: person.status === "DRAFT", revision: person.revision,
-    birthYear: person.birthYear, deathYear: person.deathYear, biography: person.biography, visibility: person.visibility };
+    birthYear: person.birthYear, deathYear: person.deathYear, biography: person.biography, visibility: person.visibility,
+    customPhoto };
 }
 
 function safeEdge(edge) {
@@ -27,10 +35,13 @@ function visiblePersonWhere(userId, canReview) {
 }
 
 function publicPerson(person, userId, canReview) {
-  return { ...safePerson(person), accountId: canReview || person.linkedUserId === userId ? person.linkedUserId : null };
+  return { ...safePerson(person, userId), accountId: canReview || person.linkedUserId === userId ? person.linkedUserId : null };
 }
 
-const PERSON_SELECT = { id: true, uid: true, name: true, gender: true, lang: true, status: true, revision: true, linkedUserId: true, birthYear: true, deathYear: true, biography: true, visibility: true };
+const PERSON_SELECT = { id: true, uid: true, name: true, gender: true, lang: true, status: true, revision: true,
+  linkedUserId: true, birthYear: true, deathYear: true, biography: true, visibility: true,
+  linkedUser: { select: { image: true, profile: { select: { visibleToFamily: true } },
+    profileImages: { select: { kind: true, updatedAt: true } } } } };
 const EDGE_SELECT = { id: true, fromPersonId: true, toPersonId: true, type: true };
 
 async function graphForValidation(db, spaceId) {
@@ -162,7 +173,10 @@ export async function getFamilyBranch(userId, spaceId, focusId, direction) {
 
 export async function addPerson(userId, spaceId, input) {
   const name = typeof input?.name === "string" ? input.name.trim() : "";
-  if (!name || name.length > 120) throw new FamilyAccessError("invalidInput");
+  const gender = input?.gender;
+  if (!name || name.length > 120 ||
+    (gender !== undefined && gender !== null && gender !== "male" && gender !== "female"))
+    throw new FamilyAccessError("invalidInput");
   const lang = input?.lang === "bn" ? "bn" : "en";
   let details;
   try { details = parsePersonDetails(input || {}); }
@@ -171,16 +185,19 @@ export async function addPerson(userId, spaceId, input) {
   return db.$transaction(async (tx) => {
     const membership = await assertSpaceAccess(tx, spaceId, userId);
     if (details.visibility === "RESTRICTED" && !["OWNER", "ADMIN"].includes(membership.role)) throw new FamilyAccessError("forbidden", 403);
-    const person = await tx.person.create({ data: { spaceId, name, lang, status: "DRAFT", createdById: userId, ...details } });
+    const person = await tx.person.create({ data: { spaceId, name, lang, status: "DRAFT", createdById: userId, ...details, ...(gender === undefined ? {} : { gender }) } });
     await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "personDrafted", detail: { personId: person.id } } });
-    return safePerson(person);
+    return safePerson(person, userId);
   });
 }
 
 export async function renamePerson(userId, spaceId, personId, input) {
   const name = typeof input?.name === "string" ? input.name.trim() : "";
   const revision = input?.revision;
-  if (!name || name.length > 120 || !Number.isSafeInteger(revision) || revision < 0) throw new FamilyAccessError("invalidInput");
+  const gender = input?.gender;
+  if (!name || name.length > 120 || !Number.isSafeInteger(revision) || revision < 0 ||
+    (gender !== undefined && gender !== null && gender !== "male" && gender !== "female"))
+    throw new FamilyAccessError("invalidInput");
   const db = getPrisma();
   return db.$transaction(async (tx) => {
     const membership = await assertSpaceAccess(tx, spaceId, userId);
@@ -195,12 +212,13 @@ export async function renamePerson(userId, spaceId, personId, input) {
       details.deathYear !== person.deathYear || details.visibility !== person.visibility;
     const becameRestricted = person.visibility !== "RESTRICTED" && details.visibility === "RESTRICTED";
     const changed = await tx.person.updateMany({ where: { id: personId, spaceId, revision }, data: {
-      name, lang: /[\u0980-\u09ff]/.test(name) ? "bn" : "en", ...details, revision: { increment: 1 },
+      name, lang: /[\u0980-\u09ff]/.test(name) ? "bn" : "en", ...details,
+      ...(gender === undefined ? {} : { gender }), revision: { increment: 1 },
     } });
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
     const closed = await closePendingPersonReviews(tx, spaceId, personId, { claims: identityChanged, proposals: becameRestricted });
     await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "personEdited", detail: { personId, ...closed } } });
-    return safePerson(await tx.person.findUnique({ where: { id: personId } }));
+    return safePerson(await tx.person.findUnique({ where: { id: personId }, select: PERSON_SELECT }), userId);
   }, { isolationLevel: "Serializable" });
 }
 

@@ -9,7 +9,11 @@ const initial = createDemoWorkspace();
 const serverSnapshot = JSON.stringify({ state: initial, storage: "saved" });
 let snapshot = serverSnapshot;
 let observedRaw;
+let sessionSpaces = [];
 const listeners = new Set();
+
+const localSpaces = (spaces) => spaces.filter((space) => !space.isDbSpace);
+const withSessionSpaces = (state) => ({ ...state, spaces: [...localSpaces(state.spaces), ...sessionSpaces] });
 
 function valid(state) {
   return state?.version === 2 && Number.isInteger(state.revision) && Array.isArray(state.spaces) && state.spaces.every((space) =>
@@ -39,12 +43,20 @@ function getSnapshot() {
   observedRaw = raw;
   try {
     if (raw) {
-      const state = JSON.parse(raw);
-      if (!valid(state)) throw new Error("invalid");
-      snapshot = JSON.stringify({ state, storage: "saved" });
+      const parsed = JSON.parse(raw);
+      const spaces = parsed.spaces.filter((space) => !space.isDbSpace);
+      const activeSpaceId = spaces.some((space) => space.id === parsed.activeSpaceId) ? parsed.activeSpaceId : null;
+      const localState = { ...parsed, activeSpaceId, spaces };
+      if (!valid(localState)) throw new Error("invalid");
+      if (spaces.length !== parsed.spaces.length || activeSpaceId !== parsed.activeSpaceId) {
+        observedRaw = JSON.stringify(localState);
+        window.localStorage.setItem(WORKSPACE_KEY, observedRaw);
+      }
+      snapshot = JSON.stringify({ state: withSessionSpaces(localState), storage: "saved" });
     } else {
       let state = createDemoWorkspace();
       if (legacy) state = migrateLegacy(JSON.parse(legacy), state, DEMO_ACCOUNT_ID);
+      state = withSessionSpaces(state);
       snapshot = JSON.stringify({ state, storage: "saved" });
     }
   } catch {
@@ -66,11 +78,28 @@ export function updateWorkspace(updater) {
   if (current.storage === "corrupt") throw new Error("storageCorrupt");
   const next = { ...updater(structuredClone(current.state)), revision: current.state.revision + 1 };
   if (!valid(next)) throw new Error("invalidData");
-  const raw = JSON.stringify(next);
+  sessionSpaces = next.spaces.filter((space) => space.isDbSpace);
+  const persistedSpaces = localSpaces(next.spaces);
+  const persistedActiveSpaceId = persistedSpaces.some((space) => space.id === next.activeSpaceId) ? next.activeSpaceId : null;
+  const raw = JSON.stringify({ ...next, activeSpaceId: persistedActiveSpaceId, spaces: persistedSpaces });
   let storage = "saved";
   try { window.localStorage.setItem(WORKSPACE_KEY, raw); observedRaw = raw; }
   catch { storage = "unavailable"; }
   snapshot = JSON.stringify({ state: next, storage });
+  for (const listener of listeners) listener();
+}
+
+export function replaceSessionFamilySpaces(spaces) {
+  const current = JSON.parse(getSnapshot());
+  sessionSpaces = spaces.filter((space) => space.isDbSpace);
+  const allSpaces = [...localSpaces(current.state.spaces), ...sessionSpaces];
+  const activeSpaceId = allSpaces.some((space) => space.id === current.state.activeSpaceId)
+    ? current.state.activeSpaceId
+    : allSpaces[0]?.id || null;
+  snapshot = JSON.stringify({
+    ...current,
+    state: { ...current.state, activeSpaceId, spaces: allSpaces },
+  });
   for (const listener of listeners) listener();
 }
 
@@ -93,6 +122,7 @@ export function resetCorruptWorkspace() {
   const current = JSON.parse(getSnapshot());
   if (current.storage !== "corrupt") throw new Error("invalidTransition");
   const state = createDemoWorkspace();
+  sessionSpaces = [];
   const raw = JSON.stringify(state);
   window.localStorage.setItem(WORKSPACE_KEY, raw);
   observedRaw = raw;

@@ -18,16 +18,23 @@ export async function GET(_request, context) {
   return protectedJson(async (userId) => {
     const { spaceId } = await context.params;
     const db = getPrisma();
-    await assertSpaceAccess(db, spaceId, userId);
+    const membership = await assertSpaceAccess(db, spaceId, userId);
+    const canReview = ["OWNER", "ADMIN"].includes(membership.role);
+    const visiblePeople = canReview
+      ? { status: "PUBLISHED" }
+      : { status: "PUBLISHED", OR: [{ visibility: "FAMILY" }, { linkedUserId: userId }] };
 
     const space = await db.familySpace.findUnique({
       where: { id: spaceId },
       include: {
-        persons: { where: { status: "PUBLISHED" }, orderBy: { createdAt: "asc" } },
-        relationships: true,
+        persons: { where: visiblePeople, orderBy: { createdAt: "asc" } },
       },
     });
     if (!space) throw new HttpError("notFound", 404);
+    const personIds = space.persons.map((person) => person.id);
+    const relationships = personIds.length ? await db.relationship.findMany({ where: {
+      spaceId, fromPersonId: { in: personIds }, toPersonId: { in: personIds },
+    } }) : [];
 
     const gedcom = exportSpaceToGedcom({
       name: space.name,
@@ -41,7 +48,7 @@ export async function GET(_request, context) {
         biography: p.biography || undefined,
         draft: false,
       })),
-      relationships: space.relationships.map((r) => ({
+      relationships: relationships.map((r) => ({
         id: r.id,
         from: r.fromPersonId,
         to: r.toPersonId,

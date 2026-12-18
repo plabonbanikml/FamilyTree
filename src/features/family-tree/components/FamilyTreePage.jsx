@@ -1,10 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Download, ListChecks, Search, Settings2, Upload, UsersRound } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,16 +12,10 @@ import {
   FamilyAccessPanel,
   FamilyInvitationPanel,
   FamilyStorageRecovery,
-  activeSpaces,
-  useFamilyWorkspace,
-  updateActiveSpace,
-  updateWorkspace,
 } from "@/features/family-management/client";
 import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
-import { projectMembers, editPerson } from "@/features/family-tree/domain/relationships";
-import { visibleBranchIds, visibleTreeIds, hiddenDescendantCount } from "@/features/family-tree/domain/branches";
 import { getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
-import { exportSpaceToGedcom, parseGedcomToSpace } from "@/features/family-tree/utils/gedcom";
+import { useFamilyTreeWorkspace, useFamilyTreeSpace } from "@/features/family-tree/hooks/useFamilyTreeWorkspace";
 import { TreeCanvas } from "@/features/family-tree/components/TreeCanvas";
 import { MemberList } from "@/features/family-tree/components/MemberList";
 import { MemberDetails } from "@/features/family-tree/components/MemberDetails";
@@ -33,137 +25,11 @@ import { RelationshipPanel } from "@/features/family-tree/components/Relationshi
 import { PersonReviewPanel } from "@/features/family-tree/components/PersonReviewPanel";
 
 export function FamilyTreePage() {
-  const t = useTranslations("FamilyWorkspace");
-  const tree = useTranslations("FamilyTree");
-  const { state, storage } = useFamilyWorkspace();
-  const [notice, setNotice] = useState(null);
-  const [spacesDrawerOpen, setSpacesDrawerOpen] = useState(false);
-
-  // Sync real authenticated MariaDB family spaces into the workspace while keeping the exact UI intact.
-  useEffect(() => {
-    let active = true;
-    fetch("/api/family-spaces")
-      .then((res) => (res.ok ? res.json() : null))
-      .then(async (list) => {
-        if (!active || !Array.isArray(list) || !list.length) return;
-        const details = await Promise.all(
-          list.map((sp) =>
-            fetch(`/api/family-spaces/${sp.id}`)
-              .then((r) => (r.ok ? r.json() : null))
-              .catch(() => null),
-          ),
-        );
-        const dbSpaces = details
-          .filter((d) => d && d.id && Array.isArray(d.persons))
-          .map((d) => ({
-            id: d.id,
-            name: d.name,
-            lang: d.lang || "en",
-            graphRevision: Number.isInteger(d.graphRevision) ? d.graphRevision : 0,
-            isDbSpace: true,
-            myLinkedPersonId: d.myLinkedPersonId || null,
-            persons: d.persons.map((p) => ({
-              ...p,
-              revision: Number.isInteger(p.revision) ? p.revision : 0,
-              accountId: p.id === d.myLinkedPersonId ? DEMO_ACCOUNT_ID : p.accountId || undefined,
-            })),
-            relationships: Array.isArray(d.relationships) ? d.relationships : [],
-            proposals: [],
-            memberships: [{ accountId: DEMO_ACCOUNT_ID, status: "active", role: "owner" }],
-            invites: [],
-            audit: [],
-            claims: [],
-          }));
-        if (!active || !dbSpaces.length) return;
-        const dbIds = new Set(dbSpaces.map((s) => s.id));
-        updateWorkspace((current) => ({
-          ...current,
-          activeSpaceId: dbIds.has(current.activeSpaceId) ? current.activeSpaceId : dbSpaces[0].id,
-          spaces: [...dbSpaces, ...current.spaces.filter((s) => !dbIds.has(s.id))],
-        }));
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
-
-  const available = activeSpaces(state, DEMO_ACCOUNT_ID);
-  // Always surface populated sample trees alongside any active spaces so the
-  // interactive tree canvas never loads as an empty or lonely single-node screen.
-  const displaySpaces = useMemo(() => {
-    const map = new Map();
-    for (const item of state.spaces) map.set(item.id, item);
-    for (const item of available) map.set(item.id, item);
-    return [...map.values()];
-  }, [available, state.spaces]);
-
-  const preferredSpace = useMemo(() => {
-    const active = displaySpaces.find((item) => item.id === state.activeSpaceId);
-    if (active && active.persons.length > 1) return active;
-    return displaySpaces.find((item) => item.persons.length > 1) || active || displaySpaces[0] || null;
-  }, [displaySpaces, state.activeSpaceId]);
-
-  function onAction(action) {
-    try {
-      action();
-      setNotice(null);
-      return true;
-    } catch (error) {
-      const message = t.has(`errors.${error.message}`) ? t(`errors.${error.message}`) : t("errors.generic");
-      setNotice(message);
-      toast.error(message);
-      return false;
-    }
-  }
-
-  function handleExportGedcom() {
-    if (!preferredSpace) return;
-    const content = exportSpaceToGedcom(preferredSpace);
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const slug = String(preferredSpace.name || "family-tree")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${slug || "family-tree"}.ged`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    const count = preferredSpace.persons.filter((p) => !p.draft).length;
-    toast.success(tree("gedcomExportedToast", { name: preferredSpace.name, count }));
-  }
-
-  function handleImportGedcom(event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const importedSpace = parseGedcomToSpace(String(reader.result || ""), file.name, DEMO_ACCOUNT_ID);
-        onAction(() =>
-          updateWorkspace((current) => ({
-            ...current,
-            activeSpaceId: importedSpace.id,
-            spaces: [...current.spaces, importedSpace],
-          })),
-        );
-        toast.success(
-          tree("gedcomImportedToast", {
-            name: importedSpace.name,
-            count: importedSpace.persons.length,
-            links: importedSpace.relationships.length,
-          }),
-        );
-        setSpacesDrawerOpen(false);
-      } catch {
-        toast.error(tree("gedcomInvalidError"));
-      }
-    };
-    reader.readAsText(file);
-  }
+  const {
+    t, tree, state, storage, notice, spacesDrawerOpen, setSpacesDrawerOpen,
+    displaySpaces, preferredSpace, sessionUserId, sessionUserName, reloadDbSpaces, onAction, switchSpace, openSpaces,
+    handleExportGedcom, handleImportGedcom,
+  } = useFamilyTreeWorkspace();
 
   return (
     <main id="main-content" className="min-w-0 space-y-4">
@@ -179,16 +45,17 @@ export function FamilyTreePage() {
         <SpaceTree
           key={preferredSpace.id}
           space={preferredSpace}
+          sessionUserId={sessionUserId}
           spaces={displaySpaces}
-          onSwitchSpace={(id) => onAction(() => updateWorkspace((current) => ({ ...current, activeSpaceId: id })))}
-          onOpenSpaces={() => setSpacesDrawerOpen(true)}
+          onSwitchSpace={switchSpace}
+          onOpenSpaces={openSpaces}
           onAction={onAction}
         />
       ) : (
         <div className="rounded-2xl border border-dashed bg-surface p-10 text-center">
           <h2 className="text-section font-semibold">{t("emptyTitle")}</h2>
           <p className="mt-2 text-muted-foreground">{t("emptyDescription")}</p>
-          <Button type="button" className="mt-4" onClick={() => setSpacesDrawerOpen(true)}>
+          <Button type="button" className="mt-4" onClick={openSpaces}>
             {t("manageSpaces")}
           </Button>
         </div>
@@ -201,7 +68,15 @@ export function FamilyTreePage() {
             <SheetTitle>{t("manageSpaces")}</SheetTitle>
             <SheetDescription>{tree("metaDescription")}</SheetDescription>
           </SheetHeader>
-          <FamilyAccessPanel state={state} space={preferredSpace} onAction={onAction} showSwitcher={false} />
+          <FamilyAccessPanel
+            state={state}
+            space={preferredSpace}
+            onAction={onAction}
+            showSwitcher={false}
+            sessionUserId={sessionUserId}
+            sessionUserName={sessionUserName}
+            onReloadSpaces={reloadDbSpaces}
+          />
 
           {/* GEDCOM 5.5.1 (.ged) Import / Export Card */}
           <div className="mt-4 space-y-3 rounded-xl border border-border/80 bg-secondary-surface/40 p-4">
@@ -239,80 +114,25 @@ export function FamilyTreePage() {
   );
 }
 
-function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
+function SpaceTree({ space, sessionUserId, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
   const t = useTranslations("FamilyWorkspace");
   const tree = useTranslations("FamilyTree");
   const format = useFormatter();
 
-  const members = useMemo(() => projectMembers(space), [space]);
-  const selfId = members.find((person) => person.accountId === DEMO_ACCOUNT_ID)?.id;
-  const [selectedId, setSelectedId] = useState(selfId || members[0]?.id);
-  const [editingMember, setEditingMember] = useState(null);
-  const [quickAddState, setQuickAddState] = useState({ open: false, target: null, relation: "none" });
-  const [view, setView] = useState("tree");
-  const [focusId, setFocusId] = useState(null);
-  const [branch, setBranch] = useState("all");
-  const [collapsedIds, setCollapsedIds] = useState(() => new Set());
-  const [query, setQuery] = useState("");
-  const [highlightedPathIds, setHighlightedPathIds] = useState([]);
-  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
-  const [manageTab, setManageTab] = useState("relationships");
-
-  const selected = members.find((person) => person.id === selectedId) || members[0];
-  const visibleIds = useMemo(
-    () => visibleTreeIds(space, selected?.id, branch, collapsedIds),
-    [space, selected?.id, branch, collapsedIds],
-  );
-  const visibleMembers = useMemo(
-    () => members.filter((person) => visibleIds.has(person.id)),
-    [members, visibleIds],
-  );
-  const hiddenCounts = useMemo(
-    () => new Map(visibleMembers.map((person) => [person.id, hiddenDescendantCount(space, person.id, collapsedIds)])),
-    [visibleMembers, space, collapsedIds],
-  );
-  const descendantCount = selected ? visibleBranchIds(space, selected.id, "descendants").size - 1 : 0;
-  const results = query.trim()
-    ? members
-        .filter((person) => `${person.name} ${person.uid}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-        .slice(0, 8)
-    : [];
-  const pendingRelationships = space.proposals.filter((item) => item.status === "pending").length;
-  const pendingPeople =
-    space.persons.filter((person) => person.draft).length +
-    space.claims.filter((item) => item.status === "pending").length;
-  const pendingTotal = pendingRelationships + pendingPeople;
-
-  function selectPerson(id, showDetails = true, center = false) {
-    setCollapsedIds(
-      (current) =>
-        new Set([...current].filter((rootId) => !visibleBranchIds(space, rootId, "descendants").has(id) || rootId === id)),
-    );
-    setSelectedId(id);
-    setFocusId(center ? id : null);
-    setBranch("all");
-    setHighlightedPathIds([]);
-    setView((current) => (current === "list" ? "list" : "tree"));
-    setQuery("");
-    setMobileDetailsOpen(showDetails && window.matchMedia("(max-width: 1023px)").matches);
-  }
-
-  function toggleDescendants() {
-    setCollapsedIds((current) => {
-      const next = new Set(current);
-      if (next.has(selected.id)) next.delete(selected.id);
-      else next.add(selected.id);
-      return next;
-    });
-    setMobileDetailsOpen(false);
-  }
-
-  function openRelationships() {
-    setManageTab("relationships");
-    setView("manage");
-    setMobileDetailsOpen(false);
-    requestAnimationFrame(() => document.getElementById("family-manage-tab")?.focus());
-  }
+  const {
+    members, selfId, selected, visibleMembers, hiddenCounts, descendantCount, results,
+    pendingRelationships, pendingPeople, pendingTotal,
+    editingMember, setEditingMember, quickAddState, setQuickAddState,
+    view, setView, focusId, branch, collapsedIds, query, setQuery,
+    highlightedPathIds, setHighlightedPathIds, mobileDetailsOpen, setMobileDetailsOpen,
+    manageTab, setManageTab, selectPerson, selectBranch, toggleDescendants,
+    openRelationships, openQuickAdd, openMobileQuickAdd, editMobileMember,
+    highlightMobilePath, handleAddedPerson, refreshDbSpace, saveMember,
+  } = useFamilyTreeSpace(space, onAction);
+  const isOwner = space.isDbSpace ? space.role === "OWNER" : space.ownerId === DEMO_ACCOUNT_ID;
+  const canManageTree = !space.isDbSpace || ["OWNER", "ADMIN"].includes(space.role);
+  const canEditSelected = canManageTree || Boolean(selected && selected.id === selfId);
+  const showProfileLink = Boolean(selected && (selected.id === selfId || selected.linked));
 
   const canvasTopOverlay = (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-white/92 p-1.5 shadow-sm backdrop-blur-md">
@@ -335,7 +155,7 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
           >
             {results.length ? (
               results.map((person) => {
-                const portrait = getMemberPortrait(person.id);
+                const portrait = getMemberPortrait(person.id, person.customPhoto);
                 return (
                   <button
                     key={person.id}
@@ -345,7 +165,7 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
                   >
                     <span className="relative size-7 shrink-0 overflow-hidden rounded-full bg-primary-soft text-[11px] font-bold text-primary">
                       {portrait ? (
-                        <Image src={portrait} alt={person.name} fill sizes="28px" className="object-cover" />
+                        <Image src={portrait} alt={person.name} fill sizes="28px" className="object-cover" unoptimized={portrait.startsWith("data:") || portrait.startsWith("/api/")} />
                       ) : (
                         <span className="flex size-full items-center justify-center">{person.initials}</span>
                       )}
@@ -382,19 +202,7 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
               key={value}
               type="button"
               aria-pressed={active}
-              onClick={() => {
-                setBranch(value);
-                if (value !== "all" && selected) {
-                  const count = visibleBranchIds(space, selected.id, value).size;
-                  if (count <= 1) {
-                    toast.info(
-                      value === "descendants"
-                        ? `${selected.name} has no descendants yet — select a parent or grandparent to see descendants.`
-                        : `${selected.name} is at the top generation (no recorded ancestors).`,
-                    );
-                  }
-                }
-              }}
+              onClick={() => selectBranch(value)}
               className={`min-h-7 shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold leading-tight transition-colors ${
                 active
                   ? "bg-primary text-primary-foreground shadow-2xs"
@@ -483,7 +291,7 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
               space={space}
               onAction={onAction}
               targetPerson={selected}
-              onAdded={(newId) => selectPerson(newId, true, true)}
+              onAdded={handleAddedPerson}
             />
           </div>
         </div>
@@ -514,7 +322,7 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-primary-soft ring-2 ring-primary/25">
                         {selectedPortrait ? (
-                          <Image src={selectedPortrait} alt={selected.name} fill sizes="40px" className="object-cover" />
+                          <Image src={selectedPortrait} alt={selected.name} fill sizes="40px" className="object-cover" unoptimized={selectedPortrait.startsWith("data:") || selectedPortrait.startsWith("/api/")} />
                         ) : (
                           <span className="flex size-full items-center justify-center text-xs font-bold text-primary">
                             {selected.initials}
@@ -546,10 +354,12 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
                   members={members}
                   memberId={selected?.id}
                   selfId={selfId}
+                  canEdit={canEditSelected}
+                  showProfileLink={showProfileLink}
                   onEdit={setEditingMember}
                   onManageRelationships={openRelationships}
                   onSelectMember={(id) => selectPerson(id, true, true)}
-                  onQuickAdd={(person, rel) => setQuickAddState({ open: true, target: person, relation: rel })}
+                  onQuickAdd={canManageTree ? openQuickAdd : undefined}
                   highlightedPathIds={highlightedPathIds}
                   onHighlightPath={setHighlightedPathIds}
                   descendantCount={branch === "ancestors" ? 0 : descendantCount}
@@ -569,10 +379,12 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
                 members={members}
                 memberId={selected?.id}
                 selfId={selfId}
+                canEdit={canEditSelected}
+                showProfileLink={showProfileLink}
                 onEdit={setEditingMember}
                 onManageRelationships={openRelationships}
                 onSelectMember={(id) => selectPerson(id, true, true)}
-                onQuickAdd={(person, rel) => setQuickAddState({ open: true, target: person, relation: rel })}
+                onQuickAdd={canManageTree ? openQuickAdd : undefined}
                 descendantCount={descendantCount}
                 descendantsCollapsed={collapsedIds.has(selected?.id)}
                 onToggleDescendants={toggleDescendants}
@@ -605,17 +417,17 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
                     </span>
                   )}
                 </TabsTrigger>
-                {space.ownerId === DEMO_ACCOUNT_ID && <TabsTrigger value="invitations">{t("invites")}</TabsTrigger>}
+                {isOwner && <TabsTrigger value="invitations">{t("invites")}</TabsTrigger>}
               </TabsList>
               <TabsContent value="relationships">
-                <RelationshipPanel key={selected?.id || "none"} focusPersonId={selected?.id} space={space} onAction={onAction} />
+                <RelationshipPanel key={selected?.id || "none"} focusPersonId={selected?.id} space={space} onAction={onAction} onRefresh={refreshDbSpace} />
               </TabsContent>
               <TabsContent value="people">
-                <PersonReviewPanel space={space} onAction={onAction} />
+                <PersonReviewPanel space={space} onAction={onAction} onRefresh={refreshDbSpace} sessionUserId={sessionUserId} />
               </TabsContent>
-              {space.ownerId === DEMO_ACCOUNT_ID && (
+              {isOwner && (
                 <TabsContent value="invitations">
-                  <FamilyInvitationPanel space={space} onAction={onAction} />
+                  <FamilyInvitationPanel space={space} onAction={onAction} onRefresh={refreshDbSpace} isOwner={isOwner} />
                 </TabsContent>
               )}
             </Tabs>
@@ -635,21 +447,14 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
             memberId={selected?.id}
             selfId={selfId}
             hideHeading
-            onEdit={(person) => {
-              setMobileDetailsOpen(false);
-              setEditingMember(person);
-            }}
+            canEdit={canEditSelected}
+            showProfileLink={showProfileLink}
+            onEdit={editMobileMember}
             onManageRelationships={openRelationships}
             onSelectMember={(id) => selectPerson(id, true, true)}
-            onQuickAdd={(person, rel) => {
-              setMobileDetailsOpen(false);
-              setQuickAddState({ open: true, target: person, relation: rel });
-            }}
+            onQuickAdd={canManageTree ? openMobileQuickAdd : undefined}
             highlightedPathIds={highlightedPathIds}
-            onHighlightPath={(ids) => {
-              setHighlightedPathIds(ids);
-              if (ids.length > 0) setMobileDetailsOpen(false);
-            }}
+            onHighlightPath={highlightMobilePath}
             descendantCount={branch === "ancestors" ? 0 : descendantCount}
             descendantsCollapsed={collapsedIds.has(selected?.id)}
             onToggleDescendants={toggleDescendants}
@@ -671,49 +476,14 @@ function SpaceTree({ space, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
         targetPerson={quickAddState.target}
         defaultRelation={quickAddState.relation}
         showTrigger={false}
-        onAdded={(newId) => selectPerson(newId, true, true)}
+        onAdded={handleAddedPerson}
       />
 
       <EditMemberDialog
         key={editingMember?.id || "closed"}
         member={editingMember}
         onClose={() => setEditingMember(null)}
-        onSave={(id, name, revision, details = {}) => {
-          const ok = onAction(() =>
-            updateActiveSpace(space.id, "personEdited", (current) => {
-              const updated = editPerson(current, id, name, revision);
-              return {
-                ...updated,
-                persons: updated.persons.map((p) =>
-                  p.id === id
-                    ? {
-                        ...p,
-                        gender: details.gender,
-                        birthYear: details.birthYear,
-                        deathYear: details.deathYear,
-                        biography: details.biography,
-                      }
-                    : p,
-                ),
-              };
-            }),
-          );
-          if (ok && space.isDbSpace) {
-            fetch(`/api/family-spaces/${space.id}/people/${id}`, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                name,
-                expectedRevision: revision,
-                gender: details.gender || null,
-                birthYear: details.birthYear ?? null,
-                deathYear: details.deathYear ?? null,
-                biography: details.biography ?? null,
-              }),
-            }).catch(() => {});
-          }
-          return ok;
-        }}
+        onSave={saveMember}
       />
     </div>
   );

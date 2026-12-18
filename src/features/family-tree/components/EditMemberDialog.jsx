@@ -19,20 +19,28 @@ export function EditMemberDialog({ member, onSave, onClose }) {
   const [isDeceased, setIsDeceased] = useState(Boolean(member?.deathYear));
   const [deathYear, setDeathYear] = useState(member?.deathYear ? String(member.deathYear) : "");
   const [biography, setBiography] = useState(member?.biography || "");
+  const [saving, setSaving] = useState(false);
+  const maxYear = new Date().getFullYear();
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (saving) return;
     const details = {
       gender: gender === "male" || gender === "female" ? gender : undefined,
       birthYear: birthYear ? Number(birthYear) : undefined,
       deathYear: isDeceased && deathYear ? Number(deathYear) : undefined,
       biography: biography.trim() || undefined,
     };
-    if (onSave(member.id, name, member.revision, details)) onClose();
+    setSaving(true);
+    try {
+      if (await onSave(member.id, name, member.revision, details)) onClose();
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
-    <Dialog open={Boolean(member)} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog open={Boolean(member)} onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto rounded-2xl p-6">
         <DialogHeader>
           <DialogTitle>{t("editPerson")}</DialogTitle>
@@ -80,7 +88,7 @@ export function EditMemberDialog({ member, onSave, onClose }) {
                   id="edit-birth-year"
                   type="number"
                   min={1850}
-                  max={2026}
+                  max={maxYear}
                   value={birthYear}
                   onChange={(e) => setBirthYear(e.target.value)}
                   className="rounded-xl"
@@ -101,7 +109,7 @@ export function EditMemberDialog({ member, onSave, onClose }) {
                   id="edit-death-year"
                   type="number"
                   min={1850}
-                  max={2026}
+                  max={maxYear}
                   value={deathYear}
                   onChange={(e) => setDeathYear(e.target.value)}
                   className="rounded-xl"
@@ -123,10 +131,10 @@ export function EditMemberDialog({ member, onSave, onClose }) {
             </div>
 
             <div className="flex justify-end gap-2 border-t border-border/70 pt-3">
-              <Button type="button" variant="outline" className="rounded-xl" onClick={onClose}>
+              <Button type="button" variant="outline" className="rounded-xl" disabled={saving} onClick={onClose}>
                 {t("cancel")}
               </Button>
-              <Button type="submit" className="rounded-xl">{t("save")}</Button>
+              <Button type="submit" className="rounded-xl" disabled={saving}>{t("save")}</Button>
             </div>
           </form>
         )}
