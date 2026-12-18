@@ -24,7 +24,10 @@ async function main() {
   const { parsePersonDetails } = await import("../src/features/family-tree/domain/personDetails.js");
   const { validateRelationship } = await import("../src/features/family-tree/domain/relationships.js");
   const { exportSpaceToGedcom } = await import("../src/features/family-tree/utils/gedcom.js");
-  const { safePerson } = loadRoute("../src/features/family-tree/server/tree.js", {}, ["safePerson"]);
+  const tree = loadRoute("../src/features/family-tree/server/tree.js", {}, [
+    "safePerson", "safeEdge", "visiblePersonWhere", "TO_DB_TYPE",
+  ]);
+  const { safePerson } = tree;
   const hiddenAvatar = safePerson({
     id: "restricted-person",
     status: "PUBLISHED",
@@ -88,24 +91,30 @@ async function main() {
     { id: "other", name: "Hidden Other", visibility: "RESTRICTED", status: "PUBLISHED", linkedUserId: "someone-else", biography: "Private biography" },
     { id: "draft", name: "Hidden Draft", visibility: "FAMILY", status: "DRAFT", linkedUserId: null, biography: "Draft biography" },
   ];
-  let visibleIds = [];
+  let visibleWhere;
   const gedcomDb = {
-    familySpace: { findUnique: async ({ include }) => {
-      const where = include.persons.where;
+    $transaction: async (read) => read(gedcomDb),
+    familySpace: { findUnique: async ({ select }) => {
+      const where = select.persons.where;
+      visibleWhere = where;
+      assert.equal(select.persons.take, undefined, "Export must not be capped at the preview limit");
       assert.equal(where.status, "PUBLISHED");
-      visibleIds = people.filter((person) => person.status === "PUBLISHED" &&
+      const visibleIds = people.filter((person) => person.status === "PUBLISHED" &&
         (!where.OR || person.visibility === "FAMILY" || person.linkedUserId === "viewer")).map((person) => person.id);
       return { name: "Test family", persons: people.filter((person) => visibleIds.includes(person.id)) };
     } },
     relationship: { findMany: async ({ where }) => {
-      assert.deepEqual(Array.from(where.fromPersonId.in), visibleIds);
-      assert.deepEqual(Array.from(where.toPersonId.in), visibleIds);
+      assert.deepEqual(where.fromPerson, visibleWhere);
+      assert.deepEqual(where.toPerson, visibleWhere);
       return [];
     } },
   };
+  const gedcomService = "../src/features/family-tree/server/gedcom.js";
+  const { exportFamilyGedcom } = loadRoute(gedcomService, {
+    ...tree, getPrisma: () => gedcomDb, HttpError, assertSpaceAccess, exportSpaceToGedcom,
+  }, ["exportFamilyGedcom"]);
   const { GET } = loadRoute("../src/app/api/family-spaces/[spaceId]/gedcom/route.js", {
-    getPrisma: () => gedcomDb, protectedJson, readJson: async () => ({}),
-    HttpError, assertSpaceAccess, exportSpaceToGedcom, parseGedcomToSpace: () => ({}),
+    protectedJson, exportFamilyGedcom,
   }, ["GET"]);
 
   role = "MEMBER";
@@ -156,20 +165,16 @@ async function main() {
         person: {
           findMany: async ({ where }) => {
             assert.equal(where.spaceId, "space");
-            assert.equal(where.status, "PUBLISHED");
-            return [{ id: "existing-person" }];
+            return [{ id: "existing-person", status: "PUBLISHED" }];
           },
-          create: async ({ data }) => {
-            const person = { ...data, id: `imported-${stagedPeople.length + 1}` };
-            stagedPeople.push(person);
-            return person;
-          },
+          createMany: async ({ data }) => stagedPeople.push(...data),
         },
         relationship: {
           findMany: async () => [],
-          create: async ({ data }) => { stagedEdges.push(data); return data; },
+          createMany: async ({ data }) => stagedEdges.push(...data),
         },
         familySpace: { update: async () => ({}) },
+        auditEvent: { create: async () => ({}) },
       };
       const result = await action(transaction);
       savedPeople = [...savedPeople, ...stagedPeople];
@@ -178,22 +183,31 @@ async function main() {
     },
   };
   const importedPeople = ["a", "b"].map((id) => ({ id, uid: id, name: id, lang: "en" }));
-  const { POST: importGedcom } = loadRoute("../src/app/api/family-spaces/[spaceId]/gedcom/route.js", {
-    getPrisma: () => importDb, protectedJson, readJson: async (request) => request,
-    HttpError, assertSpaceAccess, validateRelationship,
+  const { importFamilyGedcom } = loadRoute(gedcomService, {
+    ...tree, getPrisma: () => importDb, randomUUID: require("node:crypto").randomUUID,
+    HttpError, assertSpaceAccess, validateRelationship, parsePersonDetails,
     parseGedcomToSpace: (text) => ({
       persons: importedPeople,
-      relationships: text === "cycle"
+      relationships: text === "typed"
+        ? ["adoptiveParent", "guardian", "reportedSibling", "reportedRelative", "partner"].map((type) => ({ from: "a", to: "b", type }))
+        : text === "cycle"
         ? [{ from: "a", to: "b", type: "parent" }, { from: "b", to: "a", type: "parent" }]
         : text === "invalid"
           ? [{ from: "a", to: "a", type: "parent" }]
           : [{ from: "a", to: "b", type: "parent" }, { from: "a", to: "b", type: "parent" }],
     }),
-    exportSpaceToGedcom,
+  }, ["importFamilyGedcom"]);
+  const { POST: importGedcom } = loadRoute("../src/app/api/family-spaces/[spaceId]/gedcom/route.js", {
+    protectedJson, readJson: async (request) => request, importFamilyGedcom,
   }, ["POST"]);
   const duplicates = await importGedcom({ gedcom: "duplicates" }, context);
   assert.equal(duplicates.importedLinks, 1, "Duplicate GEDCOM edges should be skipped");
   assert.equal(savedEdges.length, 1);
+  const typed = await importGedcom({ gedcom: "typed" }, context);
+  assert.equal(typed.importedLinks, 5);
+  assert.deepEqual(savedEdges.map((edge) => edge.type), [
+    "PARENT", "ADOPTIVE_PARENT", "GUARDIAN", "REPORTED_SIBLING", "REPORTED_RELATIVE", "PARTNER",
+  ]);
   const peopleBeforeRejection = savedPeople.length;
   const edgesBeforeRejection = savedEdges.length;
   const cycle = await importGedcom({ gedcom: "cycle" }, context);
