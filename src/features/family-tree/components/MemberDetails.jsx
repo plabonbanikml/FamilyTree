@@ -1,4 +1,5 @@
 ﻿import Image from "next/image";
+import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowRight, Compass, Sparkles, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -79,6 +80,12 @@ export function MemberDetails({
 
   const { compareFromId, setCompareFromOverride, kinship, isPathHighlighted } =
     useFamilyTreeKinship(member, members, selfId, highlightedPathIds);
+  // Radix mounts hidden options even while closed. Keep the current label
+  // available without rendering a second copy of a large tree in the dropdown.
+  const [compareOpen, setCompareOpen] = useState(false);
+  const compareOptions = compareOpen || members.length <= 150
+    ? members
+    : members.filter((person) => person.id === compareFromId);
   const kinshipRoleLabel =
     kinship?.roleKey && t.has(`roles.${kinship.roleKey}`) ? t(`roles.${kinship.roleKey}`) : t("roles.relative");
   const kinshipLineageLabel =
@@ -158,7 +165,7 @@ export function MemberDetails({
                   <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
                     {t("kinshipCompareLabel")}
                   </span>
-                  <Select value={compareFromId} onValueChange={setCompareFromOverride}>
+                  <Select value={compareFromId} onValueChange={setCompareFromOverride} onOpenChange={setCompareOpen}>
                     <SelectTrigger
                       aria-label={t("kinshipCompareLabel")}
                       className="h-7 min-w-0 flex-1 rounded-lg border-border/80 bg-white px-2 text-xs font-medium shadow-none"
@@ -166,7 +173,7 @@ export function MemberDetails({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {members.map((person) => (
+                      {compareOptions.map((person) => (
                         <SelectItem key={person.id} value={person.id}>
                           <span lang={person.lang || "en"}>
                             {person.name}
