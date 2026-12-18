@@ -178,7 +178,7 @@ export function FamilyAccessPanel({
           <LockKeyhole aria-hidden="true" className="size-5 text-primary" />
           <h2 className="text-section font-semibold">{t("spaces")}</h2>
         </div>
-        <p className="text-caption text-muted-foreground">{t("privacyScope")}</p>
+        <p className="text-caption text-muted-foreground">{t(isDbMode ? "privacyScopeDb" : "privacyScope")}</p>
         {showSwitcher && available.length > 0 && (
           <div className="space-y-2">
             <Label htmlFor="family-space">{t("switchSpace")}</Label>
