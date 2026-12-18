@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Heart, LocateFixed, Map as MapIcon, Maximize2, Minus, Plus, ScanSearch } from "lucide-react";
-import { getTreeConnections, getTreeLayout, getTreeParentRoutes } from "@/features/family-tree/utils/familyTree";
+import { MIN_ZOOM, getTreeConnections, getTreeLayout, getTreeParentRoutes } from "@/features/family-tree/utils/familyTree";
 import { getGenerationTheme, getMemberPortrait } from "@/features/family-tree/utils/memberPortraits";
 import { Button } from "@/components/ui/button";
 import { TreeMemberNode } from "@/features/family-tree/components/TreeMemberNode";
@@ -13,6 +13,7 @@ import { useTreeCanvasViewport } from "@/features/family-tree/hooks/useTreeCanva
 
 export function TreeCanvas({
   members,
+  roleKeyMap,
   selectedId,
   focusId,
   selfId = null,
@@ -25,6 +26,7 @@ export function TreeCanvas({
   const workspace = useTranslations("FamilyWorkspace");
   const [focusConnections, setFocusConnections] = useState(false);
   const [minimapOpen, setMinimapOpen] = useState(true);
+  const largeTree = members.length > 150;
 
   const { width: canvasWidth, height: canvasHeight, positions } = useMemo(() => getTreeLayout(members), [members]);
   const {
@@ -40,19 +42,20 @@ export function TreeCanvas({
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
-  } = useTreeCanvasViewport({ members, selectedId, focusId, canvasWidth, canvasHeight, positions });
+  } = useTreeCanvasViewport({ members, selectedId, focusId, canvasWidth, canvasHeight, positions, largeTree });
   const connections = useMemo(() => getTreeConnections(members, positions), [members, positions]);
   const parentRoutes = useMemo(() => getTreeParentRoutes(members, positions), [members, positions]);
   const focusedParentRoutes = useMemo(
     () => (focusConnections ? getTreeParentRoutes(members, positions, selectedId) : parentRoutes),
     [focusConnections, members, positions, selectedId, parentRoutes],
   );
-  const generationRows = useMemo(
-    () => [...new Set(members.map((member) => member.generation))].sort((a, b) => a - b),
-    [members],
-  );
+  const generationRows = useMemo(() => {
+    const rows = new Map();
+    for (const member of members) rows.set(member.generation, positions.get(member.id).y);
+    return [...rows.entries()].sort(([a], [b]) => a - b);
+  }, [members, positions]);
   const generationIndexMap = useMemo(
-    () => new Map(generationRows.map((gen, idx) => [gen, idx])),
+    () => new Map(generationRows.map(([gen], idx) => [gen, idx])),
     [generationRows],
   );
 
@@ -85,12 +88,12 @@ export function TreeCanvas({
   const visibleMembers = useMemo(
     () =>
       !bounds
-        ? members
+        ? largeTree ? [] : members
         : members.filter((member) => {
             const point = positions.get(member.id);
             return point && point.x >= bounds.left && point.x <= bounds.right && point.y >= bounds.top && point.y <= bounds.bottom;
           }),
-    [members, positions, bounds],
+    [members, positions, bounds, largeTree],
   );
   const visibleIds = useMemo(() => new Set(visibleMembers.map((member) => member.id)), [visibleMembers]);
   const watermarkMember = useMemo(
@@ -99,6 +102,7 @@ export function TreeCanvas({
   );
   const watermarkPortrait = watermarkMember ? getMemberPortrait(watermarkMember.id, watermarkMember.customPhoto) : null;
   const isCompactZoom = transform.scale < 0.44;
+  const showOverview = largeTree && transform.scale < MIN_ZOOM;
 
   const partnerConnections = connections.filter(
     ({ type, fromId, toId }) =>
@@ -301,8 +305,8 @@ export function TreeCanvas({
             })}
 
           {/* Generation Row Badges */}
-          {generationRows.map((generation, index) => {
-            const y = positions.get(members.find((member) => member.generation === generation)?.id)?.y || 86;
+          {!showOverview && generationRows.map(([generation, y], index) => {
+            if (bounds && (y < bounds.top || y > bounds.bottom)) return null;
             const theme = getGenerationTheme(index);
             return (
               <span
@@ -315,11 +319,27 @@ export function TreeCanvas({
             );
           })}
 
-          {/* Heirloom Portrait Member Cards */}
-          {visibleMembers.map((member) => (
+          {/* Below normal zoom the portrait and text are too small to read.
+              Selecting a marker returns to a readable card at that position. */}
+          {showOverview ? visibleMembers.map((member) => {
+            const { x, y } = positions.get(member.id);
+            const highlighted = pathSet.has(member.id);
+            return (
+              <button
+                type="button"
+                key={member.id}
+                aria-label={t("selectMember", { name: member.name })}
+                aria-pressed={selectedId === member.id}
+                className="absolute rounded-2xl border border-primary bg-primary-soft aria-pressed:bg-primary focus-visible:outline-ring"
+                style={{ left: x - 88, top: y - 54, width: 176, height: 108, opacity: hasPathHighlight && !highlighted ? 0.45 : 1 }}
+                onClick={() => onSelect(member.id, true, true)}
+              />
+            );
+          }) : visibleMembers.map((member) => (
             <TreeMemberNode
               key={member.id}
               member={member}
+              roleKey={roleKeyMap?.get(member.id)}
               members={members}
               position={positions.get(member.id)}
               generationIndex={generationIndexMap.get(member.generation) ?? 0}
