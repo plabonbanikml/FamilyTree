@@ -31,7 +31,7 @@ async function loadDbInvitations(spaceId, signal) {
   return { invitations, memberships };
 }
 
-export function FamilyInvitationPanel({ space, onAction, isOwner = false, onRefresh }) {
+export function FamilyInvitationPanel({ space, onAction, sessionUserId, onRefresh }) {
   const t = useTranslations("FamilyWorkspace");
   const familyTree = useTranslations("FamilyTree");
   const format = useFormatter();
@@ -43,10 +43,11 @@ export function FamilyInvitationPanel({ space, onAction, isOwner = false, onRefr
   const savingRef = useRef(false);
   const onActionRef = useRef(onAction);
   const loadRequest = useRef(0);
+  const canReviewDb = space.isDbSpace && ["OWNER", "ADMIN"].includes(space.role);
 
   useEffect(() => { onActionRef.current = onAction; }, [onAction]);
   useEffect(() => {
-    if (!space.isDbSpace || !isOwner) return;
+    if (!canReviewDb) return;
     const controller = new AbortController();
     const request = ++loadRequest.current;
     loadDbInvitations(space.id, controller.signal)
@@ -61,9 +62,9 @@ export function FamilyInvitationPanel({ space, onAction, isOwner = false, onRefr
         }
       });
     return () => { controller.abort(); };
-  }, [space.id, space.isDbSpace, isOwner]);
+  }, [space.id, canReviewDb]);
 
-  if (space.isDbSpace ? !isOwner : space.ownerId !== DEMO_ACCOUNT_ID) return null;
+  if (space.isDbSpace ? !canReviewDb : space.ownerId !== DEMO_ACCOUNT_ID) return null;
 
   async function reloadDbData() {
     const request = ++loadRequest.current;
@@ -131,6 +132,26 @@ export function FamilyInvitationPanel({ space, onAction, isOwner = false, onRefr
     }
   }
 
+  async function reviewDbMembership(userId, decision) {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await readApiJson(await fetch(`/api/family-spaces/${space.id}/memberships/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      }));
+      await reloadDbData();
+      await onRefresh?.();
+    } catch (error) {
+      onAction(() => { throw error; });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
   const invites = space.isDbSpace
     ? dbInvites.map((invite) => ({
         id: invite.id,
@@ -141,15 +162,19 @@ export function FamilyInvitationPanel({ space, onAction, isOwner = false, onRefr
       }))
     : space.invites.filter((invite) => !invite.sample);
   const memberships = space.isDbSpace
-    ? dbMemberships.filter((member) => member.userId !== space.ownerId).map((member) => ({
-        accountId: member.userId,
-        status: String(member.status || "unknown").toLowerCase(),
-      }))
+    ? dbMemberships
+        .filter((member) => member.userId !== space.ownerId && member.userId !== sessionUserId && member.role !== "OWNER")
+        .map((member) => ({
+          accountId: member.userId,
+          name: member.user?.displayName,
+          status: String(member.status || "unknown").toLowerCase(),
+          canReview: member.role === "MEMBER" || (member.role === "ADMIN" && space.role === "OWNER"),
+        }))
     : space.memberships.filter((member) => member.accountId !== DEMO_ACCOUNT_ID);
   return <section className="space-y-4 rounded-xl border bg-card p-4">
     <h2 className="text-section font-semibold">{t("invites")}</h2><p className="text-caption text-muted-foreground">{t(space.isDbSpace ? "inviteNoteDb" : "inviteNote")}</p>
     <div className="space-y-2">
-      <Label htmlFor="invite-target">{t("recipient")}</Label>
+      <Label htmlFor="invite-target">{t(space.isDbSpace ? "recipientAccountId" : "recipient")}</Label>
       {space.isDbSpace ? (
         <Input id="invite-target" value={target} onChange={(event) => setTarget(event.target.value)} autoComplete="off" />
       ) : (
@@ -171,6 +196,40 @@ export function FamilyInvitationPanel({ space, onAction, isOwner = false, onRefr
       <p className="text-caption">{t(`status.${invite.status}`)} · {t("expires", { date: format.dateTime(new Date(invite.expiresAt), { dateStyle: "medium", timeStyle: "short" }) })}</p>
       {invite.status === "open" && <div className="flex flex-wrap gap-2">{!space.isDbSpace && <Button variant="outline" size="sm" onClick={() => onAction(() => updateWorkspace((state) => requestMembership(state, invite.code, invite.targetAccountId, Date.now())))}>{t("simulateRedeem")}</Button>}<Button size="sm" variant="ghost" disabled={saving} onClick={() => revoke(invite)}>{t("revoke")}</Button></div>}
     </article>)}
-    {memberships.map((member) => <article key={member.accountId} className="space-y-2 rounded-lg border p-3"><p lang="en">{space.isDbSpace ? member.accountId : INVITATION_DIRECTORY.find((person) => person.uid === member.accountId)?.name || member.accountId}</p><p className="text-caption">{t(`status.${member.status}`)}</p><div className="flex flex-wrap gap-2">{!space.isDbSpace && (member.status === "pending" || member.status === "approved") && <Button size="sm" onClick={() => onAction(() => updateWorkspace((state) => changeMembership(state, space.id, member.accountId, member.status === "pending" ? "approved" : "active", DEMO_ACCOUNT_ID)))}>{t(member.status === "pending" ? "simulateAdminApprove" : "simulateRecipientConsent")}</Button>}{!space.isDbSpace && member.status === "pending" && <Button size="sm" variant="ghost" onClick={() => onAction(() => updateWorkspace((state) => changeMembership(state, space.id, member.accountId, "declined", DEMO_ACCOUNT_ID)))}>{t("decline")}</Button>}{!space.isDbSpace && member.status === "active" && <Button size="sm" variant="outline" onClick={() => onAction(() => updateWorkspace((state) => changeMembership(state, space.id, member.accountId, "revoked", DEMO_ACCOUNT_ID)))}>{t("revokeAccess")}</Button>}</div></article>)}
+    {memberships.map((member) => (
+      <article key={member.accountId} className="space-y-2 rounded-lg border p-3">
+        {space.isDbSpace ? (
+          <>
+            {member.name && <p lang={/[\u0980-\u09ff]/.test(member.name) ? "bn" : "en"}>{member.name}</p>}
+            <p lang="en" className="break-all text-caption">{member.accountId}</p>
+          </>
+        ) : (
+          <p lang="en">{INVITATION_DIRECTORY.find((person) => person.uid === member.accountId)?.name || member.accountId}</p>
+        )}
+        <p className="text-caption">{t(`status.${member.status}`)}</p>
+        <div className="flex flex-wrap gap-2">
+          {space.isDbSpace && member.canReview && member.status === "pending" && (
+            <>
+              <Button size="sm" disabled={saving} onClick={() => reviewDbMembership(member.accountId, "APPROVED")}>{t("approve")}</Button>
+              <Button size="sm" variant="ghost" disabled={saving} onClick={() => reviewDbMembership(member.accountId, "DECLINED")}>{t("decline")}</Button>
+            </>
+          )}
+          {space.isDbSpace && member.canReview && member.status === "active" && (
+            <Button size="sm" variant="outline" disabled={saving} onClick={() => reviewDbMembership(member.accountId, "REVOKED")}>{t("revokeAccess")}</Button>
+          )}
+          {!space.isDbSpace && (member.status === "pending" || member.status === "approved") && (
+            <Button size="sm" onClick={() => onAction(() => updateWorkspace((state) => changeMembership(state, space.id, member.accountId, member.status === "pending" ? "approved" : "active", DEMO_ACCOUNT_ID)))}>
+              {t(member.status === "pending" ? "simulateAdminApprove" : "simulateRecipientConsent")}
+            </Button>
+          )}
+          {!space.isDbSpace && member.status === "pending" && (
+            <Button size="sm" variant="ghost" onClick={() => onAction(() => updateWorkspace((state) => changeMembership(state, space.id, member.accountId, "declined", DEMO_ACCOUNT_ID)))}>{t("decline")}</Button>
+          )}
+          {!space.isDbSpace && member.status === "active" && (
+            <Button size="sm" variant="outline" onClick={() => onAction(() => updateWorkspace((state) => changeMembership(state, space.id, member.accountId, "revoked", DEMO_ACCOUNT_ID)))}>{t("revokeAccess")}</Button>
+          )}
+        </div>
+      </article>
+    ))}
   </section>;
 }
