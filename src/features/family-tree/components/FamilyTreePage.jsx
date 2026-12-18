@@ -26,16 +26,23 @@ import { PersonReviewPanel } from "@/features/family-tree/components/PersonRevie
 
 export function FamilyTreePage() {
   const {
-    t, tree, state, storage, notice, spacesDrawerOpen, setSpacesDrawerOpen,
-    displaySpaces, preferredSpace, sessionUserId, sessionUserName, reloadDbSpaces, onAction, switchSpace, openSpaces,
-    handleExportGedcom, handleImportGedcom,
+    t, tree, state, storage, notice, loadError, spacesDrawerOpen, setSpacesDrawerOpen,
+    displaySpaces, preferredSpace, sessionUserId, sessionUserName, reloadDbSpaces, retryLoadSpaces, onAction, switchSpace, openSpaces,
+    handleExportGedcom, handleImportGedcom, exporting, importing,
   } = useFamilyTreeWorkspace();
+  const canImport = !preferredSpace?.isDbSpace || ["OWNER", "ADMIN"].includes(preferredSpace.role);
 
   return (
     <main id="main-content" className="min-w-0 space-y-4">
       {notice && (
         <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-2.5 text-caption text-destructive">
           {notice}
+        </p>
+      )}
+      {loadError && (
+        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-2.5 text-caption text-destructive">
+          {t("spacesLoadError")}{" "}
+          <Button type="button" variant="link" size="sm" onClick={retryLoadSpaces}>{t("retryLoadSpaces")}</Button>
         </p>
       )}
 
@@ -83,30 +90,34 @@ export function FamilyTreePage() {
           <div className="mt-4 space-y-3 rounded-xl border border-border/80 bg-secondary-surface/40 p-4">
             <div className="space-y-1">
               <h3 className="text-sm font-semibold text-foreground">{tree("gedcomTitle")}</h3>
-              <p className="text-xs leading-relaxed text-muted-foreground">{tree("gedcomHint")}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {tree(!preferredSpace?.isDbSpace ? "gedcomHint" : canImport ? "gedcomDbHint" : "gedcomMemberHint")}
+              </p>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!preferredSpace}
+                disabled={!preferredSpace || exporting || importing}
+                aria-busy={exporting}
                 onClick={handleExportGedcom}
                 className="h-9 w-full gap-1.5 rounded-xl bg-white text-xs font-semibold whitespace-nowrap"
               >
                 <Download aria-hidden="true" className="size-3.5 text-primary" />
-                {tree("gedcomExport")}
+                {tree(exporting ? "gedcomExporting" : "gedcomExport")}
               </Button>
-              <label className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-foreground whitespace-nowrap transition-colors hover:bg-secondary-surface">
+              {canImport && <label className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-foreground whitespace-nowrap transition-colors hover:bg-secondary-surface">
                 <Upload aria-hidden="true" className="size-3.5 text-primary" />
-                {tree("gedcomImport")}
+                {tree(importing ? "gedcomImporting" : "gedcomImport")}
                 <input
                   type="file"
+                  disabled={importing || exporting}
                   accept=".ged,.gedcom,text/plain"
                   className="sr-only"
                   onChange={handleImportGedcom}
                 />
-              </label>
+              </label>}
             </div>
           </div>
         </SheetContent>
@@ -121,7 +132,7 @@ function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpac
   const format = useFormatter();
 
   const {
-    members, selfId, selected, visibleMembers, hiddenCounts, descendantCount, results,
+    members, selfId, roleKeyMap, selected, visibleMembers, hiddenCounts, descendantCount, results,
     pendingRelationships, pendingPeople, pendingTotal,
     editingMember, setEditingMember, quickAddState, setQuickAddState,
     view, setView, focusId, branch, collapsedIds, query, setQuery,
@@ -130,8 +141,9 @@ function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpac
     openRelationships, openQuickAdd, openMobileQuickAdd, editMobileMember,
     highlightMobilePath, handleAddedPerson, refreshDbSpace, saveMember,
   } = useFamilyTreeSpace(space, onAction);
-  const isOwner = space.isDbSpace ? space.role === "OWNER" : space.ownerId === DEMO_ACCOUNT_ID;
   const canManageTree = !space.isDbSpace || ["OWNER", "ADMIN"].includes(space.role);
+  const canManageInvitations = space.isDbSpace ? canManageTree : space.ownerId === DEMO_ACCOUNT_ID;
+  const activeManageTab = manageTab === "invitations" && !canManageInvitations ? "relationships" : manageTab;
   const canEditSelected = canManageTree || Boolean(selected && selected.id === selfId);
   const showProfileLink = Boolean(selected && (selected.id === selfId || selected.linked));
 
@@ -235,6 +247,11 @@ function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpac
   return (
     <div className="space-y-4">
       {space.imported && <p className="rounded-xl bg-secondary-surface p-3 text-caption">{t("importedNotice")}</p>}
+      {space.hasMorePeople && (
+        <p role="status" className="rounded-xl bg-secondary-surface p-3 text-caption">
+          {tree("treePreviewLimit", { shown: format.number(members.length), total: format.number(space.totalPeople) })}
+        </p>
+      )}
 
       <Tabs value={view} onValueChange={setView} className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -303,6 +320,7 @@ function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpac
               {canvasTopOverlay}
               <TreeCanvas
                 members={visibleMembers}
+                roleKeyMap={roleKeyMap}
                 selectedId={selected?.id}
                 focusId={focusId}
                 selfId={selfId}
@@ -374,7 +392,7 @@ function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpac
 
         <TabsContent value="list" className="mt-3">
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_19.5rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
-            <MemberList members={members} selectedId={selected?.id} selfId={selfId} onSelect={selectPerson} />
+            <MemberList members={members} roleKeyMap={roleKeyMap} selectedId={selected?.id} selfId={selfId} onSelect={selectPerson} />
             <aside className="hidden min-w-0 lg:block" aria-label={t("personDetails")}>
               <MemberDetails
                 members={members}
@@ -400,7 +418,7 @@ function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpac
               <h2 className="text-section font-semibold">{t("manageTree")}</h2>
               <p className="text-caption text-muted-foreground">{t("manageTreeHint")}</p>
             </div>
-            <Tabs value={manageTab} onValueChange={setManageTab} className="min-w-0">
+            <Tabs value={activeManageTab} onValueChange={setManageTab} className="min-w-0">
               <TabsList aria-label={t("manageTree")} className="h-auto max-w-full flex-wrap">
                 <TabsTrigger value="relationships">
                   {t("relationshipsTitle")}
@@ -418,7 +436,7 @@ function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpac
                     </span>
                   )}
                 </TabsTrigger>
-                {isOwner && <TabsTrigger value="invitations">{t("invites")}</TabsTrigger>}
+                {canManageInvitations && <TabsTrigger value="invitations">{t("invites")}</TabsTrigger>}
               </TabsList>
               <TabsContent value="relationships">
                 <RelationshipPanel key={selected?.id || "none"} focusPersonId={selected?.id} space={space} onAction={onAction} onRefresh={refreshDbSpace} />
@@ -426,9 +444,9 @@ function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpac
               <TabsContent value="people">
                 <PersonReviewPanel space={space} onAction={onAction} onRefresh={refreshDbSpace} sessionUserId={sessionUserId} sessionUserName={sessionUserName} />
               </TabsContent>
-              {isOwner && (
+              {canManageInvitations && (
                 <TabsContent value="invitations">
-                  <FamilyInvitationPanel space={space} onAction={onAction} onRefresh={refreshDbSpace} isOwner={isOwner} />
+                  <FamilyInvitationPanel space={space} onAction={onAction} onRefresh={refreshDbSpace} sessionUserId={sessionUserId} />
                 </TabsContent>
               )}
             </Tabs>
