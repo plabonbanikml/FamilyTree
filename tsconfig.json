@@ -36,7 +36,9 @@
     "**/*.ts",
     "**/*.tsx",
     "**/*.js",
-    "**/*.jsx"
+    "**/*.jsx",
+    ".next-auth-verify/types/**/*.ts",
+    ".next-auth-verify/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"
