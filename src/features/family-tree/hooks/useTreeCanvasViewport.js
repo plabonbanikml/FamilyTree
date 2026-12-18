@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { MIN_ZOOM, clampZoom, fitTransform } from "@/features/family-tree/utils/familyTree";
 
-export function useTreeCanvasViewport({ members, selectedId, focusId, canvasWidth, canvasHeight, positions }) {
+export function useTreeCanvasViewport({ members, selectedId, focusId, canvasWidth, canvasHeight, positions, largeTree }) {
   const viewportRef = useRef(null);
   const pointersRef = useRef(new Map());
   const pinchRef = useRef(null);
   const lastTapRef = useRef(0);
   const velocityRef = useRef({ vx: 0, vy: 0, lastTime: 0 });
   const inertiaRafRef = useRef(null);
-  const initialFocusId = useRef(selectedId);
 
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
@@ -25,35 +24,30 @@ export function useTreeCanvasViewport({ members, selectedId, focusId, canvasWidt
 
   useEffect(() => () => stopInertia(), []);
 
+  // Read the latest selection on resize without refitting every time a card
+  // is clicked or the same layout is rebuilt after a data refresh.
+  const resizeView = useEffectEvent((width, height) => {
+    if (!width || !height) return;
+    setViewportSize({ width, height });
+    const fitted = fitTransform(width, height - 56, canvasWidth, canvasHeight);
+    const mobile = window.matchMedia("(max-width: 639px)").matches;
+    const position = positions.get(focusId) || positions.get(selectedId);
+    if (position && (focusId || mobile || (largeTree && fitted.scale < MIN_ZOOM))) {
+      setTransform((current) => {
+        const scale = focusId ? Math.max(current.scale, 0.88) : mobile ? 0.72 : 0.88;
+        return { scale, x: width / 2 - position.x * scale, y: height / 2 - position.y * scale };
+      });
+      return;
+    }
+    setTransform({ ...fitted, y: fitted.y + 28 });
+  });
+
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return undefined;
 
     const observer = new ResizeObserver(() => {
-      const nextWidth = viewport.clientWidth;
-      const nextHeight = viewport.clientHeight;
-      setViewportSize({ width: nextWidth, height: nextHeight });
-
-      const focused = positions.get(focusId);
-      if (focused) {
-        setTransform((current) => {
-          const scale = Math.max(current.scale, 0.85);
-          return { scale, x: nextWidth / 2 - focused.x * scale, y: nextHeight / 2 - focused.y * scale };
-        });
-        return;
-      }
-
-      if (window.matchMedia("(max-width: 639px)").matches) {
-        const position = positions.get(initialFocusId.current);
-        if (position) {
-          const scale = 0.72;
-          setTransform({ scale, x: nextWidth / 2 - position.x * scale, y: nextHeight / 2 - position.y * scale });
-          return;
-        }
-      }
-
-      const fitted = fitTransform(nextWidth, nextHeight - 56, canvasWidth, canvasHeight);
-      setTransform({ ...fitted, y: fitted.y + 28 });
+      resizeView(viewport.clientWidth, viewport.clientHeight);
     });
     observer.observe(viewport);
 
@@ -76,17 +70,7 @@ export function useTreeCanvasViewport({ members, selectedId, focusId, canvasWidt
       observer.disconnect();
       viewport.removeEventListener("wheel", wheel);
     };
-  }, [canvasWidth, canvasHeight, positions, focusId]);
-
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport || focusId) return undefined;
-    const timer = setTimeout(() => {
-      const fitted = fitTransform(viewport.clientWidth, viewport.clientHeight - 56, canvasWidth, canvasHeight);
-      setTransform({ ...fitted, y: fitted.y + 28 });
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [members.length, canvasWidth, canvasHeight, focusId]);
+  }, [members.length, canvasWidth, canvasHeight]);
 
   useEffect(() => {
     if (!focusId) return undefined;
