@@ -2,8 +2,8 @@
 ## Stack and stage
 
 - Use Next.js App Router, JavaScript only, Tailwind CSS, and npm.
-- The planned backend is MySQL with Prisma ORM; do not add backend or database integration until that work is assigned.
-- Develop frontend-first and use fictional mock data where needed. Do not configure Git or GitHub yet.
+- MySQL, Prisma, and Better Auth already support some API paths. Extend backend or database integration only when that work is assigned; inspect current contracts first.
+- Use fictional mock data for development previews. Keep secrets, private SQL dumps, and session data out of Git.
 
 ## Architecture
 
@@ -14,7 +14,7 @@
 - Keep business rules with their owning feature. Treat Authentication, Dashboard, Profile, Settings, Notifications, Landing Page, Localization, and Design System as supporting capabilities; the eight business modules are Interactive Family Tree, Family Social & Communication, Event Management, AfterLife Death Vault & Digital Legacy, Family Management, Family Health & Care Management, Digital Memorial, and Emergency Bridge. Emergency Feed belongs to Family Social & Communication; it is distinct from Emergency Bridge.
 - Keep `src/app` focused on routes, layouts, metadata, loading/error boundaries, and feature composition. Do not place business workflows or data-access logic in route files.
 - A feature may use its own implementation files. Do not deep-import another feature's private components, context, hooks, utilities, or server code. Preserve existing cross-feature imports until their approved migration is planned; document and test each exception before changing it. Do not introduce circular dependencies.
-- Use documented, narrow public interfaces when features need to collaborate. Keep client-safe exports separate from future server-only exports; client components must never import Prisma, secrets, or server-only modules.
+- Use documented, narrow public interfaces when features need to collaborate. Keep client-safe exports separate from server-only exports; client components must never import Prisma, secrets, or server-only modules.
 - Keep `src/components/ui` domain-independent. Shared components in `src/components/shared` and `src/components/layout` must not own feature business rules. Put pure business rules in the owning feature and keep them independent of React and browser APIs where practical.
 - Add feature subfolders such as `hooks`, `context`, `domain`, `validations`, `server`, or `tests` only when the feature needs them. Do not add service, repository, controller, adapter, or identical layer structures without a concrete security, testing, transaction, or maintenance benefit.
 - Treat `src/mocks` as fictional development/test data, never as production data or authorization. Keep development demo access separate from future server-validated identity and authorization. When real data is introduced, enforce authorization on the server for every protected read and write.
@@ -56,19 +56,19 @@
 - Support English (`en`) and Bengali (`bn`) in every new user-facing UI string. Add each translation key to both `messages/en.json` and `messages/bn.json`; avoid hardcoded UI copy.
 - Use `next-intl` translations and locale-aware links/navigation from `@/i18n/navigation`. English routes stay unprefixed; Bengali routes use `/bn`.
 - Keep user-generated content in its original language. Use locale-aware date, time, and number formatting, and mark content in another language with the correct `lang` attribute.
-- Read `docs/LOCALIZATION.md` before adding or changing user-facing text.
+- Read the localization section of `docs/DESIGN_SYSTEM.md` before adding or changing user-facing text.
 
 ## Authentication draft and development access
 
-- Authentication pages are frontend demonstrations. Keep mock responses in `src/features/auth/utils`, validation in `src/features/auth/validations`, and fictional people in `src/mocks`. Never store passwords or OTPs in browser storage or treat a mock result as a real session.
+- Email registration and sign-in use Better Auth. Recovery and email verification flows are currently unavailable. Keep fictional demo data separate; never store passwords or OTPs in browser storage or treat a mock result as a real session.
 - `useDemoUser` supplies a fictional user to future development pages. Keep those pages directly accessible during development without adding mock authorization guards. The `/demo` entry route and demo user must remain server-disabled outside `NODE_ENV=development`.
-- Keep development demo access separate from future real authentication. A backend integration must replace mock flows with server-validated identity, authorization, recovery, and email delivery; never let the demo user access real or protected data.
+- Keep development demo access separate from real authentication. Protected APIs must validate server identity and resource authorization; never let the demo user access real or protected data. Email recovery and delivery need separate implementation.
 - The registration agreement is a draft demonstration note, not finalized legal terms or a privacy policy.
 
 ## Development application preview
 
-- Dashboard, notification history, and planned module previews are fictional frontend drafts under the server-gated application route group. Keep every unfinished application route inaccessible outside development until real server authentication and authorization exist.
-- Use `src/config/navigation.js` for application navigation and `src/mocks/application.js` for fictional dashboard/notification examples. Keep notification read state separate from action completion; no mock control should imply that a real family task was completed.
+- Application pages remain under the development-gated route group. Some UI paths call authenticated database APIs, while unfinished controls remain local previews. Keep unfinished pages inaccessible outside development until production route authorization is complete.
+- Use `src/config/navigation.js` for application navigation and `src/mocks/` only for fictional examples. Keep notification read state separate from action completion; no mock control should imply that a real family task was completed.
 - Keep sensitive medical and legacy details out of notification previews. Label planned modules and actions clearly, and use the shared notification provider for badge, panel, history, and dashboard state.
 <!-- BEGIN:nextjs-agent-rules -->
 

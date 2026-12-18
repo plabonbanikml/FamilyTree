@@ -190,7 +190,15 @@ The preview has noindex/nofollow metadata. **Remove or access-restrict it before
 
 Keep Next.js routing/layouts in src/app and this preview's implementation in src/features/design-system. Custom components are PascalCase.jsx; shadcn primitive filenames are lowercase.jsx. Special Next files stay page.js/layout.js/route.js. Folders are kebab-case; hooks/functions/variables use camelCase; constants use UPPER_SNAKE_CASE. Use @/ imports.
 
-Read the existing implementation, reuse components, and change the centralized token when a system-wide change is intended. Preserve both themes, approved brand values, text sizing, responsive behavior, and keyboard support. Review modified components in the preview, run lint/build, and report the files and validation evidence. Do not configure Git/GitHub, add backend APIs/Prisma/authentication, or implement actual family features as part of this foundation.
+Read the existing implementation, reuse components, and change the centralized token when a system-wide change is intended. Preserve both themes, approved brand values, text sizing, responsive behavior, and keyboard support. Review modified components in the preview, run lint/build, and report the files and validation evidence. Keep feature and backend changes within their assigned scope.
+
+## Localization
+
+FamilyTree uses `next-intl` for English (`en`) and Bengali (`bn`). English is unprefixed, such as `/login`; Bengali uses `/bn/login`. The `NEXT_LOCALE` cookie remembers the selection. `src/i18n/routing.js` defines locale routes, `src/i18n/navigation.js` exports locale-aware links and navigation, and `src/i18n/request.js` defines shared formats and the `Asia/Dhaka` time zone.
+
+Add each new user-facing key to both `messages/en.json` and `messages/bn.json`, with matching interpolation variables. Translate labels, placeholders, alt text, aria labels, metadata, toasts, and loading/empty/error states. Use `useTranslations` in client components and `getTranslations` from `next-intl/server` for server work. Use `Link` and navigation helpers from `@/i18n/navigation`; keep routes under `src/app/[locale]` and preserve query strings and section anchors when switching languages.
+
+Use `useFormatter` or server-side `getFormatter` for dates, times, and numbers. Keep names, posts, and other user-generated content in their original language, and set `lang="en"` or `lang="bn"` on content whose language differs from the page when known. The bundled Noto Sans Bengali font supports Bengali UI. Preserve Light, Dark, and System themes in both locales.
 
 ## Reference documentation
 
