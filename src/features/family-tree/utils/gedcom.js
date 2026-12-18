@@ -1,4 +1,11 @@
-import { inferGender } from "./relationshipCalculator.js";
+// RELA describes the associated person in relation to the current individual.
+const ASSOCIATION_LABELS = new Map([
+  ["stepParent", "step-parent"],
+  ["guardian", "guardian"],
+  ["reportedSibling", "reported sibling"],
+  ["reportedRelative", "reported relative"],
+]);
+const ASSOCIATION_TYPES = new Map(Array.from(ASSOCIATION_LABELS, ([type, label]) => [label, type]));
 
 function formatGedcomName(rawName) {
   const cleaned = String(rawName || "Unknown").trim().replace(/\//g, "");
@@ -18,46 +25,48 @@ function extractYear(dateString) {
  */
 export function exportSpaceToGedcom(space) {
   const persons = (space?.persons || []).filter((p) => !p.draft);
-  const relationships = space?.relationships || [];
   const indiIdMap = new Map(persons.map((p, idx) => [p.id, `@I${idx + 1}@`]));
   const personById = new Map(persons.map((p) => [p.id, p]));
 
-  // Build GEDCOM FAM records from partner and parent relationships
   const famGroups = new Map();
-  const getOrCreateFam = (parentA, parentB) => {
-    const sorted = [parentA, parentB].filter(Boolean).sort();
-    const key = sorted.join("|");
+  const getOrCreateFam = (parents) => {
+    const key = JSON.stringify(parents);
     if (!famGroups.has(key)) {
       famGroups.set(key, {
         id: `@F${famGroups.size + 1}@`,
-        parents: sorted,
-        children: new Set(),
+        parents,
+        children: new Map(),
       });
     }
     return famGroups.get(key);
   };
 
-  for (const edge of relationships) {
-    if (edge.type === "partner" && indiIdMap.has(edge.from) && indiIdMap.has(edge.to)) {
-      getOrCreateFam(edge.from, edge.to);
-    }
-  }
-
-  // Group children by their parent set
   const childParents = new Map();
-  for (const edge of relationships) {
-    if ((edge.type === "parent" || edge.type === "adoptiveParent") && indiIdMap.has(edge.from) && indiIdMap.has(edge.to)) {
-      const list = childParents.get(edge.to) || [];
-      if (!list.includes(edge.from)) list.push(edge.from);
-      childParents.set(edge.to, list);
+  const associations = new Map();
+  for (const { from, to, type } of space?.relationships || []) {
+    if (!indiIdMap.has(from) || !indiIdMap.has(to)) continue;
+    if (type === "partner") {
+      getOrCreateFam([from, to].sort());
+    } else if (type === "parent" || type === "adoptiveParent") {
+      if (!childParents.has(to)) childParents.set(to, new Map());
+      childParents.get(to).set(from, type);
+    } else if (ASSOCIATION_LABELS.has(type)) {
+      if (!associations.has(to)) associations.set(to, []);
+      associations.get(to).push({ from, type });
     }
   }
 
-  for (const [childId, parentList] of childParents.entries()) {
-    const [firstParent, secondParent, ...additionalParents] = parentList;
-    getOrCreateFam(firstParent, secondParent).children.add(childId);
-    for (const parentId of additionalParents) {
-      getOrCreateFam(parentId, null).children.add(childId);
+  // PEDI applies to the entire FAMC link. Separate families preserve mixed
+  // parentage and avoid creating a partnership just because two people co-parent.
+  for (const [childId, parents] of childParents) {
+    const ids = Array.from(parents.keys()).sort();
+    const couple = ids.length === 2 && famGroups.get(JSON.stringify(ids));
+    if (couple && parents.get(ids[0]) === parents.get(ids[1])) {
+      couple.children.set(childId, parents.get(ids[0]));
+    } else {
+      for (const [parentId, type] of parents) {
+        getOrCreateFam([parentId]).children.set(childId, type);
+      }
     }
   }
 
@@ -66,7 +75,7 @@ export function exportSpaceToGedcom(space) {
   const famcByPerson = new Map(persons.map((p) => [p.id, []]));
   for (const fam of famGroups.values()) {
     for (const pid of fam.parents) famsByPerson.get(pid)?.push(fam.id);
-    for (const cid of fam.children) famcByPerson.get(cid)?.push(fam.id);
+    for (const [cid, type] of fam.children) famcByPerson.get(cid).push({ id: fam.id, type });
   }
 
   const lines = [
@@ -85,9 +94,9 @@ export function exportSpaceToGedcom(space) {
     const xref = indiIdMap.get(person.id);
     lines.push(`0 ${xref} INDI`);
     lines.push(`1 NAME ${formatGedcomName(person.name)}`);
-    const gender = person.gender || inferGender(person);
-    if (gender === "male") lines.push("1 SEX M");
-    else if (gender === "female") lines.push("1 SEX F");
+    if (person.visibility === "RESTRICTED") lines.push("1 _FT_VISIBILITY RESTRICTED");
+    if (person.gender === "male") lines.push("1 SEX M");
+    else if (person.gender === "female") lines.push("1 SEX F");
     if (person.uid) lines.push(`1 REFN ${person.uid}`);
     if (person.birthYear) {
       lines.push("1 BIRT");
@@ -105,14 +114,20 @@ export function exportSpaceToGedcom(space) {
       }
     }
     for (const fid of famsByPerson.get(person.id) || []) lines.push(`1 FAMS ${fid}`);
-    for (const fid of famcByPerson.get(person.id) || []) lines.push(`1 FAMC ${fid}`);
+    for (const { id, type } of famcByPerson.get(person.id)) {
+      lines.push(`1 FAMC ${id}`);
+      if (type === "adoptiveParent") lines.push("2 PEDI adopted");
+    }
+    for (const { from, type } of associations.get(person.id) || []) {
+      lines.push(`1 ASSO ${indiIdMap.get(from)}`, `2 RELA ${ASSOCIATION_LABELS.get(type)}`);
+    }
   }
 
   for (const fam of famGroups.values()) {
     lines.push(`0 ${fam.id} FAM`);
     const [p1, p2] = fam.parents;
-    const g1 = p1 ? personById.get(p1)?.gender || inferGender(personById.get(p1)) : null;
-    const g2 = p2 ? personById.get(p2)?.gender || inferGender(personById.get(p2)) : null;
+    const g1 = personById.get(p1)?.gender;
+    const g2 = personById.get(p2)?.gender;
 
     if (p1 && p2) {
       if (g1 === "female" && g2 !== "female") {
@@ -126,7 +141,7 @@ export function exportSpaceToGedcom(space) {
       lines.push(`1 ${g1 === "female" ? "WIFE" : "HUSB"} ${indiIdMap.get(p1)}`);
     }
 
-    for (const childId of fam.children) {
+    for (const childId of fam.children.keys()) {
       lines.push(`1 CHIL ${indiIdMap.get(childId)}`);
     }
   }
@@ -145,6 +160,7 @@ export function parseGedcomToSpace(gedcomText, fallbackName = "Imported Family",
 
   let currentRecord = null;
   let currentSubTag = null;
+  let currentSubValue = null;
 
   for (const rawLine of rawLines) {
     const trimmed = rawLine.trim();
@@ -159,6 +175,7 @@ export function parseGedcomToSpace(gedcomText, fallbackName = "Imported Family",
     if (level === 0) {
       currentSubTag = null;
       if (tag === "INDI" && xref) {
+        if (individuals.has(xref)) throw new Error("invalidInput");
         currentRecord = {
           kind: "INDI",
           xref,
@@ -168,9 +185,12 @@ export function parseGedcomToSpace(gedcomText, fallbackName = "Imported Family",
           birthYear: undefined,
           deathYear: undefined,
           biography: "",
+          adoptedFamilies: new Set(),
+          associations: [],
         };
         individuals.set(xref, currentRecord);
       } else if (tag === "FAM" && xref) {
+        if (families.has(xref)) throw new Error("invalidInput");
         currentRecord = { kind: "FAM", xref, husb: null, wife: null, children: [] };
         families.set(xref, currentRecord);
       } else {
@@ -184,8 +204,12 @@ export function parseGedcomToSpace(gedcomText, fallbackName = "Imported Family",
     if (currentRecord.kind === "INDI") {
       if (level === 1) {
         currentSubTag = tag;
+        currentSubValue = value;
         if (tag === "NAME" && !currentRecord.name) {
           currentRecord.name = value.replace(/\//g, "").replace(/\s+/g, " ").trim();
+        } else if (tag === "_FT_VISIBILITY") {
+          if (!["FAMILY", "RESTRICTED"].includes(value)) throw new Error("invalidInput");
+          currentRecord.visibility = value;
         } else if (tag === "SEX") {
           const upper = value.toUpperCase();
           if (upper.startsWith("M")) currentRecord.gender = "male";
@@ -196,7 +220,12 @@ export function parseGedcomToSpace(gedcomText, fallbackName = "Imported Family",
           currentRecord.biography = currentRecord.biography ? `${currentRecord.biography}\n${value}` : value;
         }
       } else if (level === 2) {
-        if (currentSubTag === "BIRT" && tag === "DATE") {
+        if (currentSubTag === "FAMC" && tag === "PEDI" && value.toLowerCase() === "adopted") {
+          currentRecord.adoptedFamilies.add(currentSubValue);
+        } else if (currentSubTag === "ASSO" && tag === "RELA") {
+          const type = ASSOCIATION_TYPES.get(value.toLowerCase());
+          if (type) currentRecord.associations.push({ xref: currentSubValue, type });
+        } else if (currentSubTag === "BIRT" && tag === "DATE") {
           currentRecord.birthYear = extractYear(value);
         } else if (currentSubTag === "DEAT" && tag === "DATE") {
           currentRecord.deathYear = extractYear(value);
@@ -232,6 +261,7 @@ export function parseGedcomToSpace(gedcomText, fallbackName = "Imported Family",
       draft: false,
       revision: 0,
       gender: indi.gender,
+      visibility: indi.visibility || "FAMILY",
       birthYear: indi.birthYear,
       deathYear: indi.deathYear,
       biography: indi.biography.trim() || undefined,
@@ -239,13 +269,13 @@ export function parseGedcomToSpace(gedcomText, fallbackName = "Imported Family",
     index++;
   }
 
-  // Link the first individual to ownerAccountId only if no explicit account link exists?
-  // Leave accountId unset so the user can view neutral roles or use Compare From in the Relationship Calculator.
   const relationships = [];
   const edgeKeys = new Set();
   const pushEdge = (from, to, type) => {
-    if (!from || !to || from === to) return;
-    const key = type === "partner" ? `partner:${[from, to].sort().join(":")}` : `${type}:${from}:${to}`;
+    if (!from || !to) throw new Error("missingPerson");
+    if (from === to) throw new Error("selfRelationship");
+    const symmetric = ["partner", "reportedSibling", "reportedRelative"].includes(type);
+    const key = symmetric ? `${type}:${[from, to].sort().join(":")}` : `${type}:${from}:${to}`;
     if (edgeKeys.has(key)) return;
     edgeKeys.add(key);
     relationships.push({ id: `${spaceId}-e${relationships.length + 1}`, from, to, type });
@@ -254,12 +284,20 @@ export function parseGedcomToSpace(gedcomText, fallbackName = "Imported Family",
   for (const fam of families.values()) {
     const husbId = fam.husb ? idMap.get(fam.husb) : null;
     const wifeId = fam.wife ? idMap.get(fam.wife) : null;
+    if ((fam.husb && !husbId) || (fam.wife && !wifeId)) throw new Error("missingPerson");
     if (husbId && wifeId) pushEdge(husbId, wifeId, "partner");
     for (const childXref of fam.children) {
       const childId = idMap.get(childXref);
-      if (!childId) continue;
-      if (husbId) pushEdge(husbId, childId, "parent");
-      if (wifeId) pushEdge(wifeId, childId, "parent");
+      if (!childId) throw new Error("missingPerson");
+      const type = individuals.get(childXref).adoptedFamilies.has(fam.xref) ? "adoptiveParent" : "parent";
+      if (husbId) pushEdge(husbId, childId, type);
+      if (wifeId) pushEdge(wifeId, childId, type);
+    }
+  }
+
+  for (const [xref, person] of individuals) {
+    for (const association of person.associations) {
+      pushEdge(idMap.get(association.xref), idMap.get(xref), association.type);
     }
   }
 
