@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
 
-export function MemberList({ members, selectedId, selfId = null, onSelect }) {
+export function MemberList({ members, roleKeyMap, selectedId, selfId = null, onSelect }) {
   const t = useTranslations("FamilyTree");
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(50);
@@ -53,7 +53,7 @@ export function MemberList({ members, selectedId, selfId = null, onSelect }) {
             visible.slice(0, visibleCount).map((member) => {
               const portrait = getMemberPortrait(member.id, member.customPhoto);
               const active = selectedId === member.id;
-              const roleKey = getSmartRoleKey(member, members, selfId);
+              const roleKey = roleKeyMap?.get(member.id) ?? getSmartRoleKey(member, members, selfId);
               const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
               return (
                 <button
