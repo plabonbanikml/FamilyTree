@@ -8,13 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { inferGender } from "@/features/family-tree/utils/relationshipCalculator";
 
 export function EditMemberDialog({ member, onSave, onClose }) {
   const t = useTranslations("FamilyWorkspace");
   const tree = useTranslations("FamilyTree");
   const [name, setName] = useState(member?.name || "");
-  const [gender, setGender] = useState(() => member?.gender || inferGender(member) || "unspecified");
+  const [gender, setGender] = useState(member?.gender || "unspecified");
+  const [genderTouched, setGenderTouched] = useState(false);
   const [birthYear, setBirthYear] = useState(member?.birthYear ? String(member.birthYear) : "");
   const [isDeceased, setIsDeceased] = useState(Boolean(member?.deathYear));
   const [deathYear, setDeathYear] = useState(member?.deathYear ? String(member.deathYear) : "");
@@ -26,7 +26,7 @@ export function EditMemberDialog({ member, onSave, onClose }) {
     event.preventDefault();
     if (saving) return;
     const details = {
-      gender: gender === "male" || gender === "female" ? gender : undefined,
+      ...(genderTouched ? { gender: gender === "male" || gender === "female" ? gender : null } : {}),
       birthYear: birthYear ? Number(birthYear) : undefined,
       deathYear: isDeceased && deathYear ? Number(deathYear) : undefined,
       biography: biography.trim() || undefined,
@@ -68,7 +68,7 @@ export function EditMemberDialog({ member, onSave, onClose }) {
                     key={opt}
                     type="button"
                     aria-pressed={gender === opt}
-                    onClick={() => setGender(opt)}
+                    onClick={() => { setGender(opt); setGenderTouched(true); }}
                     className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
                       gender === opt
                         ? "bg-primary text-primary-foreground shadow-2xs"
@@ -87,7 +87,7 @@ export function EditMemberDialog({ member, onSave, onClose }) {
                 <Input
                   id="edit-birth-year"
                   type="number"
-                  min={1850}
+                  min={1000}
                   max={maxYear}
                   value={birthYear}
                   onChange={(e) => setBirthYear(e.target.value)}
@@ -108,7 +108,7 @@ export function EditMemberDialog({ member, onSave, onClose }) {
                 <Input
                   id="edit-death-year"
                   type="number"
-                  min={1850}
+                  min={1000}
                   max={maxYear}
                   value={deathYear}
                   onChange={(e) => setDeathYear(e.target.value)}
