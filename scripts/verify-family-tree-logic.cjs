@@ -7,6 +7,7 @@ async function main() {
   const { projectMembers, validateRelationship, proposeRelationship, reviewRelationship, addDraftPerson, editPerson } = await import("../src/features/family-tree/domain/relationships.js");
   const { parsePersonDetails } = await import("../src/features/family-tree/domain/personDetails.js");
   const { planPersonMerge } = await import("../src/features/family-tree/domain/merge.js");
+  const { exportSpaceToGedcom, parseGedcomToSpace } = await import("../src/features/family-tree/utils/gedcom.js");
   const { visibleBranchIds, visibleTreeIds, hiddenDescendantCount } = await import("../src/features/family-tree/domain/branches.js");
   const { clampZoom, fitTransform, getTreeLayout, getTreeConnections, getTreeParentRoutes } = await import("../src/features/family-tree/utils/familyTree.js");
   let state = createDemoWorkspace();
@@ -56,6 +57,48 @@ async function main() {
   assert.equal(validateRelationship(proposed, { from: "new-person", to: edge.from, type: "adoptiveParent" }), "ancestryCycle");
   assert.equal(validateRelationship(proposed, { from: edge.from, to: "new-person", type: "adoptiveParent" }), "duplicateRelationship");
   assert.equal(validateRelationship(proposed, { from: "new-person", to: edge.from, type: "stepParent" }), null);
+  const gedcomFamily = {
+    persons: [
+      { id: "a", name: "A", roleKey: "father", visibility: "RESTRICTED" },
+      { id: "b", name: "B", gender: "female" },
+      { id: "c", name: "C" },
+      { id: "d", name: "D" },
+      { id: "e", name: "E" },
+      { id: "draft", name: "Draft", draft: true },
+    ],
+    relationships: [
+      { from: "a", to: "b", type: "partner" },
+      { from: "a", to: "c", type: "parent" },
+      { from: "b", to: "c", type: "adoptiveParent" },
+      { from: "a", to: "d", type: "adoptiveParent" },
+      { from: "b", to: "d", type: "adoptiveParent" },
+      { from: "c", to: "e", type: "parent" },
+      { from: "d", to: "e", type: "parent" },
+      { from: "a", to: "e", type: "guardian" },
+      { from: "b", to: "e", type: "stepParent" },
+      { from: "c", to: "d", type: "reportedSibling" },
+      { from: "b", to: "e", type: "reportedRelative" },
+      { from: "draft", to: "e", type: "guardian" },
+    ],
+  };
+  const gedcom = exportSpaceToGedcom(gedcomFamily);
+  const restored = parseGedcomToSpace(gedcom);
+  assert.deepEqual(restored.persons.map((person) => person.name), ["A", "B", "C", "D", "E"]);
+  assert.equal(restored.persons[0].gender, undefined, "a role cannot assign an explicit gender");
+  assert.equal(restored.persons[1].gender, "female");
+  assert.equal(restored.persons[0].visibility, "RESTRICTED");
+  assert.throws(() => parseGedcomToSpace(gedcom.replace("RESTRICTED", "INVALID")), /invalidInput/);
+  const family = "0 @I1@ INDI\n1 NAME A\n0 @F1@ FAM\n1 HUSB @I1@\n";
+  assert.throws(() => parseGedcomToSpace(family + "1 CHIL @I1@"), /selfRelationship/);
+  assert.throws(() => parseGedcomToSpace(family + "1 CHIL @I2@"), /missingPerson/);
+  const names = new Map(restored.persons.map((person) => [person.id, person.name]));
+  const restoredEdges = restored.relationships.map(({ from, to, type }) => [names.get(from), names.get(to), type]);
+  assert.deepEqual(restoredEdges.sort(), [
+    ["A", "B", "partner"], ["A", "C", "parent"], ["B", "C", "adoptiveParent"],
+    ["A", "D", "adoptiveParent"], ["B", "D", "adoptiveParent"],
+    ["C", "E", "parent"], ["D", "E", "parent"], ["A", "E", "guardian"],
+    ["B", "E", "stepParent"], ["C", "D", "reportedSibling"], ["B", "E", "reportedRelative"],
+  ].sort(), "round trip must preserve all relationship types without adding a partnership between co-parents");
   assert.deepEqual(parsePersonDetails({ birthYear: "1950", deathYear: "2020", biography: "  A story  ", visibility: "RESTRICTED" }),
     { birthYear: 1950, deathYear: 2020, biography: "A story", visibility: "RESTRICTED" });
   assert.throws(() => parsePersonDetails({ birthYear: "2020", deathYear: "1950" }), /invalidInput/);
