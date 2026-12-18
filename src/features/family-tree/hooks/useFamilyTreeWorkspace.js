@@ -30,15 +30,25 @@ function dbSpaceFromResponse(data) {
     persons: data.persons.map((person) => ({
       ...person,
       revision: Number.isInteger(person.revision) ? person.revision : 0,
-      accountId: person.id === data.myLinkedPersonId ? DEMO_ACCOUNT_ID : person.accountId || undefined,
     })),
     relationships: Array.isArray(data.relationships) ? data.relationships : [],
     proposals: Array.isArray(data.proposals) ? data.proposals : [],
-    memberships: [{ accountId: DEMO_ACCOUNT_ID, status: "active", role: data.role?.toLowerCase() || "member" }],
+    memberships: [],
     invites: [],
     audit: [],
     claims: Array.isArray(data.myClaims) ? data.myClaims : [],
   };
+}
+
+function displayTreeSpaces(state) {
+  const activeDemoSpaces = activeSpaces(state, DEMO_ACCOUNT_ID);
+  return state.spaces.filter((space) => space.isDbSpace || activeDemoSpaces.includes(space));
+}
+
+function selfPersonId(space, members) {
+  return space.isDbSpace
+    ? space.myLinkedPersonId
+    : members.find((person) => person.accountId === DEMO_ACCOUNT_ID)?.id;
 }
 
 async function refreshDbSpaceFromServer(spaceId) {
@@ -111,7 +121,7 @@ export function useFamilyTreeWorkspace() {
     };
   }, [sessionPending, sessionUserId, reloadDbSpaces]);
 
-  const displaySpaces = activeSpaces(state, DEMO_ACCOUNT_ID);
+  const displaySpaces = displayTreeSpaces(state);
   const preferredSpace = useMemo(() => {
     const active = displaySpaces.find((item) => item.id === state.activeSpaceId);
     return active || displaySpaces[0] || null;
@@ -238,7 +248,7 @@ export function useFamilyTreeWorkspace() {
 export function useFamilyTreeSpace(space, onAction) {
   const t = useTranslations("FamilyWorkspace");
   const members = useMemo(() => projectMembers(space), [space]);
-  const selfId = members.find((person) => person.accountId === DEMO_ACCOUNT_ID)?.id;
+  const selfId = selfPersonId(space, members);
   const [selectedId, setSelectedId] = useState(selfId || members[0]?.id);
   const [editingMember, setEditingMember] = useState(null);
   const [quickAddState, setQuickAddState] = useState({ open: false, target: null, relation: "none" });
