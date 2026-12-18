@@ -89,9 +89,10 @@ export function updateWorkspace(updater) {
   for (const listener of listeners) listener();
 }
 
-export function replaceSessionFamilySpaces(spaces) {
+export function replaceSessionFamilySpaces(spaces, retryableIds = new Set()) {
   const current = JSON.parse(getSnapshot());
-  sessionSpaces = spaces.filter((space) => space.isDbSpace);
+  const retained = sessionSpaces.filter((space) => retryableIds.has(space.id));
+  sessionSpaces = [...spaces.filter((space) => space.isDbSpace), ...retained];
   const allSpaces = [...localSpaces(current.state.spaces), ...sessionSpaces];
   const activeSpaceId = allSpaces.some((space) => space.id === current.state.activeSpaceId)
     ? current.state.activeSpaceId
