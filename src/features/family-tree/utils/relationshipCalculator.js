@@ -137,6 +137,54 @@ function shortestPath(fromId, toId, members, includeOther = false) {
   return null;
 }
 
+function traverseKinship(adjacency, fromId, includeOther) {
+  const previous = new Map([[fromId, null]]);
+  const queue = [fromId];
+  for (let index = 0; index < queue.length; index++) {
+    const currentId = queue[index];
+    for (const edge of adjacency.get(currentId) || []) {
+      if ((!includeOther && edge.dir === "other") || previous.has(edge.to)) continue;
+      previous.set(edge.to, { id: currentId, dir: edge.dir });
+      queue.push(edge.to);
+    }
+  }
+  return previous;
+}
+
+// Resolve every card label from one adjacency graph and at most two traversals.
+// Primary kinship paths take precedence over paths through reported links.
+export function buildRoleKeyMap(selfId, members = []) {
+  const roleKeys = new Map(members.map((member) => [member.id, member.roleKey || "relative"]));
+  if (!selfId || !roleKeys.has(selfId)) return roleKeys;
+
+  const memberById = new Map(members.map((member) => [member.id, member]));
+  const adjacency = buildAdjacency(members, true);
+  const primary = traverseKinship(adjacency, selfId, false);
+  const withOther = primary.size === members.length ? primary : traverseKinship(adjacency, selfId, true);
+  roleKeys.set(selfId, "self");
+
+  for (const member of members) {
+    if (member.id === selfId) continue;
+    const previous = primary.has(member.id) ? primary : withOther;
+    if (!previous.has(member.id)) continue;
+    const path = [];
+    let currentId = member.id;
+    while (currentId !== selfId && path.length < 4) {
+      const step = previous.get(currentId);
+      path.push({ id: currentId, dir: step.dir });
+      currentId = step.id;
+    }
+    if (currentId !== selfId) {
+      roleKeys.set(member.id, "extendedRelative");
+      continue;
+    }
+    path.push({ id: selfId, dir: null });
+    const roleKey = classifyKinship(path.reverse(), memberById).roleKey;
+    if (roleKey && roleKey !== "relative") roleKeys.set(member.id, roleKey);
+  }
+  return roleKeys;
+}
+
 function classifyKinship(path, memberById) {
   if (!path || path.length === 0) {
     return { roleKey: "relative", lineage: "unconnected" };
