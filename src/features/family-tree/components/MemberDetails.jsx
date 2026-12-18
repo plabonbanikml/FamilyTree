@@ -4,7 +4,6 @@ import { ArrowRight, Compass, Sparkles, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 import { getGenerationTheme, getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
 import { useFamilyTreeKinship } from "@/features/family-tree/hooks/useFamilyTreeWorkspace";
 import { MemberDetailsActions } from "@/features/family-tree/components/MemberDetailsActions";
@@ -76,8 +75,7 @@ export function MemberDetails({
   const portrait = member ? getMemberPortrait(member.id, member.customPhoto) : null;
   const roleKey = member ? getSmartRoleKey(member, members, selfId) : "relative";
   const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
-  const hasProfileRoute =
-    member && (showProfileLink || FAMILY_MEMBERS.some((person) => person.id === member.id && person.name === member.name));
+  const hasProfileRoute = Boolean(member && showProfileLink);
 
   const { compareFromId, setCompareFromOverride, kinship, isPathHighlighted } =
     useFamilyTreeKinship(member, members, selfId, highlightedPathIds);
