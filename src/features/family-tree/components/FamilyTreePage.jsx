@@ -46,6 +46,7 @@ export function FamilyTreePage() {
           key={preferredSpace.id}
           space={preferredSpace}
           sessionUserId={sessionUserId}
+          sessionUserName={sessionUserName}
           spaces={displaySpaces}
           onSwitchSpace={switchSpace}
           onOpenSpaces={openSpaces}
@@ -114,7 +115,7 @@ export function FamilyTreePage() {
   );
 }
 
-function SpaceTree({ space, sessionUserId, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
+function SpaceTree({ space, sessionUserId, sessionUserName, spaces, onSwitchSpace, onOpenSpaces, onAction }) {
   const t = useTranslations("FamilyWorkspace");
   const tree = useTranslations("FamilyTree");
   const format = useFormatter();
@@ -423,7 +424,7 @@ function SpaceTree({ space, sessionUserId, spaces, onSwitchSpace, onOpenSpaces, 
                 <RelationshipPanel key={selected?.id || "none"} focusPersonId={selected?.id} space={space} onAction={onAction} onRefresh={refreshDbSpace} />
               </TabsContent>
               <TabsContent value="people">
-                <PersonReviewPanel space={space} onAction={onAction} onRefresh={refreshDbSpace} sessionUserId={sessionUserId} />
+                <PersonReviewPanel space={space} onAction={onAction} onRefresh={refreshDbSpace} sessionUserId={sessionUserId} sessionUserName={sessionUserName} />
               </TabsContent>
               {isOwner && (
                 <TabsContent value="invitations">
