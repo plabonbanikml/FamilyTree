@@ -6,6 +6,7 @@ import { getGenerationTheme, getMemberPortrait, getSmartRoleKey } from "@/featur
 
 export function TreeMemberNode({
   member,
+  roleKey: precomputedRoleKey,
   members,
   position,
   generationIndex,
@@ -21,7 +22,7 @@ export function TreeMemberNode({
   const portrait = getMemberPortrait(member.id, member.customPhoto);
   const theme = getGenerationTheme(generationIndex);
   const isSelf = selfId && member.id === selfId;
-  const roleKey = getSmartRoleKey(member, members, selfId);
+  const roleKey = precomputedRoleKey ?? getSmartRoleKey(member, members, selfId);
   const roleLabel = t.has(`roles.${roleKey}`) ? t(`roles.${roleKey}`) : t("roles.relative");
 
   return (
