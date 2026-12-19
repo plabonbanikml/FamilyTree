@@ -23,7 +23,7 @@ On Windows with a restricted PowerShell script policy, use `npm.cmd` instead of 
 
 ## Before development
 
-Read [AGENTS.md](AGENTS.md), [Modern Heirloom](docs/DESIGN_SYSTEM.md), and [Localization](docs/LOCALIZATION.md). Shared UI lives in src/components; feature implementation lives in src/features. Use @/ imports and JavaScript only.
+Read [docs/OVERVIEW.md](docs/OVERVIEW.md), [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/TESTING.md](docs/TESTING.md), and [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) before changing architecture, setup, testing, translations, or UI. Shared UI lives in src/components; feature implementation lives in src/features. Use @/ imports and JavaScript only.
 
 ## Validate changes
 
