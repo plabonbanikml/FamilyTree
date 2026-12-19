@@ -42,6 +42,10 @@ export function AddMemberDialog({
   const [biography, setBiography] = useState("");
   const [customPhoto, setCustomPhoto] = useState(null);
   const [distinct, setDistinct] = useState(false);
+  const [pending, setPending] = useState(false);
+  const canDirectAdd = !space.isDbSpace || ["OWNER", "ADMIN"].includes(space.role);
+  const addHint = space.isDbSpace ? t(canDirectAdd ? "directAddHint" : "submitDraftHint") : t("draftHint");
+  const maxYear = new Date().getFullYear();
 
   const duplicate = space.persons.some(
     (person) => person.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase(),
@@ -56,14 +60,72 @@ export function AddMemberDialog({
     event.target.value = "";
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (!name.trim() || (duplicate && !distinct)) return;
+    if (pending || !name.trim() || (duplicate && !distinct)) return;
 
-    const newId = makeId();
     const trimmedName = name.trim();
     const parsedBirth = birthYear ? Number(birthYear) : undefined;
     const parsedDeath = isDeceased && deathYear ? Number(deathYear) : undefined;
+
+    if (space.isDbSpace) {
+      setPending(true);
+      try {
+        const endpoint = canDirectAdd
+          ? `/api/family-spaces/${space.id}/people/quick-add`
+          : `/api/family-spaces/${space.id}/people`;
+        const payload = canDirectAdd
+          ? {
+              name: trimmedName,
+              gender: gender === "male" || gender === "female" ? gender : null,
+              birthYear: parsedBirth ?? null,
+              deathYear: parsedDeath ?? null,
+              biography: biography.trim() || null,
+              relation: relation !== "none" ? relation : null,
+              targetPersonId: targetPerson?.id || null,
+            }
+          : {
+              name: trimmedName,
+              lang: /[\u0980-\u09ff]/.test(trimmedName) ? "bn" : locale,
+              gender: gender === "male" || gender === "female" ? gender : null,
+              birthYear: parsedBirth ?? null,
+              deathYear: parsedDeath ?? null,
+              biography: biography.trim() || null,
+            };
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(result?.error || "generic");
+        const createdId = canDirectAdd ? result?.person?.id : result?.id;
+        if (typeof createdId !== "string") throw new Error("generic");
+
+        toast.success(canDirectAdd ? tree("memberAddedToast", { name: trimmedName }) : t("draftSubmitted", { name: trimmedName }));
+        setName("");
+        setGender("unspecified");
+        setBirthYear("");
+        setIsDeceased(false);
+        setDeathYear("");
+        setBiography("");
+        setCustomPhoto(null);
+        setDistinct(false);
+        setOpen(false);
+        try {
+          await onAdded?.(createdId, canDirectAdd ? {} : { draft: true });
+        } catch (error) {
+          onAction(() => { throw error; });
+        }
+      } catch (error) {
+        onAction(() => { throw error; });
+      } finally {
+        setPending(false);
+      }
+      return;
+    }
+
+    const newId = makeId();
 
     const ok = onAction(() =>
       updateActiveSpace(space.id, "personAdded", (current) => {
@@ -112,21 +174,6 @@ export function AddMemberDialog({
     );
 
     if (ok) {
-      if (space.isDbSpace) {
-        fetch(`/api/family-spaces/${space.id}/people/quick-add`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: trimmedName,
-            gender: gender === "male" || gender === "female" ? gender : null,
-            birthYear: Number.isFinite(parsedBirth) ? parsedBirth : null,
-            deathYear: Number.isFinite(parsedDeath) ? parsedDeath : null,
-            biography: biography.trim() || null,
-            relation: relation !== "none" ? relation : null,
-            targetPersonId: targetPerson?.id || null,
-          }),
-        }).catch(() => {});
-      }
       toast.success(tree("memberAddedToast", { name: trimmedName }));
       setName("");
       setGender("unspecified");
@@ -142,7 +189,7 @@ export function AddMemberDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(next) => { if (!pending || next) setOpen(next); }}>
       {showTrigger && (
         <DialogTrigger asChild>
           <Button size="sm" className="h-9 gap-1.5 rounded-xl text-xs">
@@ -155,28 +202,30 @@ export function AddMemberDialog({
         <DialogHeader>
           <DialogTitle>{t("addDraft")}</DialogTitle>
           <DialogDescription>
-            {targetPerson && relation !== "none"
+            {targetPerson && canDirectAdd && relation !== "none"
               ? tree("quickAddSubtitle", { relation: tree(`quickRelations.${relation}`), name: targetPerson.name })
-              : t("draftHint")}
+              : addHint}
           </DialogDescription>
         </DialogHeader>
 
         <form className="space-y-4" onSubmit={submit}>
-          {/* Optional Photo Upload */}
-          <div className="flex items-center gap-3.5">
-            <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-secondary-surface">
-              {customPhoto ? (
-                <Image src={customPhoto} alt="" fill sizes="56px" className="object-cover" unoptimized />
-              ) : (
-                <Camera className="size-5 text-muted-foreground" />
-              )}
+          {/* Optional Photo Upload (local spaces only) */}
+          {!space.isDbSpace && (
+            <div className="flex items-center gap-3.5">
+              <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-secondary-surface">
+                {customPhoto ? (
+                  <Image src={customPhoto} alt="" fill sizes="56px" className="object-cover" unoptimized />
+                ) : (
+                  <Camera className="size-5 text-muted-foreground" />
+                )}
+              </div>
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:bg-secondary-surface">
+                <Camera className="size-3.5 text-primary" />
+                {tree("uploadPhoto")}
+                <input type="file" accept="image/*" className="sr-only" onChange={pickPhoto} />
+              </label>
             </div>
-            <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:bg-secondary-surface">
-              <Camera className="size-3.5 text-primary" />
-              {tree("uploadPhoto")}
-              <input type="file" accept="image/*" className="sr-only" onChange={pickPhoto} />
-            </label>
-          </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="draft-name" className="text-xs font-semibold">{t("personName")}</Label>
@@ -225,7 +274,7 @@ export function AddMemberDialog({
             </div>
           </div>
 
-          {targetPerson && (
+          {targetPerson && canDirectAdd && (
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">{tree("connectToPerson", { name: targetPerson.name })}</Label>
               <Select value={relation} onValueChange={setRelation}>
@@ -249,8 +298,8 @@ export function AddMemberDialog({
               <Input
                 id="add-birth-year"
                 type="number"
-                min={1850}
-                max={2026}
+                min={1000}
+                max={maxYear}
                 placeholder="1975"
                 value={birthYear}
                 onChange={(e) => setBirthYear(e.target.value)}
@@ -272,8 +321,8 @@ export function AddMemberDialog({
               <Input
                 id="add-death-year"
                 type="number"
-                min={1850}
-                max={2026}
+                min={1000}
+                max={maxYear}
                 placeholder="2022"
                 value={deathYear}
                 onChange={(e) => setDeathYear(e.target.value)}
@@ -296,11 +345,11 @@ export function AddMemberDialog({
           </div>
 
           <div className="flex justify-end gap-2 border-t border-border/70 pt-3">
-            <Button variant="outline" type="button" className="rounded-xl" onClick={() => setOpen(false)}>
+            <Button variant="outline" type="button" disabled={pending} className="rounded-xl" onClick={() => setOpen(false)}>
               {t("cancel")}
             </Button>
-            <Button type="submit" disabled={!name.trim() || (duplicate && !distinct)} className="rounded-xl">
-              {t("save")}
+            <Button type="submit" disabled={pending || !name.trim() || (duplicate && !distinct)} className="rounded-xl">
+              {t(canDirectAdd ? "save" : "saveDraft")}
             </Button>
           </div>
         </form>

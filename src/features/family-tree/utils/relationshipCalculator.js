@@ -20,29 +20,42 @@ const MALE_IDS = new Set([
   "rahim",
 ]);
 
-const FEMALE_ROLE_KEYS = new Set(["mother", "grandmother", "daughter", "sister", "aunt", "maternalGrandmother", "paternalGrandmother"]);
-const MALE_ROLE_KEYS = new Set(["father", "grandfather", "son", "brother", "uncle", "maternalGrandfather", "paternalGrandfather"]);
+const FEMALE_ROLE_KEYS = new Set([
+  "mother", "grandmother", "daughter", "sister", "aunt", "maternalGrandmother", "paternalGrandmother",
+  "greatGrandmother", "granddaughter", "maternalAunt", "paternalAunt", "niece", "motherInLaw",
+  "daughterInLaw", "chachi", "mami", "stepMother", "stepDaughter",
+]);
+const MALE_ROLE_KEYS = new Set([
+  "father", "grandfather", "son", "brother", "uncle", "maternalGrandfather", "paternalGrandfather",
+  "greatGrandfather", "grandson", "maternalUncle", "paternalUncle", "nephew", "fatherInLaw",
+  "sonInLaw", "fupa", "khalu", "stepFather", "stepSon",
+]);
 
 const FEMALE_FIRST_NAMES = new Set([
   "mariam", "amina", "nila", "tara", "salma", "samira", "rina", "sadia", "fatema", "fatima",
   "ayesha", "aysha", "khairunnesa", "rukhsana", "sufia", "nusrat", "tasnim", "farhana", "nadia",
   "rehana", "nasrin", "shirin", "sabina", "lubna", "mehnaz", "lamia", "anika", "tania", "munni",
+  "maliha", "sumaiya", "farzana", "jannat", "sanjida", "tahmina", "tasmia", "sneha",
   "begum", "khatun", "akter", "akhtar", "jahan", "sultana",
+  "সাদিয়া", "সাদিয়া", "নুসরাত", "সামিরা", "ফাতেমা", "সালমা", "নাসরিন", "মালিহা", "সুমাইয়া", "সুমাইয়া",
 ]);
 
 const MALE_FIRST_NAMES = new Set([
   "jalal", "rafiq", "sami", "karim", "imran", "rahim", "kamal", "jamal", "hasan", "hossain",
   "ahmed", "ahsan", "faizur", "ajimuddin", "abul", "nuhash", "tariq", "farhan", "tanvir", "ariful",
   "mahmud", "rashid", "kabir", "saiful", "nazmul", "shafiq", "habib", "nayeem", "shakib", "plabon",
+  "mehedi", "mehdi", "mehedy", "rakib", "rafsun", "rafsan", "rafiqul", "arif", "rahat", "rifat",
+  "sabbir", "fahim", "faisal", "sajid", "asif", "shuvo", "তানভীর", "তানভির", "মেহেদী", "মেহেদি",
+  "রাকিব", "রাফসান", "রাফসুন", "রফিকুল", "রাফিকুল", "আরিফ", "সাব্বির",
 ]);
 
 export function inferGender(member) {
   if (!member) return null;
   if (member.gender === "female" || member.gender === "male") return member.gender;
-  if (FEMALE_IDS.has(member.id)) return "female";
-  if (MALE_IDS.has(member.id)) return "male";
   if (FEMALE_ROLE_KEYS.has(member.roleKey)) return "female";
   if (MALE_ROLE_KEYS.has(member.roleKey)) return "male";
+  if (FEMALE_IDS.has(member.id)) return "female";
+  if (MALE_IDS.has(member.id)) return "male";
 
   const tokens = String(member.name || "")
     .toLowerCase()
@@ -57,12 +70,18 @@ export function inferGender(member) {
 
 function buildAdjacency(members, includeOther = false) {
   const map = new Map(members.map((m) => [m.id, []]));
+  const seen = new Map(members.map((m) => [m.id, new Map()]));
   const addEdge = (from, to, dir) => {
     if (!from || !to || from === to || !map.has(from) || !map.has(to)) return;
-    const list = map.get(from);
-    if (!list.some((item) => item.to === to && item.dir === dir)) {
-      list.push({ to, dir });
+    const byTarget = seen.get(from);
+    let directions = byTarget.get(to);
+    if (!directions) {
+      directions = new Set();
+      byTarget.set(to, directions);
     }
+    if (directions.has(dir)) return;
+    directions.add(dir);
+    map.get(from).push({ to, dir });
   };
 
   for (const member of members) {
@@ -91,22 +110,79 @@ function shortestPath(fromId, toId, members, includeOther = false) {
   const adj = buildAdjacency(members, includeOther);
   if (!adj.has(fromId) || !adj.has(toId)) return null;
 
-  const visited = new Set([fromId]);
-  const queue = [[{ id: fromId, dir: null }]];
+  const parentMap = new Map([[fromId, null]]);
+  const queue = [fromId];
+  let head = 0;
 
-  while (queue.length > 0) {
-    const path = queue.shift();
-    const last = path[path.length - 1];
-    const neighbors = adj.get(last.id) || [];
+  while (head < queue.length) {
+    const currentId = queue[head++];
+    const neighbors = adj.get(currentId) || [];
     for (const edge of neighbors) {
-      if (visited.has(edge.to)) continue;
-      const nextPath = [...path, { id: edge.to, dir: edge.dir }];
-      if (edge.to === toId) return nextPath;
-      visited.add(edge.to);
-      queue.push(nextPath);
+      if (parentMap.has(edge.to)) continue;
+      parentMap.set(edge.to, { id: currentId, dir: edge.dir });
+      if (edge.to === toId) {
+        const path = [];
+        let id = toId;
+        while (id !== fromId) {
+          const parent = parentMap.get(id);
+          path.push({ id, dir: parent.dir });
+          id = parent.id;
+        }
+        path.push({ id: fromId, dir: null });
+        return path.reverse();
+      }
+      queue.push(edge.to);
     }
   }
   return null;
+}
+
+function traverseKinship(adjacency, fromId, includeOther) {
+  const previous = new Map([[fromId, null]]);
+  const queue = [fromId];
+  for (let index = 0; index < queue.length; index++) {
+    const currentId = queue[index];
+    for (const edge of adjacency.get(currentId) || []) {
+      if ((!includeOther && edge.dir === "other") || previous.has(edge.to)) continue;
+      previous.set(edge.to, { id: currentId, dir: edge.dir });
+      queue.push(edge.to);
+    }
+  }
+  return previous;
+}
+
+// Resolve every card label from one adjacency graph and at most two traversals.
+// Primary kinship paths take precedence over paths through reported links.
+export function buildRoleKeyMap(selfId, members = []) {
+  const roleKeys = new Map(members.map((member) => [member.id, member.roleKey || "relative"]));
+  if (!selfId || !roleKeys.has(selfId)) return roleKeys;
+
+  const memberById = new Map(members.map((member) => [member.id, member]));
+  const adjacency = buildAdjacency(members, true);
+  const primary = traverseKinship(adjacency, selfId, false);
+  const withOther = primary.size === members.length ? primary : traverseKinship(adjacency, selfId, true);
+  roleKeys.set(selfId, "self");
+
+  for (const member of members) {
+    if (member.id === selfId) continue;
+    const previous = primary.has(member.id) ? primary : withOther;
+    if (!previous.has(member.id)) continue;
+    const path = [];
+    let currentId = member.id;
+    while (currentId !== selfId && path.length < 4) {
+      const step = previous.get(currentId);
+      path.push({ id: currentId, dir: step.dir });
+      currentId = step.id;
+    }
+    if (currentId !== selfId) {
+      roleKeys.set(member.id, "extendedRelative");
+      continue;
+    }
+    path.push({ id: selfId, dir: null });
+    const roleKey = classifyKinship(path.reverse(), memberById).roleKey;
+    if (roleKey && roleKey !== "relative") roleKeys.set(member.id, roleKey);
+  }
+  return roleKeys;
 }
 
 function classifyKinship(path, memberById) {
@@ -196,6 +272,20 @@ function classifyKinship(path, memberById) {
     return {
       roleKey: targetGender === "female" ? "daughterInLaw" : targetGender === "male" ? "sonInLaw" : "childInLaw",
       lineage: "inLaw",
+    };
+  }
+
+  if (sig === "up>partner") {
+    return {
+      roleKey: targetGender === "female" ? "stepMother" : targetGender === "male" ? "stepFather" : "stepParent",
+      lineage: "extended",
+    };
+  }
+
+  if (sig === "partner>down") {
+    return {
+      roleKey: targetGender === "female" ? "stepDaughter" : targetGender === "male" ? "stepSon" : "stepChild",
+      lineage: "extended",
     };
   }
 

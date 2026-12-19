@@ -1,4 +1,3 @@
-import { FAMILY_MEMBERS } from "@/mocks/familyTree";
 import { findKinship } from "@/features/family-tree/utils/relationshipCalculator";
 
 const MEMBER_PORTRAITS = {
@@ -14,12 +13,6 @@ const MEMBER_PORTRAITS = {
   "hasan-grandfather": "/images/family/Abul_hossain_1stgen.jpg",
 };
 
-const KNOWN_ROLES = new Map([
-  ...FAMILY_MEMBERS.map((m) => [m.id, m.roleKey]),
-  ["hasan-grandmother", "grandmother"],
-  ["hasan-grandfather", "grandfather"],
-]);
-
 export function getMemberPortrait(memberId, customPhoto = null) {
   return customPhoto || MEMBER_PORTRAITS[memberId] || null;
 }
@@ -33,7 +26,6 @@ export function getSmartRoleKey(member, members = [], selfId = null) {
       return kinship.roleKey;
     }
   }
-  if (KNOWN_ROLES.has(member.id)) return KNOWN_ROLES.get(member.id);
   return member.roleKey || "relative";
 }
 
