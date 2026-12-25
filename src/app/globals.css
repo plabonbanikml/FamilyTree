@@ -486,4 +486,23 @@ body:has([role="dialog"], [role="alertdialog"])
     padding: 0 !important;
     max-width: none !important;
   }
+  body:has([data-vault-print-card="true"]) * {
+    visibility: hidden;
+  }
+  body:has([data-vault-print-card="true"]) [data-vault-print-card="true"],
+  body:has([data-vault-print-card="true"]) [data-vault-print-card="true"] * {
+    visibility: visible;
+  }
+  body:has([data-vault-print-card="true"]) [data-vault-print-card="true"] {
+    position: fixed;
+    inset: 2rem auto auto 50%;
+    transform: translateX(-50%);
+    width: min(40rem, calc(100% - 3rem));
+    background: #ffffff !important;
+    color: #26212a !important;
+    border: 2px solid #c49a6c !important;
+    border-radius: 1rem;
+    padding: 2rem;
+    box-shadow: none !important;
+  }
 }

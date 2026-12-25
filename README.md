@@ -1,47 +1,70 @@
-# FamilyTree
+﻿# FamilyTree
 
 CSE3422 Software Engineering Lab · Five-member team · Scrumban
 
-FamilyTree is a JavaScript Next.js App Router application using Tailwind CSS, next-intl, Better Auth, Prisma, and MySQL. The repository uses a feature-oriented modular structure under src/features.
-
-## Architecture and database
-
-- System flow: [docs/architecture/SYSTEM_ARCHITECTURE.md](docs/architecture/SYSTEM_ARCHITECTURE.md)
-- Database ERD: [docs/architecture/DATABASE_ERD.md](docs/architecture/DATABASE_ERD.md)
-- Prisma schema: [prisma/schema.prisma](prisma/schema.prisma)
-- Prisma client and connection: [src/lib/prisma.js](src/lib/prisma.js)
-- Database API routes: [src/app/api/](src/app/api/)
-- Feature implementation: [src/features/](src/features/)
-
-The localized pages in src/app compose feature UI. Feature requests go to API routes, which validate the Better Auth session and family-space access where required, then use Prisma to read or write MySQL. The public Emergency Bridge token route is intentionally separate from authenticated routes.
-
-## Main features
-
-Dashboard, Family Tree, Events, Social Feed, Friends, Messages, Emergency Feed, Emergency Bridge, Family Care, My Profile, Settings, and Notifications.
-
-Development seed scripts and src/mocks contain test or preview content. Use fictional details for development. Do not treat preview data as production data or authorization.
+A frontend-first Next.js App Router project using JavaScript, Tailwind CSS, and npm. MySQL and Prisma are planned for later backend work.
 
 ## Run locally
 
-Copy .env.example to .env and configure the local MySQL connection and Better Auth settings without committing secrets. Then run npm ci and npm run dev.
+```sh
+npm ci
+npm run dev
+```
 
-On Windows, double-click start-project.bat to start XAMPP MySQL, set DATABASE_URL to the local familytree_dev database, import the private familytree_dev.sql dump when the target database is empty, verify all Prisma model tables and migration records, install npm packages if needed, apply pending migrations, open VS Code, launch Prisma Studio, start the app, and open the browser. It preserves the other local .env settings and does not seed demo families. Keep familytree_dev.sql beside the project root. This requires Node.js, XAMPP's default root account without a password on port 3306, and internet access for the first npm install. VS Code opens only if installed; the app and database setup continue without it.
+Open http://localhost:3000 for the English landing page or http://localhost:3000/bn for Bengali. The language menu keeps the current page and remembers the selection. The temporary interactive design system remains available directly at http://localhost:3000/design-system. Login, registration, verification, recovery, and reset pages are frontend demonstrations.
 
-To import or verify the database without starting the app, double-click import-xampp-database.bat. It will not overwrite a populated database; it verifies a populated target and skips re-import when the required tables and migrations are present. Keep SQL dumps private because they contain account and family data.
+## Development demo access
 
-The lower-level scripts/setup-and-run.mjs still seeds the Rahman–Hasan and Chowdhury demo families. Avoid running it against an imported database when you want to preserve all existing records.
+While `npm run dev` is running, open `/dashboard` or `/bn/dashboard` directly. The legacy `/demo` URLs redirect to the matching dashboard. The login page also shows a **Development Demo Access** link. The development-only `useDemoUser` hook provides the centralized fictional user from `src/mocks/demoUser.js` to future application pages; those pages can remain directly reachable without repeated login. Dashboard, notifications, planned-module previews, and the demo redirect return 404 under `npm run start` after a production build; the demo link is absent.
 
-English routes are unprefixed; Bengali routes use /bn. The application uses routes under src/app/[locale]/.
+For the separate mock sign-in flow, use `demo@example.com` and any password of at least 8 characters. Registration proceeds to a six-digit verification demo; any six digits except `000000` demonstrate success. Recovery and reset are likewise simulated. No account, email, token, real UID, or session is created; form entries are not saved. The registration terms/privacy note is a draft demonstration, not a finalized policy. Future real authentication must use server-side identity and authorization and must never grant the demo user access to protected data.
 
-## Authentication and current limits
+On Windows with a restricted PowerShell script policy, use `npm.cmd` instead of `npm`. This workspace was validated with Node 24.18.0 and npm 11.16.0.
 
-Password signup and login use Better Auth. Email OTP is temporarily disabled; password recovery/reset is unavailable until an email recovery flow is configured. The Emergency Bridge stores cards and scan logs, but SMS and phone-call delivery are not configured.
+## Before development
 
-Digital legacy and other unfinished previews should be treated as development-only. Restrict the temporary /design-system route before public production deployment.
+Read [docs/OVERVIEW.md](docs/OVERVIEW.md), [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/TESTING.md](docs/TESTING.md), and [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) before changing architecture, setup, testing, translations, or UI. Shared UI lives in src/components; feature implementation lives in src/features. Use @/ imports and JavaScript only.
 
-## Validation
+## Validate changes
 
-- npm run lint
-- npm run build
+```sh
+npm run lint
+npm run build
+```
 
-Read [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md), [docs/LOCALIZATION.md](docs/LOCALIZATION.md), and [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) before changing architecture, translations, or UI.
+For a production preview after building, run `npm start`.
+
+Optional browser verification uses an installed Chrome browser and a small external playwright-core driver; it adds no project dependency or downloaded browser. On Windows PowerShell:
+
+```powershell
+npm.cmd install --prefix "$env:TEMP\familytree-browser-qa" --no-save --package-lock=false playwright-core
+$env:PLAYWRIGHT_MODULE = "$env:TEMP\familytree-browser-qa\node_modules\playwright-core"
+node scripts/verify-design-system.cjs
+node scripts/verify-landing.cjs
+node scripts/verify-localization.cjs
+node scripts/verify-auth.cjs
+node scripts/verify-dashboard.cjs
+```
+
+Start the dev server first. Set `PREVIEW_URL` to change the URL and `CHROME_PATH` for another Chrome installation. The scripts write results and screenshots to ignored `.next/*-qa` directories. They check themes, languages, links, and interactions at 320, 375, 768, 1024, and 1440px.
+
+## Manual preview checklist
+
+- On the landing page, check the family illustration, section anchors, mobile menu, Get Started and Login links, and theme switcher at mobile and desktop widths.
+- Try the five authentication pages in both languages, including invalid forms, password visibility, OTP paste/navigation, recovery confirmation, reset states, and development demo access.
+- Switch Light/Dark/System, reload, and change the OS appearance while System is selected.
+- Tab through controls. Confirm visible focus, menu arrow-key behavior, dialog focus trapping, Escape dismissal, and focus return.
+- Submit an empty form, then valid fictional values; check labels, error text, and focus.
+- Exercise select, checkbox, radio, switch, search/reset, loading, progress, retry, toast, popover, sheet, and confirmation controls.
+- Preview all three layouts. Collapse the sidebar, open the tablet drawer, and open mobile More.
+- Check English and long Bengali text in both themes at the five target widths and at 200% zoom; look for clipped text or horizontal page scrolling.
+- Check reduced-motion mode and a screen reader. Inspect the browser console.
+
+See [validation evidence](docs/DESIGN_SYSTEM_VALIDATION.md) for the executed results and remaining limitations.
+
+## Preview scope
+
+All family content is fictional. This work provides reusable UI/layout foundations, frontend-only authentication demonstrations, and a development dashboard/notification preview, without real authentication, backend APIs, or functional family modules. No database or Git/GitHub setup is included.
+
+**Remove or access-restrict /design-system before public production deployment.** Noindex metadata alone does not restrict access.
+

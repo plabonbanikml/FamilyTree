@@ -1,52 +1,58 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
-import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Bell,
   Check,
   CircleHelp,
   Database,
+  Download,
   Globe2,
   LockKeyhole,
   Palette,
   Shield,
-  Smartphone,
   UserRound,
 } from "lucide-react";
+import { navigateToLocale } from "@/i18n/changeLocale";
+import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSettingsWorkspace } from "@/features/settings/hooks/useSettingsWorkspace";
+import { LocalSecuritySection } from "@/features/settings/components/LocalSecuritySection";
 
-const CATEGORIES = ["account", "privacy", "security", "notifications", "appearance", "language", "data", "support"];
-const SWITCHES = {
-  privacy: ["profileVisibility", "contactVisibility", "birthdayVisibility", "onlineStatus", "invitationPreferences", "dataSharing"],
-  security: ["twoFactor", "securityAlerts", "newDeviceAlerts"],
-  notifications: [
-    "inApp",
-    "email",
-    "push",
-    "socialFeed",
-    "messaging",
-    "events",
-    "familyCare",
-    "emergency",
-    "deathVault",
-    "quietHours",
-    "reminders",
-  ],
-  appearance: ["reducedMotion", "largeText"],
-};
+const CATEGORIES = [
+  "account",
+  "privacy",
+  "notifications",
+  "appearance",
+  "language",
+  "data",
+  "support",
+];
 
 const ICON_MAP = {
   account: UserRound,
   privacy: Shield,
-  security: LockKeyhole,
   notifications: Bell,
   appearance: Palette,
   language: Globe2,
@@ -57,35 +63,19 @@ const ICON_MAP = {
 export function SettingsPage({ initial = "account" }) {
   const t = useTranslations("Settings");
   const locale = useLocale();
-  const router = useRouter();
-  const [tab, setTab] = useState(initial);
-  const [dialog, setDialog] = useState("");
-
-  function switchRows(group) {
-    return (
-      <div className="divide-y divide-border/70">
-        {SWITCHES[group].map((key) => (
-          <div key={key} className="flex min-h-12 items-center justify-between gap-4 py-2.5">
-            <label htmlFor={`setting-${key}`} className="cursor-pointer text-xs font-medium text-foreground">
-              {t(`controls.${key}`)}
-            </label>
-            <Switch
-              id={`setting-${key}`}
-              checked={false}
-              disabled
-            />
-          </div>
-        ))}
-      </div>
-    );
-  }
+  const ws = useSettingsWorkspace();
+  const [tab, setTab] = useState(
+    CATEGORIES.includes(initial) ? initial : "account"
+  );
 
   function section(title, description, children) {
     return (
-      <section className="space-y-4 rounded-2xl border border-border/80 bg-surface p-5 shadow-2xs">
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-xs">
         <div>
           <h2 className="text-base font-bold text-foreground">{title}</h2>
-          {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+          {description && (
+            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+          )}
         </div>
         {children}
       </section>
@@ -95,119 +85,159 @@ export function SettingsPage({ initial = "account" }) {
   return (
     <main id="main-content" className="mx-auto max-w-6xl space-y-4 pb-10">
       <div className="flex justify-end">
-        <Button size="sm" disabled className="h-9 gap-1.5 rounded-xl px-4 text-xs">
+        <Button
+          size="sm"
+          disabled={ws.saving}
+          onClick={ws.savePreferences}
+          className="h-9 gap-1.5 rounded-xl px-4 text-xs"
+        >
           <Check aria-hidden="true" className="size-4" />
           {t("savePreferences")}
         </Button>
       </div>
 
-      <Tabs value={tab} onValueChange={setTab} className="grid items-start gap-5 md:grid-cols-[14.5rem_minmax(0,1fr)]">
-        <div className="overflow-x-auto md:sticky md:top-20 md:overflow-visible">
-          <TabsList className="flex h-auto w-max flex-row rounded-2xl border border-border/80 bg-surface p-1.5 shadow-2xs md:w-full md:flex-col md:items-stretch">
-            {CATEGORIES.map((key) => {
-              const Icon = ICON_MAP[key];
-              return (
-                <TabsTrigger
-                  key={key}
-                  value={key}
-                  className="justify-start gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold md:w-full"
-                >
-                  <Icon aria-hidden="true" className="size-4" />
-                  {t(`categories.${key}`)}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        </div>
+      <Tabs
+        value={tab}
+        onValueChange={setTab}
+        className="grid items-start gap-5 md:grid-cols-[14.5rem_minmax(0,1fr)]"
+      >
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border border-border bg-card p-1.5 shadow-xs md:sticky md:top-20 md:flex-col md:items-stretch">
+          {CATEGORIES.map((key) => {
+            const Icon = ICON_MAP[key];
+            return (
+              <TabsTrigger
+                key={key}
+                value={key}
+                className="justify-start gap-2 rounded-xl px-3 py-2 text-xs font-semibold md:w-full"
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                {t(`categories.${key}`)}
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
 
         <div className="min-w-0 space-y-4">
           <TabsContent value="account" className="mt-0 space-y-4">
             {section(
               t("categories.account"),
               t("accountDescription"),
-              <>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="space-y-1.5 text-xs font-semibold text-foreground">
+              <div className="space-y-4">
+                <div className="rounded-xl border border-border bg-surface p-4">
+                  <p className="text-xs font-medium text-muted-foreground">
                     {t("email")}
-                    <Input className="rounded-xl" type="email" value="" readOnly />
-                  </label>
-                  <label className="space-y-1.5 text-xs font-semibold text-foreground">
-                    {t("phone")}
-                    <Input className="rounded-xl" value="" readOnly />
-                  </label>
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-foreground">
+                    {ws.email || "—"}
+                  </p>
+                  <span
+                    className={`mt-1 inline-block text-[0.72rem] font-medium ${
+                      ws.emailVerified ? "text-success" : "text-warning"
+                    }`}
+                  >
+                    {ws.emailVerified ? t("verifiedEmail") : t("unverifiedEmail")}
+                  </span>
                 </div>
-                <div className="flex flex-wrap gap-2 border-t border-border/70 pt-4">
-                  <Button size="sm" variant="outline" className="rounded-xl text-xs" onClick={() => setDialog("password")}>
-                    {t("changePassword")}
-                  </Button>
-                  <Button size="sm" variant="outline" className="rounded-xl text-xs" onClick={() => setDialog("deactivate")}>
-                    {t("deactivate")}
-                  </Button>
-                  <Button size="sm" variant="destructive" className="rounded-xl text-xs" onClick={() => setDialog("delete")}>
-                    {t("deleteAccount")}
-                  </Button>
+
+                {ws.settings.ownedSpaces.length > 0 && (
+                  <div className="rounded-xl border border-border bg-secondary-surface/50 p-4">
+                    <p className="text-xs font-semibold text-foreground">
+                      {t("ownedSpacesTitle")}
+                    </p>
+                    <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                      {ws.settings.ownedSpaces.map((sp) => (
+                        <li key={sp.id}>{sp.name}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button size="sm" variant="destructive" className="rounded-xl text-xs">
+                        {t("deleteAccount")}
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          {t("confirmations.delete.title")}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          {t("confirmations.delete.description")}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                        <AlertDialogAction
+                          variant="destructive"
+                          onClick={() => void ws.handleDeleteAccount()}
+                        >
+                          {t("understood")}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
-                <p className="text-xs text-muted-foreground">{t("accountWarning")}</p>
-              </>,
+              </div>
             )}
+            <LocalSecuritySection />
           </TabsContent>
 
           <TabsContent value="privacy" className="mt-0">
             {section(
               t("categories.privacy"),
               t("privacyDescription"),
-              <>
-                {switchRows("privacy")}
-                <div className="space-y-2 border-t border-border/70 pt-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t("blockedMembers")}</h3>
-                  <p className="text-xs text-muted-foreground">{t("noBlocked")}</p>
-                  <Button disabled size="sm" variant="outline" className="rounded-xl text-xs">
-                    {t("addBlocked")}
-                  </Button>
-                </div>
-              </>,
+              <p className="flex items-start gap-2 rounded-xl border border-border bg-secondary-surface/50 p-4 text-xs text-muted-foreground">
+                <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>{t("privacySummaryNote")}</span>
+              </p>
             )}
-          </TabsContent>
-
-          <TabsContent value="security" className="mt-0 space-y-4">
-            {section(
-              t("categories.security"),
-              t("securityDescription"),
-              <>
-                {switchRows("security")}
-                <Button size="sm" disabled variant="outline" className="rounded-xl text-xs" >
-                  {t("logoutDevices")}
-                </Button>
-              </>,
-            )}
-            {section(
-              t("activeSessions"),
-              null,
-              <div className="grid gap-3 sm:grid-cols-2">
-                <p className="text-xs text-muted-foreground">{t("unknownDevice")}</p>
-              </div>,
-            )}
-            {section(t("loginActivity"), null, <p className="text-xs text-muted-foreground">{t("recentLogin")}</p>)}
           </TabsContent>
 
           <TabsContent value="notifications" className="mt-0">
             {section(
               t("categories.notifications"),
               t("criticalAlertNote"),
-              <>
-                {switchRows("notifications")}
-                <div className="grid gap-3 border-t border-border/70 pt-4 sm:grid-cols-2">
-                  <label className="space-y-1 text-xs font-semibold">
-                    {t("quietStart")}
-                    <Input className="rounded-xl" type="time" disabled />
+              <div className="divide-y divide-border/70">
+                <div className="flex min-h-12 items-center justify-between gap-4 py-2.5">
+                  <label
+                    htmlFor="setting-familyInvitationAlerts"
+                    className="cursor-pointer text-xs font-medium text-foreground"
+                  >
+                    {t("familyInvitationAlerts")}
                   </label>
-                  <label className="space-y-1 text-xs font-semibold">
-                    {t("quietEnd")}
-                    <Input className="rounded-xl" type="time" disabled />
-                  </label>
+                  <Switch
+                    id="setting-familyInvitationAlerts"
+                    checked={ws.settings.familyInvitationAlerts}
+                    onCheckedChange={(checked) =>
+                      ws.setSettings((curr) => ({
+                        ...curr,
+                        familyInvitationAlerts: checked,
+                      }))
+                    }
+                  />
                 </div>
-                <p className="rounded-xl bg-emergency-soft p-3 text-xs text-emergency">{t("criticalAlerts")}</p>
-              </>,
+                <div className="flex min-h-12 items-center justify-between gap-4 py-2.5">
+                  <label
+                    htmlFor="setting-familyReviewAlerts"
+                    className="cursor-pointer text-xs font-medium text-foreground"
+                  >
+                    {t("familyReviewAlerts")}
+                  </label>
+                  <Switch
+                    id="setting-familyReviewAlerts"
+                    checked={ws.settings.familyReviewAlerts}
+                    onCheckedChange={(checked) =>
+                      ws.setSettings((curr) => ({
+                        ...curr,
+                        familyReviewAlerts: checked,
+                      }))
+                    }
+                  />
+                </div>
+              </div>
             )}
           </TabsContent>
 
@@ -215,22 +245,22 @@ export function SettingsPage({ initial = "account" }) {
             {section(
               t("categories.appearance"),
               t("appearanceDescription"),
-              <>
+              <div className="space-y-4">
                 <ThemeSwitcher />
-                <div className="space-y-2 text-xs font-semibold">
-                  {t("textSize")}
-                  <Select disabled>
-                    <SelectTrigger className="w-full rounded-xl sm:w-64">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="normal">{t("normal")}</SelectItem>
-                      <SelectItem value="large">{t("large")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <div className="pt-2">{switchRows("appearance")}</div>
+                <div className="flex min-h-12 items-center justify-between gap-4 border-t border-border pt-4">
+                  <label
+                    htmlFor="setting-comfort-text"
+                    className="cursor-pointer text-xs font-medium text-foreground"
+                  >
+                    {t("controls.largeText")}
+                  </label>
+                  <Switch
+                    id="setting-comfort-text"
+                    checked={ws.comfortLarge}
+                    onCheckedChange={ws.setComfortLarge}
+                  />
                 </div>
-              </>,
+              </div>
             )}
           </TabsContent>
 
@@ -238,46 +268,23 @@ export function SettingsPage({ initial = "account" }) {
             {section(
               t("categories.language"),
               t("languageDescription"),
-              <>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="space-y-1.5 text-xs font-semibold">
-                    {t("language")}
-                    <Select value={locale} onValueChange={(value) => router.replace("/settings", { locale: value })}>
-                      <SelectTrigger className="w-full rounded-xl">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="en">English</SelectItem>
-                        <SelectItem value="bn">বাংলা</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </label>
-                  <label className="space-y-1.5 text-xs font-semibold">
-                    {t("timezone")}
-                    <Select disabled>
-                      <SelectTrigger className="w-full rounded-xl">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Asia/Dhaka">Asia/Dhaka</SelectItem>
-                        <SelectItem value="UTC">UTC</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </label>
-                </div>
-                <label className="block space-y-1.5 text-xs font-semibold">
-                  {t("dateFormat")}
-                  <Select disabled>
-                    <SelectTrigger className="w-full rounded-xl sm:w-64">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="locale">{t("localeDefault")}</SelectItem>
-                      <SelectItem value="iso">YYYY-MM-DD</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </label>
-              </>,
+              <label className="block space-y-1.5 text-xs font-semibold">
+                {t("language")}
+                <Select
+                  value={locale}
+                  onValueChange={(value) => {
+                    if (value !== locale) navigateToLocale(value, "/settings");
+                  }}
+                >
+                  <SelectTrigger className="w-full rounded-xl sm:w-64">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="en">English</SelectItem>
+                    <SelectItem value="bn">বাংলা</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
             )}
           </TabsContent>
 
@@ -285,21 +292,16 @@ export function SettingsPage({ initial = "account" }) {
             {section(
               t("dataExport"),
               t("dataDescription"),
-              <Button size="sm" variant="outline" className="rounded-xl text-xs" onClick={() => router.push("/api/settings/export")}>
-                {t("requestExport")}
-              </Button>,
-            )}
-            {section(
-              t("dataConsequences"),
-              t("accountWarning"),
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" className="rounded-xl text-xs" onClick={() => setDialog("deactivate")}>
-                  {t("deactivate")}
-                </Button>
-                <Button size="sm" variant="destructive" className="rounded-xl text-xs" onClick={() => setDialog("delete")}>
-                  {t("deleteAccount")}
-                </Button>
-              </div>,
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={ws.exporting}
+                className="rounded-xl text-xs"
+                onClick={ws.handleExport}
+              >
+                <Download aria-hidden="true" className="size-3.5" />
+                {ws.exporting ? t("exporting") : t("requestExport")}
+              </Button>
             )}
           </TabsContent>
 
@@ -307,65 +309,18 @@ export function SettingsPage({ initial = "account" }) {
             {section(
               t("categories.support"),
               t("supportDescription"),
-              <>
-                <details className="rounded-xl border border-border/80 bg-background/60 p-3.5">
-                  <summary className="cursor-pointer text-xs font-bold text-foreground">{t("faqQuestion")}</summary>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("faqAnswer")}</p>
-                </details>
-                <label className="block space-y-1.5 text-xs font-semibold">
-                  {t("feedback")}
-                  <Input className="rounded-xl" placeholder={t("feedbackPlaceholder")} />
-                </label>
-                <Button size="sm" disabled variant="outline" className="rounded-xl text-xs">
-                  {t("sendFeedback")}
-                </Button>
-                <p className="text-xs text-muted-foreground">{t("draftTerms")}</p>
-              </>,
+              <details className="rounded-xl border border-border bg-surface p-3.5">
+                <summary className="cursor-pointer text-xs font-bold text-foreground">
+                  {t("faqQuestion")}
+                </summary>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  {t("faqAnswer")}
+                </p>
+              </details>
             )}
           </TabsContent>
         </div>
       </Tabs>
-
-      {/* Guarded Dialog — prevents MISSING_MESSAGE Settings.confirmations..title when dialog === "" */}
-      <Dialog open={Boolean(dialog)} onOpenChange={(open) => { if (!open) setDialog(""); }}>
-        {dialog && (
-          <DialogContent className="rounded-2xl">
-            <DialogHeader>
-              <DialogTitle>{t(`confirmations.${dialog}.title`)}</DialogTitle>
-              <DialogDescription>{t(`confirmations.${dialog}.description`)}</DialogDescription>
-            </DialogHeader>
-            {dialog === "password" ? (
-              <form
-                className="space-y-3"
-                onSubmit={(e) => e.preventDefault()}
-              >
-                <Input className="rounded-xl" type="password" autoComplete="current-password" placeholder={t("currentPassword")} />
-                <Input className="rounded-xl" type="password" autoComplete="new-password" placeholder={t("newPassword")} />
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" className="rounded-xl" onClick={() => setDialog("")}>
-                    {t("cancel")}
-                  </Button>
-                  <Button type="submit" className="rounded-xl" disabled>{t("save")}</Button>
-                </div>
-              </form>
-            ) : (
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" className="rounded-xl" onClick={() => setDialog("")}>
-                  {t("cancel")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="rounded-xl"
-                  disabled
-                >
-                  {t("confirmDemo")}
-                </Button>
-              </div>
-            )}
-          </DialogContent>
-        )}
-      </Dialog>
     </main>
   );
 }

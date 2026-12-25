@@ -1,88 +1,271 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, CalendarClock, MapPin, MessageCircle, Plus, Send, UsersRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
+import { useFormatter, useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { canManageEmergency, hasShiftConflict, isValidShift, joinShift, acceptAssignment, supportStatus, taskCoverage } from "@/features/emergency/utils/emergency";
+import {
+  canManageEmergency,
+  defaultLocalDateTime,
+  isValidShift,
+} from "@/features/emergency/utils/emergency";
+import { EmergencyWorkspaceHeader } from "@/features/emergency/components/EmergencyWorkspaceHeader";
+import { EmergencyOverviewTab } from "@/features/emergency/components/EmergencyOverviewTab";
+import { EmergencyShiftsTab } from "@/features/emergency/components/EmergencyShiftsTab";
+import { EmergencyTasksTab } from "@/features/emergency/components/EmergencyTasksTab";
+import { EmergencyUpdatesTab } from "@/features/emergency/components/EmergencyUpdatesTab";
+import { EmergencyDiscussionTab } from "@/features/emergency/components/EmergencyDiscussionTab";
+import { EmergencyCoordinatorsTab } from "@/features/emergency/components/EmergencyCoordinatorsTab";
+import { ResolveEmergencyDialog } from "@/features/emergency/components/ResolveEmergencyDialog";
 
-export function EmergencyWorkspace({ emergency, emergencies, memberId, members = [], onChange, onBack, onFinish }) {
+export function EmergencyWorkspace({
+  emergency,
+  currentUserId,
+  members = [],
+  onRefresh,
+  onBack,
+}) {
   const t = useTranslations("EmergencyFeed");
-  const locale = useLocale();
-  const manage = canManageEmergency(emergency, memberId);
+  const format = useFormatter();
+  const manage = canManageEmergency(emergency, currentUserId);
+
   const [tab, setTab] = useState("overview");
-  const [notice, setNotice] = useState("");
-  const [slotForm, setSlotForm] = useState({ title: "", start: "", end: "", location: emergency.location, instructions: "", capacity: 1 });
-  const [taskForm, setTaskForm] = useState({ title: "", instructions: "", location: emergency.location, deadline: "", required: 1 });
+  const [slotForm, setSlotForm] = useState(() => ({
+    title: "",
+    start: defaultLocalDateTime(1),
+    end: defaultLocalDateTime(3),
+    location: emergency.location || "",
+    instructions: "",
+    capacity: 1,
+  }));
+  const [taskTitle, setTaskTitle] = useState("");
   const [updateText, setUpdateText] = useState("");
   const [commentText, setCommentText] = useState("");
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editCommentText, setEditCommentText] = useState("");
+  const [resolveOpen, setResolveOpen] = useState(false);
   const [summary, setSummary] = useState(emergency.resolutionSummary || "");
-  const [finishMode, setFinishMode] = useState(null);
-  const format = (value) => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(value));
-  function patch(updater) { onChange(emergency.id, updater); }
-  function toast(text) { setNotice(text); setTimeout(() => setNotice(""), 3500); }
-  function updateSlot(slotId, updater) { patch((current) => ({ ...current, slots: current.slots.map((slot) => slot.id === slotId ? updater(slot) : slot), updatedAt: new Date().toISOString() })); }
-  function createSlot(event) {
-    event.preventDefault();
-    if (!manage || emergency.lifecycle !== "active" || !slotForm.title.trim() || !isValidShift(slotForm.start, slotForm.end) || Number(slotForm.capacity) < 1 || Number(slotForm.capacity) > 20) { toast(t("invalidShift")); return; }
-    patch((current) => ({ ...current, slots: [...current.slots, { ...slotForm, id: "slot-" + Math.random().toString(36).slice(2, 8), title: slotForm.title.trim(), capacity: Number(slotForm.capacity), volunteers: [] }] }));
-    setSlotForm({ ...slotForm, title: "", instructions: "" }); toast(t("slotCreated"));
-  }
-  function join(slot) {
-    const result = joinShift(slot, memberId);
-    if (!result.ok) { toast(t(result.reason === "full" ? "slotFull" : "alreadyJoined")); return; }
-    if (hasShiftConflict(emergencies, memberId, slot.start, slot.end, slot.id)) { toast(t("overlapWarning")); return; }
-    updateSlot(slot.id, () => result.slot);
-    patch((current) => ({ ...current, participants: [...new Set([...current.participants, memberId])] }));
-    toast(t("joinedSlot"));
-  }
-  function withdrawSlot(slot) { updateSlot(slot.id, (item) => ({ ...item, volunteers: item.volunteers.filter((volunteer) => volunteer.id !== memberId) })); toast(t("withdrew")); }
-  function updateDuty(slot, duty) { updateSlot(slot.id, (item) => ({ ...item, volunteers: item.volunteers.map((volunteer) => volunteer.id === memberId ? { ...volunteer, duty } : volunteer) })); toast(t("dutyUpdated")); }
-  function addTask(event) {
-    event.preventDefault();
-    if (!manage || emergency.lifecycle !== "active" || !taskForm.title.trim() || !Number.isInteger(Number(taskForm.required)) || Number(taskForm.required) < 1 || Number(taskForm.required) > 20) { toast(t("invalidTask")); return; }
-    patch((current) => ({ ...current, tasks: [...current.tasks, { ...taskForm, id: "task-" + Math.random().toString(36).slice(2, 8), title: taskForm.title.trim(), required: Number(taskForm.required), volunteers: [], status: "open" }] }));
-    setTaskForm({ ...taskForm, title: "", instructions: "" }); toast(t("taskCreated"));
-  }
-  function claimTask(task) {
-    if (emergency.lifecycle !== "active" || ["completed", "cancelled"].includes(task.status)) return;
-    if (task.volunteers.some((item) => item.id === memberId)) { patch((current) => ({ ...current, tasks: current.tasks.map((item) => item.id === task.id ? { ...item, volunteers: item.volunteers.filter((volunteer) => volunteer.id !== memberId), status: item.volunteers.filter((volunteer) => volunteer.id !== memberId && volunteer.status === "accepted").length ? "assigned" : "open" } : item) })); toast(t("withdrew")); return; }
-    if (task.volunteers.filter((item) => item.status === "accepted").length >= task.required) { toast(t("taskFull")); return; }
-    patch((current) => ({ ...current, tasks: current.tasks.map((item) => item.id === task.id ? { ...item, volunteers: [...item.volunteers, { id: memberId, status: "accepted" }], status: "assigned" } : item), participants: [...new Set([...current.participants, memberId])] }));
-    toast(t("taskClaimed"));
-  }
-  function addTimeline(field, content) { if (!content.trim() || !manage) return; patch((current) => ({ ...current, [field]: [{ id: field + "-" + Math.random().toString(36).slice(2, 8), authorId: memberId, text: content.trim(), time: new Date().toISOString() }, ...current[field]] })); }
-  function requestAssignment(itemId, kind, targetId) {
-    patch((current) => ({ ...current, assignmentRequests: [...current.assignmentRequests, { id: "assign-" + Math.random().toString(36).slice(2, 8), itemId, kind, targetId, status: "pending" }] }));
-    toast(t("assignmentRequested"));
-  }
-  function resolve(lifecycle) {
-    if (!manage) return;
-    const unfinished = emergency.tasks.filter((task) => !["completed", "cancelled"].includes(task.status)).length + emergency.slots.filter((slot) => slot.volunteers.some((person) => person.status === "accepted" && person.duty !== "completed")).length;
-    if (lifecycle === "resolved" && unfinished && !summary.trim()) { toast(t("summaryRequired")); return; }
-    onFinish(emergency.id, lifecycle, summary);
-    setFinishMode(null);
+  const [busy, setBusy] = useState(false);
+
+  const memberNameById = new Map(members.map((m) => [m.id, m.name]));
+  if (emergency.authorId && emergency.authorName) {
+    memberNameById.set(emergency.authorId, emergency.authorName);
   }
 
-  const totalVolunteers = emergency.slots.filter((slot) => slot.status !== "cancelled").reduce((sum, slot) => sum + slot.volunteers.filter((item) => item.status === "accepted").length, 0) + emergency.tasks.filter((task) => task.status !== "cancelled").reduce((sum, task) => sum + task.volunteers.filter((item) => item.status === "accepted").length, 0);
-  const totalNeeded = emergency.slots.filter((slot) => slot.status !== "cancelled").reduce((sum, slot) => sum + slot.capacity, 0) + emergency.tasks.filter((task) => task.status !== "cancelled").reduce((sum, task) => sum + task.required, 0);
-  return <main id="main-content" className="fixed inset-0 z-[var(--z-dialog)] flex flex-col overflow-y-auto bg-background md:inset-x-5 md:inset-y-4 md:rounded-xl md:border md:shadow-lg"><header className={`relative shrink-0 border-b p-4 sm:p-6 ${["critical", "urgent"].includes(emergency.priority) ? "bg-danger-soft" : "bg-card"}`}><div className="mx-auto max-w-6xl"><Button type="button" variant="ghost" onClick={onBack}><ArrowLeft aria-hidden="true" className="size-4" />{t("backToFeed")}</Button><div className="mt-3 flex flex-wrap items-start justify-between gap-4"><div className="max-w-3xl"><div className="flex flex-wrap gap-2"><span className="rounded-full bg-card px-3 py-1 text-caption font-semibold">{t(`priorities.${emergency.priority}`)}</span><span className="rounded-full bg-card px-3 py-1 text-caption">{t(`categories.${emergency.category}`)}</span><span className="rounded-full bg-card px-3 py-1 text-caption">{t(`lifecycle.${emergency.lifecycle}`)}</span><span className="rounded-full bg-card px-3 py-1 text-caption">{t(`support.${supportStatus(emergency)}`)}</span></div><h1 className="mt-3 text-page font-bold">{emergency.title}</h1><p className="mt-2 text-body text-muted-foreground">{emergency.description}</p><div className="mt-3 flex flex-wrap gap-4 text-caption text-muted-foreground"><span><MapPin aria-hidden="true" className="mr-1 inline size-4 text-primary" />{emergency.location}</span><span><UsersRound aria-hidden="true" className="mr-1 inline size-4 text-primary" />{t("affectedMember")}: {members.find((person) => person.id === emergency.affectedMemberId)?.name}</span></div></div><div className="flex items-center gap-3 rounded-lg border bg-card p-3"><div><p className="text-caption text-muted-foreground">{t("supportCoverage")}</p><p className="text-card-heading font-semibold">{totalVolunteers}/{totalNeeded} {t("peopleCovered")}</p></div><div className="w-20"><Progress value={totalNeeded ? totalVolunteers / totalNeeded * 100 : 0} /></div></div></div></div></header><div className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><p className="text-caption text-muted-foreground">{t("coordinatedBy")} <span lang="en">{members.find((person) => person.id === emergency.coordinatorId)?.name}</span></p>{manage && emergency.lifecycle === "active" && <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => setFinishMode("cancelled")}>{t("cancelEmergency")}</Button><Button type="button" onClick={() => setFinishMode("resolved")}>{t("resolveEmergency")}</Button></div>}</div>{notice && <p role="status" className="mb-3 rounded-lg bg-information-soft p-3 text-caption text-information">{notice}</p>}
-    <Tabs value={tab} onValueChange={setTab}><div className="overflow-x-auto"><TabsList className="w-max">{["overview", "support", "schedule", "tasks", "participants", "updates", "discussion", "coordinators"].map((key) => <TabsTrigger key={key} value={key}>{t(`tabs.${key}`)}</TabsTrigger>)}</TabsList></div>
-      <TabsContent value="overview" className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]"><section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"><h2 className="text-card-heading font-semibold">{t("situationOverview")}</h2><p className="text-body">{emergency.description}</p><p className="text-caption text-muted-foreground">{t("createdAt")} {format(emergency.createdAt)} · {t("lastUpdated")} {format(emergency.updatedAt)}</p><div className="rounded-lg bg-muted p-4"><p className="text-caption font-semibold">{t("notEmergencyService")}</p><p className="mt-1 text-caption text-muted-foreground">{t("safetyNotice")}</p></div>{emergency.resolutionSummary && <div className="rounded-lg bg-success-soft p-4 text-nav text-success">{emergency.resolutionSummary}</div>}</section><aside className="space-y-4"><section className="rounded-xl border bg-card p-4"><h2 className="text-nav font-semibold">{t("supportNeeded")}</h2><p className="mt-2 text-caption">{t("slotCount", { count: emergency.slots.filter((slot) => slot.volunteers.filter((person) => person.status === "accepted").length < slot.capacity).length })}</p><p className="mt-1 text-caption">{t("taskCount", { count: emergency.tasks.filter((task) => task.status !== "completed").length })}</p><Button type="button" size="sm" variant="outline" className="mt-3" onClick={() => setTab("support")}>{t("coordinateSupport")}</Button></section><section className="rounded-xl border bg-card p-4"><h2 className="text-nav font-semibold">{t("latestSituationUpdate")}</h2><p className="mt-2 text-caption text-muted-foreground">{emergency.updates[0]?.text || t("noUpdates")}</p></section><section className="rounded-xl border bg-card p-4"><h2 className="text-nav font-semibold">{t("coordinatorContact")}</h2><p className="mt-2 text-nav" lang="en">{members.find((person) => person.id === emergency.coordinatorId)?.name}</p><Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => toast(t("messageIntegration"))}><MessageCircle aria-hidden="true" className="size-4" />{t("messageCoordinator")}</Button></section></aside></TabsContent>
-      <TabsContent value="support" className="mt-5 space-y-4">{manage && emergency.lifecycle === "active" && <form onSubmit={createSlot} className="grid gap-2 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"><h2 className="text-card-heading font-semibold sm:col-span-2 lg:col-span-4">{t("addSupportSlot")}</h2><Input value={slotForm.title} onChange={(e) => setSlotForm({ ...slotForm, title: e.target.value })} placeholder={t("slotTitle")} aria-label={t("slotTitle")} required /><Input type="datetime-local" value={slotForm.start} onChange={(e) => setSlotForm({ ...slotForm, start: e.target.value })} aria-label={t("slotStart")} required /><Input type="datetime-local" value={slotForm.end} onChange={(e) => setSlotForm({ ...slotForm, end: e.target.value })} aria-label={t("slotEnd")} required /><Input type="number" min="1" max="20" value={slotForm.capacity} onChange={(e) => setSlotForm({ ...slotForm, capacity: e.target.value })} aria-label={t("volunteerCapacity")} /><Input value={slotForm.location} onChange={(e) => setSlotForm({ ...slotForm, location: e.target.value })} placeholder={t("location")} aria-label={t("location")} /><Input value={slotForm.instructions} onChange={(e) => setSlotForm({ ...slotForm, instructions: e.target.value })} placeholder={t("instructions")} aria-label={t("instructions")} /><Button type="submit"><Plus aria-hidden="true" className="size-4" />{t("addSlot")}</Button></form>}{emergency.slots.map((slot) => { const accepted = slot.volunteers.filter((person) => person.status === "accepted"); const mine = slot.volunteers.find((person) => person.id === memberId); const full = accepted.length >= slot.capacity; return <article key={slot.id} className="rounded-xl border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-card-heading font-semibold">{slot.title}</h2><p className="mt-1 flex flex-wrap gap-3 text-caption text-muted-foreground"><span><CalendarClock aria-hidden="true" className="mr-1 inline size-4" />{format(slot.start)} — {format(slot.end)}</span><span><MapPin aria-hidden="true" className="mr-1 inline size-4" />{slot.location}</span></p><p className="mt-2 text-body">{slot.instructions}</p></div><span className={`rounded-full px-3 py-1 text-caption ${full ? "bg-success-soft text-success" : accepted.length ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground"}`}>{t(full ? "slotFullStatus" : accepted.length ? "slotPartialStatus" : "slotAvailable", { filled: accepted.length, capacity: slot.capacity })}</span></div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><div className="flex gap-2">{accepted.map((person) => <span key={person.id} className="rounded-full bg-primary-soft px-3 py-1 text-caption" lang="en">{members.find((item) => item.id === person.id)?.name} · {t(`duty.${person.duty}`)}</span>)}</div><div className="flex flex-wrap gap-2">{!mine && !full && slot.status !== "cancelled" && emergency.lifecycle === "active" && <Button type="button" size="sm" onClick={() => join(slot)}>{t("joinShift")}</Button>}{mine?.status === "accepted" && <><Button type="button" size="sm" variant="outline" onClick={() => updateDuty(slot, mine.duty === "started" ? "completed" : "started")}>{t(mine.duty === "started" ? "completeDuty" : "startDuty")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => withdrawSlot(slot)}>{t("withdraw")}</Button></>}{manage && emergency.lifecycle === "active" && slot.status !== "cancelled" && <><Button type="button" size="sm" variant="outline" onClick={() => { const title = window.prompt(t("editSlotPrompt"), slot.title); if (title?.trim()) updateSlot(slot.id, (item) => ({ ...item, title: title.trim() })); }}>{t("edit")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => updateSlot(slot.id, (item) => ({ ...item, status: "cancelled" }))}>{t("cancelSlot")}</Button><Select onValueChange={(targetId) => requestAssignment(slot.id, "slot", targetId)}><SelectTrigger className="w-44"><SelectValue placeholder={t("assignVolunteer")} /></SelectTrigger><SelectContent>{members.filter((person) => !slot.volunteers.some((volunteer) => volunteer.id === person.id)).map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select></>}</div></div></article>; })}</TabsContent>
-      <TabsContent value="schedule" className="mt-5 space-y-3">{emergency.slots.slice().sort((a,b) => a.start.localeCompare(b.start)).map((slot) => <div key={slot.id} className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4"><span className="flex size-10 items-center justify-center rounded-lg bg-primary-soft text-primary"><CalendarClock aria-hidden="true" /></span><div className="min-w-0 flex-1"><h2 className="font-semibold">{slot.title}</h2><p className="text-caption text-muted-foreground">{format(slot.start)} — {format(slot.end)} · {slot.location}</p></div><span className="text-caption">{slot.volunteers.filter((person) => person.status === "accepted").length}/{slot.capacity}</span></div>)}</TabsContent>
-      <TabsContent value="tasks" className="mt-5 space-y-4">{manage && emergency.lifecycle === "active" && <form onSubmit={addTask} className="grid gap-2 rounded-xl border bg-card p-4 sm:grid-cols-2"><h2 className="text-card-heading font-semibold sm:col-span-2">{t("addAssistanceTask")}</h2><Input value={taskForm.title} onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })} placeholder={t("taskTitle")} aria-label={t("taskTitle")} required /><Input value={taskForm.location} onChange={(e) => setTaskForm({ ...taskForm, location: e.target.value })} placeholder={t("location")} aria-label={t("location")} /><Input type="datetime-local" value={taskForm.deadline} onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })} aria-label={t("deadline")} /><Input type="number" min="1" max="20" value={taskForm.required} onChange={(e) => setTaskForm({ ...taskForm, required: e.target.value })} aria-label={t("participantsNeeded")} /><Textarea className="sm:col-span-2" value={taskForm.instructions} onChange={(e) => setTaskForm({ ...taskForm, instructions: e.target.value })} placeholder={t("instructions")} aria-label={t("instructions")} /><Button type="submit">{t("addTask")}</Button></form>}{emergency.tasks.map((task) => { const mine = task.volunteers.some((person) => person.id === memberId); const percent = taskCoverage(task); return <article key={task.id} className="rounded-xl border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-card-heading font-semibold">{task.title}</h2><p className="mt-1 text-caption text-muted-foreground">{task.location} · {task.deadline ? format(task.deadline) : t("noDeadline")}</p><p className="mt-2 text-body">{task.instructions}</p></div><span className="rounded-full bg-muted px-3 py-1 text-caption">{t(`taskStatuses.${task.status}`)}</span></div><div className="mt-3 flex items-center gap-2"><Progress value={percent} className="flex-1" /><span className="text-caption">{t("taskCoverage", { count: task.volunteers.length, needed: task.required })}</span></div><div className="mt-3 flex flex-wrap gap-2">{emergency.lifecycle === "active" && ! ["completed", "cancelled"].includes(task.status) && !mine && task.volunteers.filter((person) => person.status === "accepted").length < task.required && <Button type="button" size="sm" onClick={() => claimTask(task)}>{t("claimTask")}</Button>}{mine && task.status !== "completed" && <><Button type="button" size="sm" variant="outline" onClick={() => patch((current) => ({ ...current, tasks: current.tasks.map((item) => item.id === task.id ? { ...item, status: item.status === "open" ? "inProgress" : "completed" } : item) }))}>{t(task.status === "inProgress" ? "completeTask" : "startTask")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => claimTask(task)}>{t("withdraw")}</Button></>}{manage && !["completed", "cancelled"].includes(task.status) && <><Button type="button" size="sm" variant="outline" onClick={() => { const title = window.prompt(t("editTaskPrompt"), task.title); if (title?.trim()) patch((current) => ({ ...current, tasks: current.tasks.map((item) => item.id === task.id ? { ...item, title: title.trim() } : item) })); }}>{t("edit")}</Button><Select onValueChange={(targetId) => requestAssignment(task.id, "task", targetId)}><SelectTrigger className="w-44"><SelectValue placeholder={t("assignVolunteer")} /></SelectTrigger><SelectContent>{members.filter((person) => !task.volunteers.some((volunteer) => volunteer.id === person.id)).map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select><Button type="button" size="sm" variant="ghost" onClick={() => patch((current) => ({ ...current, tasks: current.tasks.map((item) => item.id === task.id ? { ...item, status: "cancelled" } : item), history: [{ id: "history-" + Math.random().toString(36).slice(2, 8), action: "taskCancelled", note: task.title, actorId: memberId, time: new Date().toISOString() }, ...current.history] }))}>{t("cancelTask")}</Button></>}</div></article>; })}</TabsContent>
-      <TabsContent value="participants" className="mt-5 rounded-xl border bg-card p-4"><h2 className="text-card-heading font-semibold">{t("participants")}</h2><div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{emergency.participants.map((id) => <div key={id} className="flex items-center gap-3 rounded-lg bg-muted p-3"><span className="flex size-10 items-center justify-center rounded-full bg-primary-soft text-caption font-semibold text-primary">{members.find((person) => person.id === id)?.initials}</span><span lang="en" className="flex-1">{members.find((person) => person.id === id)?.name}</span>{emergency.coordinators.includes(id) && <span className="text-timestamp text-primary">{t("coordinator")}</span>}</div>)}</div><h3 className="mt-5 text-nav font-semibold">{t("pendingAssignmentRequests")}</h3>{emergency.assignmentRequests.filter((item) => item.status === "pending" && (item.targetId === memberId || manage)).map((request) => <div key={request.id} className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border p-3"><p className="flex-1 text-caption">{members.find((person) => person.id === request.targetId)?.name} · {t("assignmentRequestLabel")}</p>{request.targetId === memberId && <><Button type="button" size="sm" onClick={() => { const item = request.kind === "slot" ? emergency.slots.find((slot) => slot.id === request.itemId) : null; if (item && hasShiftConflict(emergencies, memberId, item.start, item.end, item.id)) { toast(t("overlapWarning")); return; } const result = acceptAssignment(emergency, request); if (!result.ok) { toast(t(result.reason === "full" ? "taskFull" : "alreadyJoined")); return; } patch((current) => ({ ...result.emergency, assignmentRequests: current.assignmentRequests.map((item) => item.id === request.id ? { ...item, status: "accepted" } : item), participants: [...new Set([...current.participants, memberId])] })); }}>{t("accept")}</Button><Button type="button" size="sm" variant="outline" onClick={() => patch((current) => ({ ...current, assignmentRequests: current.assignmentRequests.map((item) => item.id === request.id ? { ...item, status: "declined" } : item) }))}>{t("decline")}</Button></>}</div>)}</TabsContent>
-      <TabsContent value="updates" className="mt-5 space-y-4">{manage && emergency.lifecycle === "active" && <form onSubmit={(e) => { e.preventDefault(); addTimeline("updates", updateText); setUpdateText(""); }} className="flex gap-2 rounded-xl border bg-card p-3"><Textarea value={updateText} onChange={(e) => setUpdateText(e.target.value)} placeholder={t("updatePlaceholder")} aria-label={t("updatePlaceholder")} className="min-h-12" /><Button type="submit" size="icon" aria-label={t("postUpdate")}><Send aria-hidden="true" /></Button></form>}{emergency.updates.map((item) => <article key={item.id} className="rounded-xl border bg-card p-4"><p className="text-body">{item.text}</p><p className="mt-2 text-timestamp text-muted-foreground" lang="en">{members.find((person) => person.id === item.authorId)?.name} · {format(item.time)}</p></article>)}</TabsContent>
-      <TabsContent value="discussion" className="mt-5 space-y-4"><p className="rounded-lg bg-muted p-3 text-caption text-muted-foreground">{t("messagingIntegration")}</p><form onSubmit={(e) => { e.preventDefault(); if (commentText.trim()) { patch((current) => ({ ...current, comments: [...current.comments, { id: "comment-" + Math.random().toString(36).slice(2, 8), authorId: memberId, text: commentText.trim(), time: new Date().toISOString() }] })); setCommentText(""); } }} className="flex gap-2 rounded-xl border bg-card p-3"><Textarea value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={t("commentPlaceholder")} aria-label={t("commentPlaceholder")} className="min-h-12" /><Button type="submit" size="icon" aria-label={t("postComment")}><Send aria-hidden="true" /></Button></form>{emergency.comments.map((item) => <article key={item.id} className="rounded-xl border bg-card p-4"><p className="text-caption font-semibold" lang="en">{members.find((person) => person.id === item.authorId)?.name}</p><p className="mt-1 text-body">{item.text}</p><time className="mt-2 block text-timestamp text-muted-foreground">{format(item.time)}</time>{item.authorId === memberId && <div className="mt-2 flex gap-2"><Button type="button" size="sm" variant="ghost" onClick={() => { const text = window.prompt(t("editCommentPrompt"), item.text); if (text?.trim()) patch((current) => ({ ...current, comments: current.comments.map((comment) => comment.id === item.id ? { ...comment, text: text.trim() } : comment) })); }}>{t("edit")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => patch((current) => ({ ...current, comments: current.comments.filter((comment) => comment.id !== item.id) }))}>{t("delete")}</Button></div>}</article>)}</TabsContent>
-      <TabsContent value="coordinators" className="mt-5 rounded-xl border bg-card p-4"><h2 className="text-card-heading font-semibold">{t("coordinatorManagement")}</h2><p className="mt-1 text-caption text-muted-foreground">{t("coordinatorPermissionNote")}</p>{emergency.coordinators.map((id) => <p key={id} className="mt-3 text-nav" lang="en">{members.find((person) => person.id === id)?.name} · {id === emergency.coordinatorId ? t("leadCoordinator") : t("coCoordinator")}</p>)}{manage && emergency.lifecycle === "active" && <Select onValueChange={(id) => patch((current) => ({ ...current, coordinators: [...new Set([...current.coordinators, id])] }))}><SelectTrigger className="mt-4 w-full sm:w-64"><SelectValue placeholder={t("addCoordinator")} /></SelectTrigger><SelectContent>{members.filter((person) => !emergency.coordinators.includes(person.id)).map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select>}</TabsContent>
-    </Tabs></div>
-    <Dialog open={Boolean(finishMode)} onOpenChange={(open) => { if (!open) setFinishMode(null); }}><DialogContent><DialogHeader><DialogTitle>{t(finishMode === "resolved" ? "resolveEmergency" : "cancelEmergency")}</DialogTitle><DialogDescription>{t("outstandingDutyWarning", { count: emergency.tasks.filter((task) => task.status !== "completed").length + emergency.slots.filter((slot) => slot.volunteers.some((person) => person.status === "accepted" && person.duty !== "completed")).length })}</DialogDescription></DialogHeader>{finishMode === "resolved" && <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={t("resolutionSummary")} aria-label={t("resolutionSummary")} />}<div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setFinishMode(null)}>{t("keepActive")}</Button><Button type="button" variant={finishMode === "cancelled" ? "destructive" : "default"} onClick={() => resolve(finishMode)}>{t("confirm")}</Button></div></DialogContent></Dialog>
-  </main>;
+  const fmt = (value) =>
+    format.dateTime(new Date(value), "short") +
+    " · " +
+    format.dateTime(new Date(value), "time");
+
+  async function patchAlert(payload, successKey = null) {
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/emergencies/${encodeURIComponent(emergency.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      if (!res.ok) {
+        toast.error(t("actionError"));
+        return false;
+      }
+      await onRefresh?.();
+      if (successKey) toast.success(t(successKey));
+      return true;
+    } catch {
+      toast.error(t("actionError"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreateSlot(e) {
+    e.preventDefault();
+    if (
+      !slotForm.title.trim() ||
+      !isValidShift(slotForm.start, slotForm.end) ||
+      Number(slotForm.capacity) < 1
+    ) {
+      toast.error(t("invalidShift"));
+      return;
+    }
+    const ok = await patchAlert(
+      {
+        action: "createSlot",
+        title: slotForm.title.trim(),
+        start: new Date(slotForm.start).toISOString(),
+        end: new Date(slotForm.end).toISOString(),
+        location: slotForm.location.trim(),
+        instructions: slotForm.instructions.trim(),
+        capacity: Number(slotForm.capacity),
+      },
+      "slotCreated"
+    );
+    if (ok) {
+      setSlotForm((curr) => ({ ...curr, title: "", instructions: "" }));
+    }
+  }
+
+  async function handleAddTask(e) {
+    e.preventDefault();
+    if (!taskTitle.trim()) return;
+    const ok = await patchAlert(
+      { action: "addTask", title: taskTitle.trim() },
+      "taskCreated"
+    );
+    if (ok) setTaskTitle("");
+  }
+
+  const activeSlots = (emergency.slots || []).filter(
+    (slot) => slot.status !== "cancelled"
+  );
+  const tasks = emergency.tasks || [];
+  const totalVolunteers =
+    activeSlots.reduce((sum, s) => sum + (s.volunteers?.length || 0), 0) +
+    tasks.filter((tk) => tk.status === "claimed" || tk.status === "done").length;
+  const totalNeeded =
+    activeSlots.reduce((sum, s) => sum + Number(s.capacity || 0), 0) +
+    tasks.length;
+  const pct = totalNeeded
+    ? Math.min(100, Math.round((totalVolunteers / totalNeeded) * 100))
+    : 0;
+
+  return (
+    <main id="main-content" className="mx-auto min-w-0 max-w-6xl space-y-5 pb-10">
+      <EmergencyWorkspaceHeader
+        emergency={emergency}
+        manage={manage}
+        busy={busy}
+        totalVolunteers={totalVolunteers}
+        totalNeeded={totalNeeded}
+        pct={pct}
+        onBack={onBack}
+        onPatchAlert={patchAlert}
+        onOpenResolve={() => setResolveOpen(true)}
+      />
+
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-secondary-surface/80 p-1">
+          {[
+            "overview",
+            "support",
+            "tasks",
+            "updates",
+            "discussion",
+            "coordinators",
+          ].map((key) => (
+            <TabsTrigger
+              key={key}
+              value={key}
+              className="rounded-lg px-3 py-1.5 text-caption font-medium"
+            >
+              {t(`tabs.${key}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-4">
+          <EmergencyOverviewTab
+            emergency={emergency}
+            currentUserId={currentUserId}
+            activeSlots={activeSlots}
+            tasks={tasks}
+            fmt={fmt}
+            onGoSupport={() => setTab("support")}
+          />
+        </TabsContent>
+
+        <TabsContent value="support" className="mt-4">
+          <EmergencyShiftsTab
+            emergency={emergency}
+            manage={manage}
+            busy={busy}
+            currentUserId={currentUserId}
+            activeSlots={activeSlots}
+            memberNameById={memberNameById}
+            slotForm={slotForm}
+            onSlotFormChange={setSlotForm}
+            onCreateSlot={handleCreateSlot}
+            onPatchAlert={patchAlert}
+            fmt={fmt}
+          />
+        </TabsContent>
+
+        <TabsContent value="tasks" className="mt-4">
+          <EmergencyTasksTab
+            emergency={emergency}
+            manage={manage}
+            busy={busy}
+            currentUserId={currentUserId}
+            tasks={tasks}
+            taskTitle={taskTitle}
+            onTaskTitleChange={setTaskTitle}
+            onAddTask={handleAddTask}
+            onPatchAlert={patchAlert}
+          />
+        </TabsContent>
+
+        <TabsContent value="updates" className="mt-4">
+          <EmergencyUpdatesTab
+            emergency={emergency}
+            manage={manage}
+            busy={busy}
+            updateText={updateText}
+            onUpdateTextChange={setUpdateText}
+            onPatchAlert={patchAlert}
+            fmt={fmt}
+          />
+        </TabsContent>
+
+        <TabsContent value="discussion" className="mt-4">
+          <EmergencyDiscussionTab
+            comments={emergency.comments}
+            currentUserId={currentUserId}
+            busy={busy}
+            commentText={commentText}
+            onCommentTextChange={setCommentText}
+            editingCommentId={editingCommentId}
+            onEditingCommentIdChange={setEditingCommentId}
+            editCommentText={editCommentText}
+            onEditCommentTextChange={setEditCommentText}
+            onPatchAlert={patchAlert}
+            fmt={fmt}
+          />
+        </TabsContent>
+
+        <TabsContent value="coordinators" className="mt-4">
+          <EmergencyCoordinatorsTab
+            emergency={emergency}
+            manage={manage}
+            members={members}
+            memberNameById={memberNameById}
+            onPatchAlert={patchAlert}
+          />
+        </TabsContent>
+      </Tabs>
+
+      <ResolveEmergencyDialog
+        open={resolveOpen}
+        onOpenChange={setResolveOpen}
+        outstandingCount={tasks.filter((tk) => tk.status !== "done").length}
+        summary={summary}
+        onSummaryChange={setSummary}
+        busy={busy}
+        onConfirm={async () => {
+          const ok = await patchAlert(
+            { action: "resolve", resolutionSummary: summary },
+            "resolvedLocal"
+          );
+          if (ok) {
+            setResolveOpen(false);
+            onBack?.();
+          }
+        }}
+      />
+    </main>
+  );
 }

@@ -1,14 +1,12 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   AlertTriangle,
   BellRing,
   CheckCircle2,
   Droplets,
-  ExternalLink,
   HeartPulse,
   Loader2,
   MapPin,
@@ -16,83 +14,94 @@ import {
   Phone,
   PhoneCall,
   Pill,
-  Radio,
   ShieldAlert,
   ShieldOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { buildGoogleMapsUrl } from "@/features/emergency-bridge/data/bridgeSeed";
-import { recordBridgeDispatch } from "@/features/emergency-bridge/bridgeStore";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { LiveLocationMap } from "@/features/emergency-bridge/components/LiveLocationMap";
 
 export function ResponderCardPreview({
-  profile,
+  card,
   publicMode = false,
   source = "qr_scan",
   initialLocation = null,
   initialDispatch = null,
-  onTriggerAlert,
+  onDispatched,
 }) {
   const t = useTranslations("EmergencyBridge");
-  const latestScanCoords = profile?.scans?.[0]?.lat && profile?.scans?.[0]?.lng
-    ? {
-        lat: profile.scans[0].lat,
-        lng: profile.scans[0].lng,
-        accuracyMeters: profile.scans[0].accuracyMeters || 25,
-        label: profile.scans[0].location || "Last recorded scan location",
-        isLiveGps: false,
-      }
-    : null;
+  const format = useFormatter();
 
-  const [gpsStatus, setGpsStatus] = useState(initialLocation ? "locked" : "ready");
-  const [coords, setCoords] = useState(initialLocation || latestScanCoords);
+  const latestLog = Array.isArray(card?.logs) ? card.logs[0] : null;
+  const startingCoords =
+    initialLocation ||
+    (typeof latestLog?.latitude === "number" &&
+    typeof latestLog?.longitude === "number"
+      ? {
+          lat: latestLog.latitude,
+          lng: latestLog.longitude,
+          accuracyMeters: latestLog.accuracyMeters || 25,
+          label: latestLog.locationLabel || "",
+        }
+      : null);
+
+  const [gpsStatus, setGpsStatus] = useState(
+    initialLocation ? "locked" : "ready"
+  );
+  const [coords, setCoords] = useState(startingCoords);
   const [locationNote, setLocationNote] = useState("");
   const [dispatching, setDispatching] = useState(false);
   const [dispatchResult, setDispatchResult] = useState(initialDispatch);
-  const [dispatchError, setDispatchError] = useState(false);
   const autoTriggeredRef = useRef(false);
 
-  const automation = profile?.automation || {};
+  const visibility = card?.visibility || {
+    showBloodGroup: true,
+    showAllergies: true,
+    showConditions: true,
+    showMedications: true,
+    showEmergencyContacts: true,
+    notifyFamilyOnScan: true,
+  };
+  const automation = card?.automation || {
+    autoCaptureGpsOnScan: true,
+    autoNotifyFamilyInApp: true,
+    autoPostEmergencyFeed: true,
+  };
+  const contacts = Array.isArray(card?.contacts) ? card.contacts : [];
 
   async function dispatchAlert(resolvedCoords, noteText = "") {
+    if (!card?.token) return;
     setDispatching(true);
     const activeCoords = resolvedCoords || coords;
-    if (!activeCoords) {
-      setDispatchError(true);
-      setDispatching(false);
-      return;
-    }
-    const label = noteText.trim() || activeCoords.label || "";
-
+    const label = noteText.trim() || activeCoords?.label || "";
+    if (!activeCoords) setGpsStatus("fallback");
     try {
       const response = await fetch("/api/emergency-bridge/alert", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          profileId: profile.id,
-          token: profile.token,
+          token: card.token,
           source,
-          situation: source === "ai_photo_id" ? "Emergency AI Photo Match" : "Emergency QR Scan",
+          situation:
+            source === "ai_photo_id"
+              ? "Emergency AI Photo Match"
+              : "Emergency QR Scan",
           locationLabel: label,
-          lat: activeCoords.lat,
-          lng: activeCoords.lng,
-          accuracyMeters: activeCoords.accuracyMeters,
-          contacts: profile.contacts,
-          automation,
+          lat: activeCoords?.lat ?? null,
+          lng: activeCoords?.lng ?? null,
+          accuracyMeters: activeCoords?.accuracyMeters ?? null,
+          dispatchKey: globalThis.crypto?.randomUUID?.() || undefined,
         }),
       });
       const data = await response.json();
-      if (!response.ok || !data?.ok || !data.dispatch) throw new Error("dispatchFailed");
       if (data?.ok && data.dispatch) {
         setDispatchResult(data.dispatch);
-        setDispatchError(false);
-        recordBridgeDispatch(profile.id, data.dispatch);
-        if (onTriggerAlert) onTriggerAlert(data.dispatch);
-      } else setDispatchError(true);
+        onDispatched?.(data.dispatch);
+      }
     } catch {
-      setDispatchError(true);
+      // Quietly fail if offline
     } finally {
       setDispatching(false);
     }
@@ -101,8 +110,8 @@ export function ResponderCardPreview({
   function requestLiveGps(andAutoDispatch = false) {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setCoords(null);
-      setGpsStatus("error");
-      if (andAutoDispatch) setDispatchError(true);
+      setGpsStatus("fallback");
+      if (andAutoDispatch) dispatchAlert(null);
       return;
     }
     setGpsStatus("locating");
@@ -112,8 +121,7 @@ export function ResponderCardPreview({
           lat: position.coords.latitude,
           lng: position.coords.longitude,
           accuracyMeters: Math.round(position.coords.accuracy || 20),
-          label: `Live GPS (${position.coords.latitude.toFixed(4)}, ${position.coords.longitude.toFixed(4)})`,
-          isLiveGps: true,
+          label: `${position.coords.latitude.toFixed(4)}, ${position.coords.longitude.toFixed(4)}`,
         };
         setCoords(nextCoords);
         setGpsStatus("locked");
@@ -121,189 +129,211 @@ export function ResponderCardPreview({
       },
       () => {
         setCoords(null);
-        setGpsStatus("error");
-        if (andAutoDispatch) setDispatchError(true);
+        setGpsStatus("fallback");
+        if (andAutoDispatch) dispatchAlert(null);
       },
-      { enableHighAccuracy: true, timeout: 4500, maximumAge: 15000 },
+      { enableHighAccuracy: true, timeout: 4500, maximumAge: 15000 }
     );
   }
 
   useEffect(() => {
-    if (!publicMode || !profile?.active || autoTriggeredRef.current || initialDispatch) return undefined;
-    if (automation.autoCaptureGpsOnScan && profile.visibility?.notifyFamilyOnScan) {
+    if (
+      !publicMode ||
+      !card?.active ||
+      autoTriggeredRef.current ||
+      initialDispatch
+    ) {
+      return undefined;
+    }
+    if (automation.autoCaptureGpsOnScan && visibility.notifyFamilyOnScan) {
       autoTriggeredRef.current = true;
-      const timer = setTimeout(() => {
-        requestLiveGps(true);
-      }, 0);
+      const timer = setTimeout(() => requestLiveGps(true), 0);
       return () => clearTimeout(timer);
     }
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [publicMode, profile?.id]);
+  }, [publicMode, card?.id]);
 
-  if (!profile.active) {
+  if (!card?.active) {
     return (
-      <div className="rounded-2xl border border-dashed bg-muted/40 p-6 text-center">
+      <div className="rounded-2xl border border-dashed border-border bg-secondary-surface/50 p-6 text-center">
         <ShieldOff className="mx-auto size-8 text-muted-foreground" />
-        <p className="mt-3 text-nav font-semibold">{t("responder.pausedTitle")}</p>
-        <p className="mt-1 text-caption text-muted-foreground">{t("responder.pausedDesc")}</p>
+        <p className="mt-3 text-nav font-semibold text-foreground">
+          {t("responder.pausedTitle")}
+        </p>
+        <p className="mt-1 text-caption text-muted-foreground">
+          {t("responder.pausedDesc")}
+        </p>
       </div>
     );
   }
 
-  const { visibility } = profile;
-  const activeMapsUrl = coords ? buildGoogleMapsUrl(coords.lat, coords.lng) : dispatchResult?.mapsUrl || null;
+  const showContacts =
+    visibility.showEmergencyContacts !== false &&
+    visibility.showContacts !== false;
 
   return (
-    <article className="overflow-hidden rounded-2xl border-2 border-emergency/40 bg-card shadow-sm">
-      {/* Emergency Top Strip */}
-      <div className="bg-emergency px-4 py-3 text-white">
+    <article className="overflow-hidden rounded-2xl border-2 border-destructive/35 bg-card shadow-sm">
+      {/* Emergency Header Strip */}
+      <div className="bg-destructive px-4 py-3 text-destructive-foreground">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-caption font-bold uppercase tracking-wide">
             <ShieldAlert aria-hidden="true" className="size-4" />
             {t("responder.banner")}
           </span>
-          <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-timestamp font-medium">
+          <span className="rounded-full bg-background/20 px-2.5 py-0.5 text-timestamp font-medium">
             {t("responder.noLogin")}
           </span>
         </div>
       </div>
 
-      <div className="space-y-4 p-5">
-        {/* Identity + Portrait + Blood Group */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+      <div className="space-y-4 p-4 sm:p-5">
+        {/* Identity + Blood Group */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex items-center gap-3">
-            {profile.portrait && (
-              <span className="relative size-12 shrink-0 overflow-hidden rounded-full ring-2 ring-emergency/30">
-                <Image src={profile.portrait} alt={profile.name} fill sizes="48px" className="object-cover" />
-              </span>
-            )}
+            <MemberAvatar
+              person={{ name: card.personName }}
+              className="size-12 border-2 border-destructive/25"
+              sizes="48px"
+            />
             <div>
-              <h3 className="text-section font-bold text-foreground">{profile.name}</h3>
+              <h3 className="text-section font-bold text-foreground">
+                {card.personName}
+              </h3>
               <p className="text-caption text-muted-foreground">
-                {t("responder.ageLabel", { age: profile.age })} · {t(profile.relationKey)}
+                {card.age ? `${t("responder.ageLabel", { age: format.number(card.age) })} · ` : ""}
+                {card.relationLabel || ""}
               </p>
             </div>
           </div>
-          {visibility.showBloodGroup && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-emergency/30 bg-emergency-soft px-3.5 py-2 text-emergency">
+          {visibility.showBloodGroup !== false && card.bloodGroup && (
+            <div className="flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-destructive">
               <Droplets aria-hidden="true" className="size-4" />
-              <span className="text-section font-bold">{profile.bloodGroup}</span>
+              <span className="text-section font-bold">{card.bloodGroup}</span>
             </div>
           )}
         </div>
 
-        {/* Live Automated GPS Strip */}
-        <div className="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/60 p-3 dark:border-sky-900/50 dark:bg-sky-950/20">
+        {/* GPS Location Section (semantic Dark-Mode-safe surface) */}
+        <div className="space-y-2.5 rounded-xl border border-border bg-secondary-surface/50 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900 dark:text-sky-200">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
               {gpsStatus === "locating" ? (
-                <Loader2 className="size-3.5 animate-spin text-sky-600" />
+                <Loader2 className="size-3.5 animate-spin text-primary" />
               ) : (
-                <MapPin className="size-3.5 text-sky-600" />
+                <MapPin className="size-3.5 text-primary" />
               )}
               {gpsStatus === "locating"
                 ? t("gps.locating")
                 : gpsStatus === "locked"
                   ? t("gps.locked")
-                  : gpsStatus === "error"
-                    ? t("gps.error")
+                  : gpsStatus === "fallback"
+                    ? t("gps.fallback")
                     : t("gps.ready")}
             </span>
-            <div className="flex items-center gap-1.5">
-              {!activeMapsUrl && (
-                <span className="text-[11px] text-sky-700/80">{t("gps.ready")}</span>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => requestLiveGps(false)}
-                className="h-7 rounded-lg px-2 text-[11px] font-semibold text-sky-800"
-              >
-                {t("gps.refresh")}
-              </Button>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => requestLiveGps(false)}
+              className="h-7 rounded-lg px-2.5 text-[0.72rem]"
+            >
+              {t("gps.refresh")}
+            </Button>
           </div>
 
-          {coords && (
+          {coords ? (
             <LiveLocationMap
               lat={coords.lat}
               lng={coords.lng}
               label={locationNote.trim() || coords.label}
               accuracyMeters={coords.accuracyMeters}
               openMapLabel={t("gps.openMap")}
-              heightClass="h-40"
+              heightClass="h-36"
             />
+          ) : (
+            <p className="rounded-lg border border-dashed border-border px-3 py-2 text-caption text-muted-foreground">
+              {t("gps.fallback")}
+            </p>
           )}
 
           <Input
             value={locationNote}
             onChange={(e) => setLocationNote(e.target.value)}
             placeholder={t("gps.notePlaceholder")}
-            className="h-8 rounded-lg bg-white text-xs"
+            className="h-9 rounded-lg bg-surface text-xs"
           />
         </div>
 
-        {/* Consented Critical Medical Info */}
+        {/* Consented Medical Info */}
         <div className="grid gap-2.5">
-          {visibility.showAllergies && (
-            <div className="rounded-xl border border-warning/30 bg-warning-soft/70 p-3">
+          {visibility.showAllergies !== false && (
+            <div className="rounded-xl border border-warning/35 bg-warning-soft p-3">
               <p className="flex items-center gap-1.5 text-timestamp font-semibold uppercase text-warning">
                 <AlertTriangle aria-hidden="true" className="size-3.5" />
                 {t("fields.allergies")}
               </p>
               <p className="mt-1 text-caption font-medium text-foreground">
-                {profile.allergies || t("responder.noneListed")}
+                {card.allergies || t("responder.noneListed")}
               </p>
             </div>
           )}
 
-          {visibility.showConditions && (
-            <div className="rounded-xl border bg-muted/40 p-3">
+          {visibility.showConditions !== false && (
+            <div className="rounded-xl border border-border bg-secondary-surface/60 p-3">
               <p className="flex items-center gap-1.5 text-timestamp font-semibold uppercase text-primary">
                 <HeartPulse aria-hidden="true" className="size-3.5" />
                 {t("fields.conditions")}
               </p>
-              <p className="mt-1 text-caption text-foreground">{profile.conditions || t("responder.noneListed")}</p>
+              <p className="mt-1 text-caption text-foreground">
+                {card.conditions || t("responder.noneListed")}
+              </p>
             </div>
           )}
 
-          {visibility.showMedications && (
-            <div className="rounded-xl border bg-muted/40 p-3">
+          {visibility.showMedications !== false && (
+            <div className="rounded-xl border border-border bg-secondary-surface/60 p-3">
               <p className="flex items-center gap-1.5 text-timestamp font-semibold uppercase text-primary">
                 <Pill aria-hidden="true" className="size-3.5" />
                 {t("fields.medications")}
               </p>
-              <p className="mt-1 text-caption text-foreground">{profile.medications || t("responder.noneListed")}</p>
+              <p className="mt-1 text-caption text-foreground">
+                {card.medications || t("responder.noneListed")}
+              </p>
             </div>
           )}
 
-          {profile.doctorNote && (
-            <p className="rounded-lg bg-primary-soft/40 px-3 py-2 text-caption text-foreground">{profile.doctorNote}</p>
+          {card.medicalNotes && (
+            <p className="rounded-xl bg-primary-soft/50 px-3 py-2 text-caption text-foreground">
+              {card.medicalNotes}
+            </p>
           )}
         </div>
 
-        {/* 1-Tap Family Emergency Contacts */}
-        {visibility.showEmergencyContacts && profile.contacts.length > 0 && (
-          <div className="space-y-2 border-t pt-4">
-            <p className="text-caption font-semibold">{t("responder.contactsTitle")}</p>
+        {/* Emergency Contacts */}
+        {showContacts && contacts.length > 0 && (
+          <div className="space-y-2 border-t border-border pt-4">
+            <p className="text-caption font-semibold text-foreground">
+              {t("responder.contactsTitle")}
+            </p>
             <div className="space-y-2">
-              {profile.contacts.map((contact) => (
+              {contacts.map((contact, idx) => (
                 <a
-                  key={contact.id}
+                  key={contact.id || idx}
                   href={`tel:${contact.phone}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border bg-background px-3.5 py-2.5 transition hover:border-primary hover:bg-primary-soft/30"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5 transition hover:border-primary/40 hover:bg-primary-soft/25"
                 >
-                  <div>
-                    <p className="text-caption font-semibold text-foreground">{contact.name}</p>
-                    <p className="text-timestamp text-muted-foreground">
+                  <div className="min-w-0">
+                    <p className="truncate text-caption font-semibold text-foreground">
+                      {contact.name}
+                    </p>
+                    <p className="truncate text-timestamp text-muted-foreground">
                       {contact.relation} · {contact.phone}
                     </p>
                   </div>
-                  <Badge variant="secondary" className="gap-1">
+                  <Badge variant="secondary" className="shrink-0 gap-1">
                     <Phone aria-hidden="true" className="size-3" />
-                    {t("responder.callNow")}
+                    {t("responder.manualDial")}
                   </Badge>
                 </a>
               ))}
@@ -311,43 +341,54 @@ export function ResponderCardPreview({
           </div>
         )}
 
-        {/* Automated Multi-Channel Family Alert Dispatch */}
-        <div className="space-y-3 border-t pt-4">
-          {dispatchError && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-caption text-destructive">{t("dispatchFailed")}</p>}
+        {/* Alert Dispatch */}
+        <div className="space-y-3 border-t border-border pt-4">
           {dispatchResult ? (
-            <div className="space-y-2.5 rounded-xl border border-emerald-300/80 bg-emerald-50/75 p-3.5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-              <div className="flex items-center justify-between gap-2">
-                <p role="status" className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-600" />
-                  {t(dispatchResult.notified ? "dispatch.alertSentTitle" : "dispatch.scanRecordedTitle")}
-                </p>
-                {dispatchResult.notified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                  <Radio className="size-2.5 animate-pulse" />
-                  LIVE
-                </span>}
-              </div>
+            <div className="space-y-2.5 rounded-xl border border-success/35 bg-success-soft p-3.5">
+              <p
+                role="status"
+                className="flex items-center gap-1.5 text-xs font-bold text-success"
+              >
+                <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+                {t("dispatch.inAppSummary", {
+                  count: format.number(dispatchResult.inAppRecipientsCount || 0),
+                })}
+              </p>
+
+              <p className="text-[0.72rem] text-muted-foreground">
+                {t("dispatch.noExternalCarrierNote")}
+              </p>
 
               <div className="space-y-1.5">
                 {(dispatchResult.channels || []).map((ch, idx) => (
                   <div
                     key={`${ch.contactName}-${idx}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/90 px-2.5 py-2 text-[11px] shadow-2xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-2 text-[0.72rem]"
                   >
-                    <span className="font-semibold text-foreground">{ch.contactName}</span>
+                    <span className="font-semibold text-foreground">
+                      {ch.contactName}
+                    </span>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {ch.smsStatus === "sent" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/12 px-2 py-0.5 font-semibold text-sky-800">
-                          <MessageSquare className="size-3" />
-                          {t("dispatch.smsSent")}
+                      {ch.inAppStatus === "delivered" && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 font-semibold text-primary">
+                          <BellRing aria-hidden="true" className="size-3" />
+                          {t("dispatch.inAppDelivered")}
                         </span>
                       )}
-                      {ch.callStatus !== "disabled" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2 py-0.5 font-semibold text-rose-700">
-                          <PhoneCall className="size-3" />
-                          {ch.callStatus === "ringing" ? t("dispatch.callRinging") : t("dispatch.callQueued")}
+                      {(ch.externalSms === "not_supported_self_hosted" ||
+                        ch.smsStatus === "not_supported_self_hosted") && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary-surface px-2 py-0.5 font-medium text-muted-foreground">
+                          <MessageSquare aria-hidden="true" className="size-3" />
+                          {t("dispatch.externalSmsDisabled")}
                         </span>
                       )}
-                      {ch.smsStatus === "not_configured" && ch.callStatus === "not_configured" && <span className="text-muted-foreground">{t("dispatch.channelsNotConfigured")}</span>}
+                      {(ch.externalPhoneCall === "manual_device_dialer_only" ||
+                        ch.callStatus === "manual_device_dialer_only") && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary-surface px-2 py-0.5 font-medium text-muted-foreground">
+                          <PhoneCall aria-hidden="true" className="size-3" />
+                          {t("dispatch.manualDialerOnly")}
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -359,7 +400,7 @@ export function ResponderCardPreview({
                 variant="outline"
                 onClick={() => dispatchAlert(coords, locationNote)}
                 disabled={dispatching}
-                className="h-8 w-full rounded-lg bg-white text-xs"
+                className="h-8 w-full rounded-lg bg-card text-xs"
               >
                 {t("dispatch.resendUpdate")}
               </Button>
@@ -370,23 +411,21 @@ export function ResponderCardPreview({
               variant="destructive"
               disabled={dispatching}
               className="w-full gap-1.5 rounded-xl"
-              onClick={() => {
-                if (!coords) {
-                  requestLiveGps(true);
-                } else {
-                  dispatchAlert(coords, locationNote);
-                }
-              }}
+              onClick={() => dispatchAlert(coords, locationNote)}
             >
               {dispatching ? (
                 <Loader2 aria-hidden="true" className="size-4 animate-spin" />
               ) : (
                 <BellRing aria-hidden="true" className="size-4" />
               )}
-              {dispatching ? t("dispatch.sending") : t("dispatch.triggerButton")}
+              {dispatching
+                ? t("dispatch.sending")
+                : t("dispatch.triggerButton")}
             </Button>
           )}
-          <p className="text-center text-timestamp text-muted-foreground">{t("responder.privacyFooter")}</p>
+          <p className="text-center text-timestamp text-muted-foreground">
+            {t("responder.privacyFooter")}
+          </p>
         </div>
       </div>
     </article>

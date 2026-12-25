@@ -1,16 +1,19 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
-import { activeSpaces } from "../domain/workspace";
+import { createDemoWorkspace, DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
+import { activeSpaces, migrateLegacy } from "../domain/workspace";
 
 export const WORKSPACE_KEY = "familytree-workspaces-demo-v2";
-const emptyWorkspace = () => ({ version: 2, revision: 0, onboarding: "new", activeSpaceId: null, spaces: [] });
-const initial = emptyWorkspace();
+const initial = createDemoWorkspace();
 const serverSnapshot = JSON.stringify({ state: initial, storage: "saved" });
 let snapshot = serverSnapshot;
 let observedRaw;
+let sessionSpaces = [];
 const listeners = new Set();
+
+const localSpaces = (spaces) => spaces.filter((space) => !space.isDbSpace);
+const withSessionSpaces = (state) => ({ ...state, spaces: [...localSpaces(state.spaces), ...sessionSpaces] });
 
 function valid(state) {
   return state?.version === 2 && Number.isInteger(state.revision) && Array.isArray(state.spaces) && state.spaces.every((space) =>
@@ -27,8 +30,10 @@ function valid(state) {
 function getSnapshot() {
   if (typeof window === "undefined") return serverSnapshot;
   let raw;
+  let legacy;
   try {
     raw = window.localStorage.getItem(WORKSPACE_KEY);
+    if (!raw) legacy = window.localStorage.getItem("familytree-family-tree-demo-v1");
   } catch {
     const previous = JSON.parse(snapshot);
     snapshot = JSON.stringify({ ...previous, storage: "unavailable" });
@@ -39,12 +44,19 @@ function getSnapshot() {
   try {
     if (raw) {
       const parsed = JSON.parse(raw);
-      const state = { ...parsed, spaces: parsed.spaces.filter((space) => !["maternal-demo", "paternal-demo"].includes(space.id)) };
-      if (!valid(state)) throw new Error("invalid");
-      if (state.spaces.length !== parsed.spaces.length) window.localStorage.setItem(WORKSPACE_KEY, JSON.stringify(state));
-      snapshot = JSON.stringify({ state, storage: "saved" });
+      const spaces = parsed.spaces.filter((space) => !space.isDbSpace);
+      const activeSpaceId = spaces.some((space) => space.id === parsed.activeSpaceId) ? parsed.activeSpaceId : null;
+      const localState = { ...parsed, activeSpaceId, spaces };
+      if (!valid(localState)) throw new Error("invalid");
+      if (spaces.length !== parsed.spaces.length || activeSpaceId !== parsed.activeSpaceId) {
+        observedRaw = JSON.stringify(localState);
+        window.localStorage.setItem(WORKSPACE_KEY, observedRaw);
+      }
+      snapshot = JSON.stringify({ state: withSessionSpaces(localState), storage: "saved" });
     } else {
-      const state = emptyWorkspace();
+      let state = createDemoWorkspace();
+      if (legacy) state = migrateLegacy(JSON.parse(legacy), state, DEMO_ACCOUNT_ID);
+      state = withSessionSpaces(state);
       snapshot = JSON.stringify({ state, storage: "saved" });
     }
   } catch {
@@ -66,11 +78,29 @@ export function updateWorkspace(updater) {
   if (current.storage === "corrupt") throw new Error("storageCorrupt");
   const next = { ...updater(structuredClone(current.state)), revision: current.state.revision + 1 };
   if (!valid(next)) throw new Error("invalidData");
-  const raw = JSON.stringify(next);
+  sessionSpaces = next.spaces.filter((space) => space.isDbSpace);
+  const persistedSpaces = localSpaces(next.spaces);
+  const persistedActiveSpaceId = persistedSpaces.some((space) => space.id === next.activeSpaceId) ? next.activeSpaceId : null;
+  const raw = JSON.stringify({ ...next, activeSpaceId: persistedActiveSpaceId, spaces: persistedSpaces });
   let storage = "saved";
   try { window.localStorage.setItem(WORKSPACE_KEY, raw); observedRaw = raw; }
   catch { storage = "unavailable"; }
   snapshot = JSON.stringify({ state: next, storage });
+  for (const listener of listeners) listener();
+}
+
+export function replaceSessionFamilySpaces(spaces, retryableIds = new Set()) {
+  const current = JSON.parse(getSnapshot());
+  const retained = sessionSpaces.filter((space) => retryableIds.has(space.id));
+  sessionSpaces = [...spaces.filter((space) => space.isDbSpace), ...retained];
+  const allSpaces = [...localSpaces(current.state.spaces), ...sessionSpaces];
+  const activeSpaceId = allSpaces.some((space) => space.id === current.state.activeSpaceId)
+    ? current.state.activeSpaceId
+    : allSpaces[0]?.id || null;
+  snapshot = JSON.stringify({
+    ...current,
+    state: { ...current.state, activeSpaceId, spaces: allSpaces },
+  });
   for (const listener of listeners) listener();
 }
 
@@ -92,7 +122,8 @@ export function downloadCorruptWorkspace() {
 export function resetCorruptWorkspace() {
   const current = JSON.parse(getSnapshot());
   if (current.storage !== "corrupt") throw new Error("invalidTransition");
-  const state = emptyWorkspace();
+  const state = createDemoWorkspace();
+  sessionSpaces = [];
   const raw = JSON.stringify(state);
   window.localStorage.setItem(WORKSPACE_KEY, raw);
   observedRaw = raw;
@@ -104,7 +135,7 @@ export function updateActiveSpace(spaceId, action, updater) {
   updateWorkspace((state) => {
     const existing =
       activeSpaces(state, DEMO_ACCOUNT_ID).find((item) => item.id === spaceId) ||
-      state.spaces.find((item) => item.id === spaceId);
+      state.spaces.find((item) => item.id === spaceId && (item.id === "maternal-demo" || item.id === "paternal-demo"));
     if (!existing) throw new Error("noAccess");
     const hasDemoMembership = existing.memberships.some(
       (member) => member.accountId === DEMO_ACCOUNT_ID && member.status === "active",

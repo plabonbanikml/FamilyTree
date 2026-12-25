@@ -17,66 +17,141 @@ export async function GET() {
         familyCircle: [],
         upcomingEvents: [],
         activeEmergencies: [],
-        careTasks: [],
         recentPosts: [],
         unreadNotifications: 0,
       };
     }
 
     const now = new Date();
-    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
-    const [persons, upcomingEvents, activeEmergencies, recentPosts, careTasks, unreadNotifications] = await Promise.all([
+    const primaryMembership = await db.membership.findUnique({
+      where: { spaceId_userId: { spaceId: spaceIds[0], userId } },
+      select: { role: true, status: true },
+    });
+    const canSeeRestrictedPrimary =
+      primaryMembership?.status === "ACTIVE" &&
+      ["OWNER", "ADMIN"].includes(primaryMembership.role);
+
+    const [persons, upcomingEvents, activeEmergencies, recentPosts, unreadNotifications] = await Promise.all([
       db.person.findMany({
-        where: { spaceId: spaceIds[0], status: "PUBLISHED" },
+        where: {
+          spaceId: spaceIds[0],
+          status: "PUBLISHED",
+          ...(canSeeRestrictedPrimary
+            ? {}
+            : {
+                OR: [
+                  { visibility: { not: "RESTRICTED" } },
+                  { linkedUserId: userId },
+                ],
+              }),
+        },
         select: { id: true, name: true, gender: true, linkedUserId: true, birthYear: true },
         orderBy: { createdAt: "asc" },
         take: 12,
       }),
       db.familyEvent.findMany({
-        where: { spaceId: { in: spaceIds }, endAt: { gte: now } },
-        select: { id: true, name: true, category: true, startAt: true, location: true },
+        where: {
+          spaceId: { in: spaceIds },
+          endAt: { gte: now },
+        },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          startAt: true,
+          location: true,
+          visibility: true,
+          organizerId: true,
+          coOrganizersJson: true,
+          guests: { select: { userId: true, personId: true } },
+        },
         orderBy: { startAt: "asc" },
         take: 5,
       }),
       db.emergencyAlert.findMany({
         where: { spaceId: { in: spaceIds }, lifecycle: "active" },
-        select: { id: true, title: true, category: true, priority: true, location: true, createdAt: true },
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          priority: true,
+          location: true,
+          createdAt: true,
+          visibility: true,
+          authorId: true,
+          coordinatorsJson: true,
+        },
         orderBy: { createdAt: "desc" },
         take: 5,
       }),
       db.socialPost.findMany({
         where: { spaceId: { in: spaceIds } },
-        select: { id: true, content: true, createdAt: true, author: { select: { displayName: true } } },
+        select: {
+          id: true,
+          content: true,
+          createdAt: true,
+          visibility: true,
+          authorId: true,
+          author: { select: { displayName: true } },
+        },
         orderBy: { createdAt: "desc" },
         take: 5,
-      }),
-      db.careTask.findMany({
-        where: { spaceId: { in: spaceIds }, cancelled: false, startDate: { lte: today }, endDate: { gte: today } },
-        select: { id: true, title: true, instructions: true, timesJson: true,
-          occurrences: { where: { date: today }, select: { time: true, status: true } } },
-        orderBy: { createdAt: "asc" },
-        take: 8,
       }),
       db.notification.count({
         where: { recipientId: userId, readAt: null },
       }),
     ]);
 
+    const guestPersonIds = [
+      ...new Set(
+        upcomingEvents.flatMap((event) =>
+          (event.guests || []).map((guest) => guest.personId).filter(Boolean)
+        )
+      ),
+    ];
+    const linkedGuestPersons = guestPersonIds.length
+      ? await db.person.findMany({
+          where: { id: { in: guestPersonIds }, linkedUserId: userId },
+          select: { id: true },
+        })
+      : [];
+    const linkedGuestPersonIds = new Set(
+      linkedGuestPersons.map((person) => person.id)
+    );
+    const visibleUpcomingEvents = upcomingEvents.filter(
+      (event) =>
+        event.visibility === "family" ||
+        event.organizerId === userId ||
+        (Array.isArray(event.coOrganizersJson) &&
+          event.coOrganizersJson.includes(userId)) ||
+        (event.guests || []).some(
+          (guest) =>
+            guest.userId === userId ||
+            linkedGuestPersonIds.has(guest.personId)
+        )
+    );
+    const visibleEmergencies = activeEmergencies.filter(
+      (alert) =>
+        alert.visibility !== "selected" ||
+        alert.authorId === userId ||
+        (Array.isArray(alert.coordinatorsJson) &&
+          alert.coordinatorsJson.includes(userId))
+    );
+    const visibleRecentPosts = recentPosts.filter(
+      (post) =>
+        post.visibility === "family" ||
+        post.visibility === "public" ||
+        post.authorId === userId
+    );
+
     return {
       user,
       spacesCount: spaceIds.length,
       primarySpaceId: spaceIds[0],
       familyCircle: persons,
-      upcomingEvents,
-      activeEmergencies,
-      recentPosts,
-      careTasks: careTasks.flatMap((task) => (Array.isArray(task.timesJson) ? task.timesJson : []).map((time) => ({
-        id: task.id,
-        title: task.title,
-        instructions: task.instructions,
-        time,
-        status: task.occurrences.find((occurrence) => occurrence.time === time)?.status || "pending",
-      }))),
+      upcomingEvents: visibleUpcomingEvents,
+      activeEmergencies: visibleEmergencies,
+      recentPosts: visibleRecentPosts,
       unreadNotifications,
     };
   });

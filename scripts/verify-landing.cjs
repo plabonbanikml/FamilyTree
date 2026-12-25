@@ -31,7 +31,7 @@ async function main() {
     await page.goto(baseUrl);
     await page.getByRole("heading", { level: 1, name: /Every family has a story/ }).waitFor();
     assert.equal(await page.locator("figure").count(), 1);
-    assert.equal(await page.locator("figure [data-slot='avatar']").count(), 7);
+    assert.equal(await page.locator("figure [data-slot='avatar']").count(), 15);
     assert.equal(await page.locator("#features h3").count(), 7);
     assert.equal(await page.locator("#how-it-works li").count(), 3);
     result.checks.push("Hero, fictional three-generation tree, seven planned features, three steps");

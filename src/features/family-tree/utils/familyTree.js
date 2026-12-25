@@ -1,5 +1,6 @@
 export const MIN_ZOOM = 0.2;
 export const MAX_ZOOM = 2;
+const NODE_SPACING = 212;
 
 export function clampZoom(value, minimum = MIN_ZOOM) {
   return Math.min(MAX_ZOOM, Math.max(minimum, value));
@@ -103,20 +104,55 @@ export function getTreeLayout(members) {
     row.splice(0, row.length, ...grouped);
   }
 
-  // Final top-down barycentric alignment so half-sibling clusters sit directly beneath their parents
+  // Move partner groups as units in the final alignment. Sorting individual
+  // members here would undo the partner grouping above.
   for (let index = 1; index < generations.length; index++) {
+    const row = rows.get(generations[index]);
+    if (row.length < 2) continue;
     const before = generations.slice(0, index).flatMap((generation) => rows.get(generation).map((member) => member.id));
-    reorder(generations[index], before);
+    const neighborOrder = new Map(before.map((id, position) => [id, position]));
+    const previous = new Map(row.map((member, position) => [member.id, position]));
+    const byId = new Map(row.map((member) => [member.id, member]));
+    const partners = new Map(row.map((member) => [member.id, new Set()]));
+    for (const member of row) for (const spouseId of member.spouseIds || []) {
+      if (!byId.has(spouseId)) continue;
+      partners.get(member.id).add(spouseId);
+      partners.get(spouseId).add(member.id);
+    }
+    const placed = new Set();
+    const groups = [];
+    for (const member of row) {
+      if (placed.has(member.id)) continue;
+      const pending = [member.id];
+      const component = new Set();
+      while (pending.length) {
+        const id = pending.pop();
+        if (placed.has(id)) continue;
+        placed.add(id);
+        component.add(id);
+        pending.push(...partners.get(id));
+      }
+      groups.push([...component].sort((a, b) => previous.get(a) - previous.get(b)).map((id) => byId.get(id)));
+    }
+    const score = (group) => {
+      const parentPositions = group.flatMap((member) => (member.parentIds || [])
+        .filter((id) => neighborOrder.has(id)).map((id) => neighborOrder.get(id)));
+      return parentPositions.length
+        ? parentPositions.reduce((total, position) => total + position, 0) / parentPositions.length
+        : previous.get(group[0].id);
+    };
+    groups.sort((a, b) => score(a) - score(b) || previous.get(a[0].id) - previous.get(b[0].id));
+    row.splice(0, row.length, ...groups.flat());
   }
 
   const maxRowLength = Math.max(1, ...[...rows.values()].map((row) => row.length));
-  const width = Math.max(920, maxRowLength * 212 + 120);
+  const width = Math.max(920, maxRowLength * NODE_SPACING + 120);
   const height = Math.max(520, generations.length * 196 + 110);
   const positions = new Map();
   generations.forEach((generation, rowIndex) => {
     const row = rows.get(generation);
-    const gap = width / (row.length + 1);
-    row.forEach((member, index) => positions.set(member.id, { x: gap * (index + 1), y: 86 + rowIndex * 196 }));
+    const rowStart = (width - (row.length - 1) * NODE_SPACING) / 2;
+    row.forEach((member, index) => positions.set(member.id, { x: rowStart + index * NODE_SPACING, y: 86 + rowIndex * 196 }));
   });
   return { width, height, positions };
 }
@@ -128,7 +164,7 @@ export function getTreeConnections(members, positions) {
     const from = positions.get(fromId);
     const to = positions.get(toId);
     if (!from || !to || fromId === toId) return;
-    const key = `${type}:${[fromId, toId].sort().join(":")}`;
+    const key = type === "parent" ? `parent:${fromId}:${toId}` : `${type}:${[fromId, toId].sort().join(":")}`;
     if (!connections.has(key)) connections.set(key, { from, to, fromId, toId, type, key });
   };
   for (const member of members) {
@@ -146,8 +182,7 @@ export function getTreeConnections(members, positions) {
 export function getTreeParentRoutes(members, positions, selectedId = null) {
   const groups = new Map();
   for (const child of members) {
-    if (selectedId && child.id !== selectedId && !(child.parentIds || []).includes(selectedId)) continue;
-    const parentIds = [...new Set(child.parentIds || [])].filter((id) => positions.has(id) && (!selectedId || child.id === selectedId || id === selectedId)).sort();
+    const parentIds = [...new Set(child.parentIds || [])].filter((id) => positions.has(id)).sort();
     if (!parentIds.length || !positions.has(child.id)) continue;
     const key = `${child.generation}:${parentIds.join(":")}`;
     const group = groups.get(key) || { key, parentIds, children: [] };
@@ -184,7 +219,7 @@ export function getTreeParentRoutes(members, positions, selectedId = null) {
       while (lane < laneMaxX.length && laneMaxX[lane] + 14 > entry.minX) lane++;
       laneMaxX[lane] = entry.maxX;
 
-      const { group, parents, children, junctionX, childXs } = entry;
+      const { group, parents, children, junctionX } = entry;
       const childTop = Math.min(...children.map((child) => child.y - 54));
       const parentBottom = Math.max(...parents.map((parent) => parent.y + 54));
       const baseJunctionY = (parentBottom + childTop) / 2;
@@ -192,23 +227,32 @@ export function getTreeParentRoutes(members, positions, selectedId = null) {
       const junctionY = Math.min(childTop - 16, Math.max(parentBottom + 14, baseJunctionY + laneOffset));
       const busY = Math.min(childTop - 12, Math.max(junctionY, childTop - 22 + laneOffset * 0.5));
 
-      for (const parent of parents) {
+      const focusParent = selectedId && group.parentIds.includes(selectedId);
+      const focusChild = selectedId && group.children.includes(selectedId);
+      if (selectedId && !focusParent && !focusChild) continue;
+      const shownParents = focusParent ? parents.filter((parent) => parent.id === selectedId) : parents;
+      const shownChildren = focusChild ? children.filter((child) => child.id === selectedId) : children;
+      const shownParentIds = shownParents.map((parent) => parent.id);
+      const shownChildIds = shownChildren.map((child) => child.id);
+      const shownChildXs = shownChildren.map((child) => child.x);
+
+      for (const parent of shownParents) {
         routes.push({
           key: `${group.key}:parent:${parent.id}`,
-          path: `M ${parent.x} ${parent.y + 54} L ${junctionX} ${junctionY}`,
-          memberIds: [parent.id, ...group.children],
+          path: `M ${parent.x} ${parent.y + 54} V ${junctionY} H ${junctionX}`,
+          memberIds: [parent.id, ...shownChildIds],
         });
       }
       routes.push({
         key: `${group.key}:junction`,
-        path: `M ${junctionX} ${junctionY} V ${busY} M ${Math.min(junctionX, ...childXs)} ${busY} H ${Math.max(junctionX, ...childXs)}`,
-        memberIds: [...group.parentIds, ...group.children],
+        path: `M ${junctionX} ${junctionY} V ${busY} M ${Math.min(junctionX, ...shownChildXs)} ${busY} H ${Math.max(junctionX, ...shownChildXs)}`,
+        memberIds: [...shownParentIds, ...shownChildIds],
       });
-      for (const child of children) {
+      for (const child of shownChildren) {
         routes.push({
           key: `${group.key}:child:${child.id}`,
           path: `M ${child.x} ${busY} V ${child.y - 54}`,
-          memberIds: [child.id, ...group.parentIds],
+          memberIds: [child.id, ...shownParentIds],
         });
       }
     }

@@ -2,6 +2,7 @@ import { getPrisma } from "@/lib/prisma";
 import { protectedJson, readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { createFamilyNotifications } from "@/features/notifications/server";
 
 function serializeAlert(alert) {
   return {
@@ -90,8 +91,15 @@ export async function GET() {
         assignmentRequests: { orderBy: { createdAt: "desc" } },
       },
     });
+    const visible = alerts.filter(
+      (alert) =>
+        alert.visibility !== "selected" ||
+        alert.authorId === userId ||
+        (Array.isArray(alert.coordinatorsJson) &&
+          alert.coordinatorsJson.includes(userId))
+    );
 
-    return { currentUserId: userId, alerts: alerts.map(serializeAlert) };
+    return { currentUserId: userId, alerts: visible.map(serializeAlert) };
   });
 }
 
@@ -107,37 +115,59 @@ export async function POST(request) {
     if (!title || !description) throw new HttpError("invalidInput", 400);
 
     const tasksInput = Array.isArray(body.tasks) ? body.tasks.filter(Boolean) : [];
-    const created = await db.emergencyAlert.create({
-      data: {
-        spaceId: spaceIds[0],
-        authorId: userId,
-        affectedMemberName: body.affectedMemberName ? String(body.affectedMemberName).trim().slice(0, 120) : null,
-        title: title.slice(0, 180),
-        category: String(body.category || "hospital").slice(0, 32),
-        priority: String(body.priority || "urgent").slice(0, 16),
-        lifecycle: "active",
-        visibility: body.visibility === "selected" ? "selected" : "family",
-        urgencyScore: body.priority === "critical" ? 20 : body.priority === "urgent" ? 15 : 10,
-        description,
-        location: String(body.location || "").trim().slice(0, 200) || null,
-        bloodGroup: String(body.bloodGroup || "").trim().slice(0, 12) || null,
-        contactPhone: String(body.contactPhone || "").trim().slice(0, 40) || null,
-        coordinatorsJson: [userId],
-        tasks: {
-          create: tasksInput.map((taskTitle) => ({
-            title: String(taskTitle).trim().slice(0, 160),
-            status: "open",
-          })),
+    const visibility = body.visibility === "selected" ? "selected" : "family";
+    const created = await db.$transaction(async (tx) => {
+      const alert = await tx.emergencyAlert.create({
+        data: {
+          spaceId: spaceIds[0],
+          authorId: userId,
+          affectedMemberName: body.affectedMemberName
+            ? String(body.affectedMemberName).trim().slice(0, 120)
+            : null,
+          title: title.slice(0, 180),
+          category: String(body.category || "hospital").slice(0, 32),
+          priority: String(body.priority || "urgent").slice(0, 16),
+          lifecycle: "active",
+          visibility,
+          urgencyScore:
+            body.priority === "critical" ? 20 : body.priority === "urgent" ? 15 : 10,
+          description,
+          location: String(body.location || "").trim().slice(0, 200) || null,
+          bloodGroup: String(body.bloodGroup || "").trim().slice(0, 12) || null,
+          contactPhone: String(body.contactPhone || "").trim().slice(0, 40) || null,
+          coordinatorsJson: [userId],
+          tasks: {
+            create: tasksInput.map((taskTitle) => ({
+              title: String(taskTitle).trim().slice(0, 160),
+              status: "open",
+            })),
+          },
         },
-      },
-      include: {
-        author: { select: { id: true, displayName: true } },
-        tasks: true,
-        slots: true,
-        updates: { include: { author: { select: { id: true, displayName: true } } } },
-        comments: { include: { author: { select: { id: true, displayName: true } } } },
-        assignmentRequests: true,
-      },
+        include: {
+          author: { select: { id: true, displayName: true } },
+          tasks: true,
+          slots: true,
+          updates: { include: { author: { select: { id: true, displayName: true } } } },
+          comments: { include: { author: { select: { id: true, displayName: true } } } },
+          assignmentRequests: true,
+        },
+      });
+      if (visibility === "family") {
+        const members = await tx.membership.findMany({
+          where: { spaceId: spaceIds[0], status: "ACTIVE", userId: { not: userId } },
+          select: { userId: true },
+        });
+        if (members.length) {
+          await createFamilyNotifications(tx, {
+            recipientIds: members.map((m) => m.userId),
+            spaceId: spaceIds[0],
+            kind: "EMERGENCY_ALERT_CREATED",
+            subjectId: alert.id,
+            actionRequired: true,
+          });
+        }
+      }
+      return alert;
     });
 
     return { alert: serializeAlert(created) };

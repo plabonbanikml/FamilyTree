@@ -15,7 +15,7 @@ export function validatePassword(value, t) {
 export function validateLogin(values, t) {
   return {
     email: validateEmail(values.email, t),
-    password: !values.password ? t("common.required") : null,
+    password: validatePassword(values.password, t),
   };
 }
 

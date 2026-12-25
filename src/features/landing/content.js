@@ -8,6 +8,7 @@
   BookHeart,
 } from "lucide-react";
 
+export { FAMILY_MEMBERS } from "@/mocks/familyTree";
 
 export const LANDING_TREE_NODES = [
   // Generation 1

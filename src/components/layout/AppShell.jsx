@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 import { MobileNavigation } from "@/components/layout/MobileNavigation";
-import { useOptionalNotifications } from "@/features/notifications/context/NotificationContext";
-import { useUnreadMessages } from "@/features/messaging/useUnreadMessages";
+import { useOptionalNotifications } from "@/features/notifications/workspace";
+import { useUnreadMessages } from "@/features/messaging/client";
 import { cn } from "@/lib/utils";
 
 export function AppShell({ children, title, fullWidth = false, preview = false }) {

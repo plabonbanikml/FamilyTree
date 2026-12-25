@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>FamilyTree — Database ER Schema Diagram</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: #FAF8F5;
+    color: #26212A;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .cover-page { page-break-after: always; display: flex; flex-direction: column; gap: 12px; }
+  .hero {
+    background: linear-gradient(135deg, #67466F 0%, #4A3052 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 18px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .hero h1 { margin: 0; font-size: 23px; }
+  .hero p { margin: 4px 0 0; font-size: 11.5px; opacity: 0.9; }
+  .stats-row { display: flex; gap: 10px; }
+  .stat-pill { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 7px 14px; text-align: center; min-width: 82px; }
+  .stat-pill .num { font-size: 18px; font-weight: 800; color: #F2D6B3; }
+  .stat-pill .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; }
+  .overview-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: start; }
+  .panel { background: #fff; border: 1px solid #E5DFD7; border-radius: 12px; padding: 12px 15px; }
+  .panel h3 { margin: 0 0 8px; font-size: 12px; color: #67466F; text-transform: uppercase; letter-spacing: 0.5px; }
+  .summary-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  .summary-table th { text-align: left; background: #F5F1EC; padding: 5px 8px; border-bottom: 1px solid #E0D8CE; font-size: 9.5px; text-transform: uppercase; color: #5C5364; }
+  .summary-table td { padding: 5px 8px; border-bottom: 1px solid #EFEAE3; vertical-align: top; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .legend-bar { display: flex; gap: 14px; align-items: center; font-size: 10px; color: #554D5D; background: #fff; border: 1px solid #E5DFD7; border-radius: 10px; padding: 7px 14px; }
+
+  .domain-section { page-break-before: always; }
+  .domain-banner { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-radius: 10px; margin-bottom: 10px; }
+  .domain-banner h2 { margin: 0; font-size: 14px; }
+  .domain-meta { font-size: 10.5px; font-weight: 600; color: #5C5364; }
+
+  .er-stage {
+    position: relative;
+    background: #FFFFFF;
+    border: 1px solid #E5DFD7;
+    border-radius: 12px;
+    padding: 16px 14px 18px;
+    min-height: 540px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 56px;
+  }
+  .er-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .er-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .table-card {
+    width: 195px;
+    background: #fff;
+    border: 1.5px solid #67466F;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 5px rgba(38,33,42,0.08);
+  }
+  .table-card.external-hub {
+    border-style: dashed;
+    background: #FAF8F5;
+  }
+  .table-head {
+    color: #fff;
+    padding: 4px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .col-count { font-size: 8.5px; opacity: 0.85; font-weight: 500; }
+  .col-table { width: 100%; border-collapse: collapse; font-size: 8.5px; }
+  .col-table tr { border-bottom: 1px solid #F2EDE7; }
+  .col-table tr:last-child { border-bottom: none; }
+  .col-table td { padding: 2px 6px; }
+  .col-name { font-weight: 600; color: #26212A; white-space: nowrap; }
+  .col-type { text-align: right; color: #6F6578; font-family: Consolas, monospace; font-size: 8px; }
+  .more-cols { text-align: center; color: #7C7286; font-style: italic; font-size: 8px; background: #FAF8F5; }
+  .badge { display: inline-block; font-size: 7px; font-weight: 800; padding: 0.5px 3px; border-radius: 3px; margin-right: 3px; }
+  .badge.pk { background: #F5E6C8; color: #8A5A12; border: 1px solid #DFC28B; }
+  .badge.fk { background: #EFE4F3; color: #67466F; border: 1px solid #D4BDDD; }
+  .badge.uq { background: #E0F2F1; color: #1B6B63; border: 1px solid #A8DAD4; }
+</style>
+</head>
+<body>
+
+<div class="cover-page">
+  <div class="hero">
+    <div>
+      <h1>FamilyTree — Relational Database ER Schema Diagram</h1>
+      <p>MariaDB 10.11 (XAMPP) &middot; Prisma ORM v7.10.1 &middot; 46 Normalized Tables &middot; Full Crow&apos;s-Foot / 1:N ER Connectors</p>
+    </div>
+    <div class="stats-row">
+      <div class="stat-pill"><div class="num">46</div><div class="lbl">Tables</div></div>
+      <div class="stat-pill"><div class="num">78</div><div class="lbl">FK Lines</div></div>
+      <div class="stat-pill"><div class="num">7</div><div class="lbl">ER Pages</div></div>
+    </div>
+  </div>
+
+  <div class="overview-grid">
+    <div class="panel">
+      <h3>High-Level Entity-Relationship Architecture (Hub &amp; Spoke)</h3>
+      <svg viewBox="0 0 640 330" width="100%" height="315" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#67466F" />
+          </marker>
+        </defs>
+        <line x1="210" y1="165" x2="410" y2="165" stroke="#67466F" stroke-width="2.2" marker-end="url(#arr)" marker-start="url(#arr)" />
+        <text x="310" y="156" text-anchor="middle" font-size="9.5" fill="#67466F" font-weight="700">Membership (N:M)</text>
+        <line x1="130" y1="78" x2="130" y2="132" stroke="#67466F" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="130" y1="198" x2="130" y2="252" stroke="#2C5E9E" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="495" y1="132" x2="495" y2="78" stroke="#2E6F5E" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="430" y1="132" x2="317" y2="78" stroke="#B4692D" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="440" y1="198" x2="305" y2="252" stroke="#7C4D8B" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="495" y1="198" x2="465" y2="252" stroke="#B83B4B" stroke-width="1.8" marker-end="url(#arr)" />
+        <line x1="555" y1="198" x2="585" y2="252" stroke="#1F7A7A" stroke-width="1.8" marker-end="url(#arr)" />
+
+        <rect x="35" y="18" width="190" height="58" rx="10" fill="#F6F0F8" stroke="#67466F" stroke-width="1.8" />
+        <text x="130" y="40" text-anchor="middle" font-size="11" font-weight="700" fill="#67466F">Auth &amp; Profile (7)</text>
+        <text x="130" y="56" text-anchor="middle" font-size="9" fill="#4A4452">Session, Account, Profile, Image</text>
+
+        <rect x="240" y="18" width="155" height="58" rx="10" fill="#FDF5EE" stroke="#B4692D" stroke-width="1.8" />
+        <text x="317" y="40" text-anchor="middle" font-size="11" font-weight="700" fill="#B4692D">Events &amp; Wishes (8)</text>
+        <text x="317" y="56" text-anchor="middle" font-size="9" fill="#4A4452">Event, Guest, Task, Poll, Wish</text>
+
+        <rect x="410" y="18" width="195" height="58" rx="10" fill="#EEF7F4" stroke="#2E6F5E" stroke-width="1.8" />
+        <text x="507" y="40" text-anchor="middle" font-size="11" font-weight="700" fill="#2E6F5E">Family Tree Graph (9)</text>
+        <text x="507" y="56" text-anchor="middle" font-size="9" fill="#4A4452">Person, Relationship, Proposal</text>
+
+        <rect x="50" y="134" width="160" height="62" rx="12" fill="#67466F" />
+        <text x="130" y="160" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">User (Core Hub)</text>
+        <text x="130" y="178" text-anchor="middle" font-size="9.5" fill="#F2D6B3">PK: id (UUID) &middot; email (UQ)</text>
+
+        <rect x="412" y="134" width="175" height="62" rx="12" fill="#2E6F5E" />
+        <text x="499" y="160" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">FamilySpace (Hub)</text>
+        <text x="499" y="178" text-anchor="middle" font-size="9.5" fill="#D5EFE7">PK: id (UUID) &middot; ownerId (FK)</text>
+
+        <rect x="20" y="254" width="185" height="58" rx="10" fill="#EFF5FC" stroke="#2C5E9E" stroke-width="1.8" />
+        <text x="112" y="276" text-anchor="middle" font-size="11" font-weight="700" fill="#2C5E9E">Social &amp; Friends (4)</text>
+        <text x="112" y="292" text-anchor="middle" font-size="9" fill="#4A4452">SocialPost, Comment, Reaction</text>
+
+        <rect x="218" y="254" width="165" height="58" rx="10" fill="#F7F1FA" stroke="#7C4D8B" stroke-width="1.8" />
+        <text x="300" y="276" text-anchor="middle" font-size="11" font-weight="700" fill="#7C4D8B">Messaging &amp; Rooms (4)</text>
+        <text x="300" y="292" text-anchor="middle" font-size="9" fill="#4A4452">Thread, Participant, Message</text>
+
+        <rect x="396" y="254" width="128" height="58" rx="10" fill="#FDF1F3" stroke="#B83B4B" stroke-width="1.8" />
+        <text x="460" y="276" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B83B4B">Emergency (8)</text>
+        <text x="460" y="292" text-anchor="middle" font-size="8.5" fill="#4A4452">Alert, Slot, Bridge QR</text>
+
+        <rect x="534" y="254" width="96" height="58" rx="10" fill="#EDF8F8" stroke="#1F7A7A" stroke-width="1.8" />
+        <text x="582" y="276" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1F7A7A">Care (4)</text>
+        <text x="582" y="292" text-anchor="middle" font-size="8.5" fill="#4A4452">Grant, Rx, Task</text>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <h3>Domain Breakdown (All 46 MariaDB Tables)</h3>
+      <table class="summary-table">
+        <thead><tr><th>Domain</th><th style="text-align:center">Tables</th><th>Models Included</th></tr></thead>
+        <tbody><tr>
+      <td><span class="dot" style="background:#67466F"></span><strong>1. Authentication, Identity &amp; User Profile</strong></td>
+      <td style="text-align:center;font-weight:700">10</td>
+      <td style="font-size:10.5px;color:#4a4452">User, UserSettings, UserProfile, ProfileImage, AuthSession, AuthAccount, AuthVerification, AuthRateLimit, JoinAttemptBucket, AuditEvent</td>
+    </tr><tr>
+      <td><span class="dot" style="background:#2E6F5E"></span><strong>2. Family Space, Tree Graph &amp; Governance</strong></td>
+      <td style="text-align:center;font-weight:700">8</td>
+      <td style="font-size:10.5px;color:#4a4452">FamilySpace, Membership, Invitation, Person, Relationship, RelationshipProposal, PersonClaim, Notification</td>
+    </tr><tr>
+      <td><span class="dot" style="background:#B4692D"></span><strong>3. Family Events &amp; Celebrations</strong></td>
+      <td style="text-align:center;font-weight:700">8</td>
+      <td style="font-size:10.5px;color:#4a4452">FamilyEvent, EventGuest, EventTask, EventExpense, EventContribution, EventPoll, EventComment, CelebrationWish</td>
+    </tr><tr>
+      <td><span class="dot" style="background:#2C5E9E"></span><strong>4. Social Feed &amp; Verified Friends</strong></td>
+      <td style="text-align:center;font-weight:700">4</td>
+      <td style="font-size:10.5px;color:#4a4452">SocialPost, SocialComment, SocialReaction, FriendConnection</td>
+    </tr><tr>
+      <td><span class="dot" style="background:#7C4D8B"></span><strong>5. Family Messaging &amp; Live Rooms</strong></td>
+      <td style="text-align:center;font-weight:700">4</td>
+      <td style="font-size:10.5px;color:#4a4452">ChatThread, ChatParticipant, ChatMessage, ChatSendBucket</td>
+    </tr><tr>
+      <td><span class="dot" style="background:#B83B4B"></span><strong>6. Emergency Feed &amp; Emergency Bridge QR</strong></td>
+      <td style="text-align:center;font-weight:700">8</td>
+      <td style="font-size:10.5px;color:#4a4452">EmergencyAlert, EmergencySlot, EmergencyUpdate, EmergencyComment, EmergencyAssignmentRequest, EmergencyTask, EmergencyBridgeCard, EmergencyBridgeLog</td>
+    </tr><tr>
+      <td><span class="dot" style="background:#1F7A7A"></span><strong>7. Family Care &amp; Elder Support</strong></td>
+      <td style="text-align:center;font-weight:700">4</td>
+      <td style="font-size:10.5px;color:#4a4452">CareAccessGrant, CarePrescription, CareTask, CareOccurrence</td>
+    </tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="legend-bar">
+    <strong>ER Legend:</strong>
+    <span><span class="badge pk">PK</span> Primary Key</span>
+    <span><span class="badge fk">FK</span> Foreign Key</span>
+    <span><span class="badge uq">UQ</span> Unique</span>
+    <span><b>1 &mdash;&mdash;&gt; N</b> Parent-to-Child Foreign Key Line</span>
+    <span style="border:1px dashed #4B4453;padding:1px 5px;border-radius:4px">Dashed Box</span> External Hub Table
+  </div>
+</div>
+
+<section class="domain-section">
+      <div class="domain-banner" style="background:#F6F0F8; border-left: 5px solid #67466F">
+        <h2 style="color:#67466F">1. Authentication, Identity &amp; User Profile — Entity Relationship Diagram</h2>
+        <span class="domain-meta">10 tables &middot; 8 FK lines</span>
+      </div>
+      <div class="er-stage" data-color="#67466F" data-edges='[{"from":"UserSettings","to":"User","label":"userId"},{"from":"UserProfile","to":"User","label":"userId"},{"from":"ProfileImage","to":"User","label":"userId"},{"from":"AuthSession","to":"User","label":"userId"},{"from":"AuthAccount","to":"User","label":"userId"},{"from":"JoinAttemptBucket","to":"User","label":"userId"},{"from":"AuditEvent","to":"FamilySpace","label":"spaceId"},{"from":"AuditEvent","to":"User","label":"actorId"}]'>
+        <svg class="er-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="er-row er-parents"><div class="table-card " data-model="User" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>User</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>email</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>displayName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>emailVerifiedAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>emailVerified</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>image</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>dateOfBirth</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>joinAttemptBucket</span></td>
+        <td class="col-type">JoinAttemptBucket?</td>
+      </tr><tr>
+        <td class="col-name"><span>profile</span></td>
+        <td class="col-type">UserProfile?</td>
+      </tr><tr>
+        <td class="col-name"><span>settings</span></td>
+        <td class="col-type">UserSettings?</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 1 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="FamilySpace" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>FamilySpace (Hub)</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>lang</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>ownerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 3 more columns</td></tr></tbody></table>
+  </div></div>
+        <div class="er-row er-children"><div class="table-card " data-model="UserSettings" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>UserSettings</span>
+      <span class="col-count">6 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>familyInvitationAlerts</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>familyReviewAlerts</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>revision</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="UserProfile" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>UserProfile</span>
+      <span class="col-count">15 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>bio</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>location</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>occupation</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>education</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>phone</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>visibleToFamily</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>showBirthday</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>showContact</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>kycVerified</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>trustPoints</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>verifiedTier</span></td>
+        <td class="col-type">String</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 3 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card " data-model="ProfileImage" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>ProfileImage</span>
+      <span class="col-count">6 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>kind</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>contentType</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>data</span></td>
+        <td class="col-type">Bytes</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="AuthSession" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>AuthSession</span>
+      <span class="col-count">8 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>token</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>expiresAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>ipAddress</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>userAgent</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="AuthAccount" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>AuthAccount</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>accountId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>providerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>accessToken</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>refreshToken</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>accessTokenExpiresAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>refreshTokenExpiresAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>scope</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>idToken</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>password</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 1 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card " data-model="AuthVerification" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>AuthVerification</span>
+      <span class="col-count">6 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>identifier</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>value</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>expiresAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="AuthRateLimit" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>AuthRateLimit</span>
+      <span class="col-count">4 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>key</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>count</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>lastRequest</span></td>
+        <td class="col-type">BigInt</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="JoinAttemptBucket" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>JoinAttemptBucket</span>
+      <span class="col-count">3 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>attempts</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>windowStartedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="AuditEvent" style="border-color:#67466F">
+    <div class="table-head" style="background:#67466F">
+      <span>AuditEvent</span>
+      <span class="col-count">6 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>actorId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>action</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>detail</span></td>
+        <td class="col-type">Json?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div></div>
+      </div>
+    </section>
+<section class="domain-section">
+      <div class="domain-banner" style="background:#EEF7F4; border-left: 5px solid #2E6F5E">
+        <h2 style="color:#2E6F5E">2. Family Space, Tree Graph &amp; Governance — Entity Relationship Diagram</h2>
+        <span class="domain-meta">8 tables &middot; 24 FK lines</span>
+      </div>
+      <div class="er-stage" data-color="#2E6F5E" data-edges='[{"from":"FamilySpace","to":"User","label":"ownerId"},{"from":"Membership","to":"FamilySpace","label":"spaceId"},{"from":"Membership","to":"User","label":"userId"},{"from":"Invitation","to":"FamilySpace","label":"spaceId"},{"from":"Invitation","to":"User","label":"targetUserId"},{"from":"Invitation","to":"User","label":"sentById"},{"from":"Person","to":"FamilySpace","label":"spaceId"},{"from":"Person","to":"User","label":"linkedUserId"},{"from":"Person","to":"User","label":"createdById"},{"from":"Person","to":"Person","label":"spaceId, mergedIntoId"},{"from":"Relationship","to":"FamilySpace","label":"spaceId"},{"from":"Relationship","to":"Person","label":"spaceId, fromPersonId"},{"from":"Relationship","to":"Person","label":"spaceId, toPersonId"},{"from":"RelationshipProposal","to":"FamilySpace","label":"spaceId"},{"from":"RelationshipProposal","to":"User","label":"proposedById"},{"from":"RelationshipProposal","to":"User","label":"reviewedById"},{"from":"RelationshipProposal","to":"Person","label":"spaceId, fromPersonId"},{"from":"RelationshipProposal","to":"Person","label":"spaceId, toPersonId"},{"from":"PersonClaim","to":"FamilySpace","label":"spaceId"},{"from":"PersonClaim","to":"Person","label":"spaceId, personId"},{"from":"PersonClaim","to":"User","label":"userId"},{"from":"PersonClaim","to":"User","label":"reviewedById"},{"from":"Notification","to":"User","label":"recipientId"},{"from":"Notification","to":"FamilySpace","label":"spaceId"}]'>
+        <svg class="er-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="er-row er-parents"><div class="table-card " data-model="FamilySpace" style="border-color:#2E6F5E">
+    <div class="table-head" style="background:#2E6F5E">
+      <span>FamilySpace</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>lang</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>ownerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>graphRevision</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="User" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>User (Hub)</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>email</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>displayName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 9 more columns</td></tr></tbody></table>
+  </div></div>
+        <div class="er-row er-children"><div class="table-card " data-model="Membership" style="border-color:#2E6F5E">
+    <div class="table-head" style="background:#2E6F5E">
+      <span>Membership</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>role</span></td>
+        <td class="col-type">MembershipRole</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">MembershipStatus</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="Invitation" style="border-color:#2E6F5E">
+    <div class="table-head" style="background:#2E6F5E">
+      <span>Invitation</span>
+      <span class="col-count">9 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>codeHash</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>targetUserId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>sentById</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">InvitationStatus</td>
+      </tr><tr>
+        <td class="col-name"><span>expiresAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>usedAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="Person" style="border-color:#2E6F5E">
+    <div class="table-head" style="background:#2E6F5E">
+      <span>Person</span>
+      <span class="col-count">17 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>linkedUserId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>createdById</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>uid</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>gender</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>lang</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">PersonStatus</td>
+      </tr><tr>
+        <td class="col-name"><span>visibility</span></td>
+        <td class="col-type">PersonVisibility</td>
+      </tr><tr>
+        <td class="col-name"><span>birthYear</span></td>
+        <td class="col-type">Int?</td>
+      </tr><tr>
+        <td class="col-name"><span>deathYear</span></td>
+        <td class="col-type">Int?</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 5 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card " data-model="Relationship" style="border-color:#2E6F5E">
+    <div class="table-head" style="background:#2E6F5E">
+      <span>Relationship</span>
+      <span class="col-count">6 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>fromPersonId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>toPersonId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>type</span></td>
+        <td class="col-type">RelationshipType</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="RelationshipProposal" style="border-color:#2E6F5E">
+    <div class="table-head" style="background:#2E6F5E">
+      <span>RelationshipProposal</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>fromPersonId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>toPersonId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>type</span></td>
+        <td class="col-type">RelationshipType</td>
+      </tr><tr>
+        <td class="col-name"><span>operation</span></td>
+        <td class="col-type">ProposalOperation</td>
+      </tr><tr>
+        <td class="col-name"><span>replacesId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>baseRevision</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">ReviewStatus</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>proposedById</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>reviewedById</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 1 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card " data-model="PersonClaim" style="border-color:#2E6F5E">
+    <div class="table-head" style="background:#2E6F5E">
+      <span>PersonClaim</span>
+      <span class="col-count">8 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>personId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">ReviewStatus</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>reviewedById</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>reviewedAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="Notification" style="border-color:#2E6F5E">
+    <div class="table-head" style="background:#2E6F5E">
+      <span>Notification</span>
+      <span class="col-count">10 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>recipientId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>kind</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>subjectId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>actionRequired</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>readAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>resolvedAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>expiresAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div></div>
+      </div>
+    </section>
+<section class="domain-section">
+      <div class="domain-banner" style="background:#FDF5EE; border-left: 5px solid #B4692D">
+        <h2 style="color:#B4692D">3. Family Events &amp; Celebrations — Entity Relationship Diagram</h2>
+        <span class="domain-meta">8 tables &middot; 11 FK lines</span>
+      </div>
+      <div class="er-stage" data-color="#B4692D" data-edges='[{"from":"FamilyEvent","to":"FamilySpace","label":"spaceId"},{"from":"FamilyEvent","to":"User","label":"organizerId"},{"from":"EventGuest","to":"FamilyEvent","label":"eventId"},{"from":"EventTask","to":"FamilyEvent","label":"eventId"},{"from":"EventExpense","to":"FamilyEvent","label":"eventId"},{"from":"EventContribution","to":"FamilyEvent","label":"eventId"},{"from":"EventPoll","to":"FamilyEvent","label":"eventId"},{"from":"EventComment","to":"FamilyEvent","label":"eventId"},{"from":"EventComment","to":"User","label":"authorId"},{"from":"CelebrationWish","to":"FamilySpace","label":"spaceId"},{"from":"CelebrationWish","to":"User","label":"fromUserId"}]'>
+        <svg class="er-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="er-row er-parents"><div class="table-card " data-model="FamilyEvent" style="border-color:#B4692D">
+    <div class="table-head" style="background:#B4692D">
+      <span>FamilyEvent</span>
+      <span class="col-count">21 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>organizerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>category</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>mode</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>description</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>startAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>endAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>location</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>allDay</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>visibility</span></td>
+        <td class="col-type">String</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 9 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="FamilySpace" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>FamilySpace (Hub)</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>lang</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>ownerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 3 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="User" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>User (Hub)</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>email</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>displayName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 9 more columns</td></tr></tbody></table>
+  </div></div>
+        <div class="er-row er-children"><div class="table-card " data-model="EventGuest" style="border-color:#B4692D">
+    <div class="table-head" style="background:#B4692D">
+      <span>EventGuest</span>
+      <span class="col-count">8 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>eventId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>personId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>userId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>guestName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>rsvp</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>partySize</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EventTask" style="border-color:#B4692D">
+    <div class="table-head" style="background:#B4692D">
+      <span>EventTask</span>
+      <span class="col-count">8 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>eventId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>title</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>assigneeName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>dueDate</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>priority</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>done</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EventExpense" style="border-color:#B4692D">
+    <div class="table-head" style="background:#B4692D">
+      <span>EventExpense</span>
+      <span class="col-count">8 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>eventId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>category</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>amount</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>paidByName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EventContribution" style="border-color:#B4692D">
+    <div class="table-head" style="background:#B4692D">
+      <span>EventContribution</span>
+      <span class="col-count">6 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>eventId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>memberName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>amount</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EventPoll" style="border-color:#B4692D">
+    <div class="table-head" style="background:#B4692D">
+      <span>EventPoll</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>eventId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>question</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>optionsJson</span></td>
+        <td class="col-type">Json</td>
+      </tr><tr>
+        <td class="col-name"><span>voterIdsJson</span></td>
+        <td class="col-type">Json</td>
+      </tr><tr>
+        <td class="col-name"><span>closed</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EventComment" style="border-color:#B4692D">
+    <div class="table-head" style="background:#B4692D">
+      <span>EventComment</span>
+      <span class="col-count">5 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>eventId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>authorId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>text</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="CelebrationWish" style="border-color:#B4692D">
+    <div class="table-head" style="background:#B4692D">
+      <span>CelebrationWish</span>
+      <span class="col-count">8 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>fromUserId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>targetPersonId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>targetName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>kind</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>message</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div></div>
+      </div>
+    </section>
+<section class="domain-section">
+      <div class="domain-banner" style="background:#EFF5FC; border-left: 5px solid #2C5E9E">
+        <h2 style="color:#2C5E9E">4. Social Feed &amp; Verified Friends — Entity Relationship Diagram</h2>
+        <span class="domain-meta">4 tables &middot; 8 FK lines</span>
+      </div>
+      <div class="er-stage" data-color="#2C5E9E" data-edges='[{"from":"SocialPost","to":"FamilySpace","label":"spaceId"},{"from":"SocialPost","to":"User","label":"authorId"},{"from":"SocialComment","to":"SocialPost","label":"postId"},{"from":"SocialComment","to":"User","label":"authorId"},{"from":"SocialReaction","to":"SocialPost","label":"postId"},{"from":"SocialReaction","to":"User","label":"userId"},{"from":"FriendConnection","to":"User","label":"requesterId"},{"from":"FriendConnection","to":"User","label":"addresseeId"}]'>
+        <svg class="er-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="er-row er-parents"><div class="table-card " data-model="SocialPost" style="border-color:#2C5E9E">
+    <div class="table-head" style="background:#2C5E9E">
+      <span>SocialPost</span>
+      <span class="col-count">11 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>authorId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>content</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>imageUrl</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>category</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>visibility</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>sharedToProfile</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>sharedFromPostId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="FamilySpace" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>FamilySpace (Hub)</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>lang</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>ownerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 3 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="User" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>User (Hub)</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>email</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>displayName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 9 more columns</td></tr></tbody></table>
+  </div></div>
+        <div class="er-row er-children"><div class="table-card " data-model="SocialComment" style="border-color:#2C5E9E">
+    <div class="table-head" style="background:#2C5E9E">
+      <span>SocialComment</span>
+      <span class="col-count">5 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>postId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>authorId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>text</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="SocialReaction" style="border-color:#2C5E9E">
+    <div class="table-head" style="background:#2C5E9E">
+      <span>SocialReaction</span>
+      <span class="col-count">5 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>postId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>kind</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="FriendConnection" style="border-color:#2C5E9E">
+    <div class="table-head" style="background:#2C5E9E">
+      <span>FriendConnection</span>
+      <span class="col-count">6 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>requesterId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>addresseeId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">FriendStatus</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div></div>
+      </div>
+    </section>
+<section class="domain-section">
+      <div class="domain-banner" style="background:#F7F1FA; border-left: 5px solid #7C4D8B">
+        <h2 style="color:#7C4D8B">5. Family Messaging &amp; Live Rooms — Entity Relationship Diagram</h2>
+        <span class="domain-meta">4 tables &middot; 7 FK lines</span>
+      </div>
+      <div class="er-stage" data-color="#7C4D8B" data-edges='[{"from":"ChatThread","to":"FamilySpace","label":"spaceId"},{"from":"ChatThread","to":"User","label":"createdById"},{"from":"ChatParticipant","to":"ChatThread","label":"threadId"},{"from":"ChatParticipant","to":"User","label":"userId"},{"from":"ChatMessage","to":"ChatThread","label":"threadId"},{"from":"ChatMessage","to":"User","label":"senderId"},{"from":"ChatSendBucket","to":"User","label":"userId"}]'>
+        <svg class="er-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="er-row er-parents"><div class="table-card " data-model="ChatThread" style="border-color:#7C4D8B">
+    <div class="table-head" style="background:#7C4D8B">
+      <span>ChatThread</span>
+      <span class="col-count">11 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>kind</span></td>
+        <td class="col-type">ChatKind</td>
+      </tr><tr>
+        <td class="col-name"><span>title</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>roomMode</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>roomMediaUrl</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>directKey</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>createdById</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>lastMessageAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="FamilySpace" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>FamilySpace (Hub)</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>lang</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>ownerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 3 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="User" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>User (Hub)</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>email</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>displayName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 9 more columns</td></tr></tbody></table>
+  </div></div>
+        <div class="er-row er-children"><div class="table-card " data-model="ChatParticipant" style="border-color:#7C4D8B">
+    <div class="table-head" style="background:#7C4D8B">
+      <span>ChatParticipant</span>
+      <span class="col-count">10 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span class="badge fk">FK</span><span>threadId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>active</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>pinned</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>muted</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>archived</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>lastReadAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>lastReadMessageId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>joinedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>leftAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="ChatMessage" style="border-color:#7C4D8B">
+    <div class="table-head" style="background:#7C4D8B">
+      <span>ChatMessage</span>
+      <span class="col-count">9 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>threadId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>senderId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>kind</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>body</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>isKeepsake</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>editedAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr><tr>
+        <td class="col-name"><span>deletedAt</span></td>
+        <td class="col-type">DateTime?</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="ChatSendBucket" style="border-color:#7C4D8B">
+    <div class="table-head" style="background:#7C4D8B">
+      <span>ChatSendBucket</span>
+      <span class="col-count">3 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span class="badge fk">FK</span><span>userId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>sentCount</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>windowStartedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div></div>
+      </div>
+    </section>
+<section class="domain-section">
+      <div class="domain-banner" style="background:#FDF1F3; border-left: 5px solid #B83B4B">
+        <h2 style="color:#B83B4B">6. Emergency Feed &amp; Emergency Bridge QR — Entity Relationship Diagram</h2>
+        <span class="domain-meta">8 tables &middot; 12 FK lines</span>
+      </div>
+      <div class="er-stage" data-color="#B83B4B" data-edges='[{"from":"EmergencyAlert","to":"FamilySpace","label":"spaceId"},{"from":"EmergencyAlert","to":"User","label":"authorId"},{"from":"EmergencySlot","to":"EmergencyAlert","label":"alertId"},{"from":"EmergencyUpdate","to":"EmergencyAlert","label":"alertId"},{"from":"EmergencyUpdate","to":"User","label":"authorId"},{"from":"EmergencyComment","to":"EmergencyAlert","label":"alertId"},{"from":"EmergencyComment","to":"User","label":"authorId"},{"from":"EmergencyAssignmentRequest","to":"EmergencyAlert","label":"alertId"},{"from":"EmergencyTask","to":"EmergencyAlert","label":"alertId"},{"from":"EmergencyBridgeCard","to":"FamilySpace","label":"spaceId"},{"from":"EmergencyBridgeCard","to":"User","label":"ownerUserId"},{"from":"EmergencyBridgeLog","to":"EmergencyBridgeCard","label":"cardId"}]'>
+        <svg class="er-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="er-row er-parents"><div class="table-card " data-model="EmergencyAlert" style="border-color:#B83B4B">
+    <div class="table-head" style="background:#B83B4B">
+      <span>EmergencyAlert</span>
+      <span class="col-count">18 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>authorId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>affectedMemberName</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>title</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>category</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>priority</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>lifecycle</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>visibility</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>urgencyScore</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>description</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>resolutionSummary</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 6 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EmergencyBridgeCard" style="border-color:#B83B4B">
+    <div class="table-head" style="background:#B83B4B">
+      <span>EmergencyBridgeCard</span>
+      <span class="col-count">22 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>ownerUserId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>personName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>relationLabel</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>age</span></td>
+        <td class="col-type">Int?</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>token</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>active</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>aiPhotoIdEnabled</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>aiPhotoIdConsentDate</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>bloodGroup</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>allergies</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 10 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="FamilySpace" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>FamilySpace (Hub)</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>lang</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>ownerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 3 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="User" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>User (Hub)</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>email</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>displayName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 9 more columns</td></tr></tbody></table>
+  </div></div>
+        <div class="er-row er-children"><div class="table-card " data-model="EmergencySlot" style="border-color:#B83B4B">
+    <div class="table-head" style="background:#B83B4B">
+      <span>EmergencySlot</span>
+      <span class="col-count">11 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>alertId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>title</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>startAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>endAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>location</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>instructions</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>capacity</span></td>
+        <td class="col-type">Int</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>volunteersJson</span></td>
+        <td class="col-type">Json?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EmergencyUpdate" style="border-color:#B83B4B">
+    <div class="table-head" style="background:#B83B4B">
+      <span>EmergencyUpdate</span>
+      <span class="col-count">5 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>alertId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>authorId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>text</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EmergencyComment" style="border-color:#B83B4B">
+    <div class="table-head" style="background:#B83B4B">
+      <span>EmergencyComment</span>
+      <span class="col-count">5 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>alertId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>authorId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>text</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EmergencyAssignmentRequest" style="border-color:#B83B4B">
+    <div class="table-head" style="background:#B83B4B">
+      <span>EmergencyAssignmentRequest</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>alertId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>itemId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>kind</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>targetName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EmergencyTask" style="border-color:#B83B4B">
+    <div class="table-head" style="background:#B83B4B">
+      <span>EmergencyTask</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>alertId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>title</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>volunteerId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>volunteerName</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="EmergencyBridgeLog" style="border-color:#B83B4B">
+    <div class="table-head" style="background:#B83B4B">
+      <span>EmergencyBridgeLog</span>
+      <span class="col-count">14 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>cardId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>eventType</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>source</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>situation</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>locationLabel</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>latitude</span></td>
+        <td class="col-type">Float?</td>
+      </tr><tr>
+        <td class="col-name"><span>longitude</span></td>
+        <td class="col-type">Float?</td>
+      </tr><tr>
+        <td class="col-name"><span>accuracyMeters</span></td>
+        <td class="col-type">Float?</td>
+      </tr><tr>
+        <td class="col-name"><span>mapsUrl</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>notified</span></td>
+        <td class="col-type">Boolean</td>
+      </tr><tr>
+        <td class="col-name"><span>channelsJson</span></td>
+        <td class="col-type">Json?</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 2 more columns</td></tr></tbody></table>
+  </div></div>
+      </div>
+    </section>
+<section class="domain-section">
+      <div class="domain-banner" style="background:#EDF8F8; border-left: 5px solid #1F7A7A">
+        <h2 style="color:#1F7A7A">7. Family Care &amp; Elder Support — Entity Relationship Diagram</h2>
+        <span class="domain-meta">4 tables &middot; 8 FK lines</span>
+      </div>
+      <div class="er-stage" data-color="#1F7A7A" data-edges='[{"from":"CareAccessGrant","to":"FamilySpace","label":"spaceId"},{"from":"CareAccessGrant","to":"User","label":"caregiverId"},{"from":"CarePrescription","to":"FamilySpace","label":"spaceId"},{"from":"CareTask","to":"FamilySpace","label":"spaceId"},{"from":"CareTask","to":"User","label":"assignedToUserId"},{"from":"CareTask","to":"CarePrescription","label":"prescriptionId"},{"from":"CareOccurrence","to":"CareTask","label":"taskId"},{"from":"CareOccurrence","to":"User","label":"actorUserId"}]'>
+        <svg class="er-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="er-row er-parents"><div class="table-card " data-model="CareTask" style="border-color:#1F7A7A">
+    <div class="table-head" style="background:#1F7A7A">
+      <span>CareTask</span>
+      <span class="col-count">19 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>recipientPersonId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>recipientName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>title</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>category</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>instructions</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>startDate</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>endDate</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>timesJson</span></td>
+        <td class="col-type">Json</td>
+      </tr><tr>
+        <td class="col-name"><span>recurrence</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>weekdaysJson</span></td>
+        <td class="col-type">Json?</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 7 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card " data-model="CarePrescription" style="border-color:#1F7A7A">
+    <div class="table-head" style="background:#1F7A7A">
+      <span>CarePrescription</span>
+      <span class="col-count">14 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>recipientPersonId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>recipientName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>medicine</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>medicinesJson</span></td>
+        <td class="col-type">Json?</td>
+      </tr><tr>
+        <td class="col-name"><span>doctor</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>prescribedDate</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>notes</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>fileName</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>fileUrl</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>sharedWithJson</span></td>
+        <td class="col-type">Json?</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 2 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="FamilySpace" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>FamilySpace (Hub)</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>name</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>lang</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>ownerId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 3 more columns</td></tr></tbody></table>
+  </div>
+<div class="table-card external-hub" data-model="User" style="border-color:#4B4453">
+    <div class="table-head" style="background:#4B4453">
+      <span>User (Hub)</span>
+      <span class="col-count">13 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge uq">UQ</span><span>email</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>displayName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr><td colspan="2" class="more-cols">+ 9 more columns</td></tr></tbody></table>
+  </div></div>
+        <div class="er-row er-children"><div class="table-card " data-model="CareAccessGrant" style="border-color:#1F7A7A">
+    <div class="table-head" style="background:#1F7A7A">
+      <span>CareAccessGrant</span>
+      <span class="col-count">9 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>spaceId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>caregiverId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>recipientPersonId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>recipientName</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>categoriesJson</span></td>
+        <td class="col-type">Json</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>createdAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr><tr>
+        <td class="col-name"><span>updatedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div>
+<div class="table-card " data-model="CareOccurrence" style="border-color:#1F7A7A">
+    <div class="table-head" style="background:#1F7A7A">
+      <span>CareOccurrence</span>
+      <span class="col-count">7 cols</span>
+    </div>
+    <table class="col-table"><tbody><tr>
+        <td class="col-name"><span class="badge pk">PK</span><span>id</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>taskId</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>date</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>time</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span>status</span></td>
+        <td class="col-type">String</td>
+      </tr><tr>
+        <td class="col-name"><span class="badge fk">FK</span><span>actorUserId</span></td>
+        <td class="col-type">String?</td>
+      </tr><tr>
+        <td class="col-name"><span>confirmedAt</span></td>
+        <td class="col-type">DateTime</td>
+      </tr></tbody></table>
+  </div></div>
+      </div>
+    </section>
+
+<script>
+  (function drawAllErLines() {
+    const NS = "http://www.w3.org/2000/svg";
+    document.querySelectorAll(".er-stage").forEach((stage, stageIdx) => {
+      const svg = stage.querySelector(".er-svg");
+      const color = stage.dataset.color || "#67466F";
+      const edges = JSON.parse(stage.dataset.edges || "[]");
+      const stageRect = stage.getBoundingClientRect();
+      svg.setAttribute("viewBox", "0 0 " + stageRect.width + " " + stageRect.height);
+
+      const defs = document.createElementNS(NS, "defs");
+      const marker = document.createElementNS(NS, "marker");
+      const markerId = "er-arr-" + stageIdx;
+      marker.setAttribute("id", markerId);
+      marker.setAttribute("viewBox", "0 0 10 10");
+      marker.setAttribute("refX", "8");
+      marker.setAttribute("refY", "5");
+      marker.setAttribute("markerWidth", "6");
+      marker.setAttribute("markerHeight", "6");
+      marker.setAttribute("orient", "auto");
+      const arrowPath = document.createElementNS(NS, "path");
+      arrowPath.setAttribute("d", "M 0 1 L 10 5 L 0 9 z");
+      arrowPath.setAttribute("fill", color);
+      marker.appendChild(arrowPath);
+      defs.appendChild(marker);
+      svg.appendChild(defs);
+
+      const cardMap = new Map();
+      stage.querySelectorAll(".table-card[data-model]").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        cardMap.set(el.dataset.model, {
+          left: r.left - stageRect.left,
+          right: r.right - stageRect.left,
+          top: r.top - stageRect.top,
+          bottom: r.bottom - stageRect.top,
+          cx: (r.left + r.right) / 2 - stageRect.left,
+          cy: (r.top + r.bottom) / 2 - stageRect.top,
+        });
+      });
+
+      const pairCount = new Map();
+      edges.forEach((edge, idx) => {
+        const child = cardMap.get(edge.from);
+        const parent = cardMap.get(edge.to);
+        if (!child || !parent || edge.from === edge.to) return;
+
+        const key = edge.from + "->" + edge.to;
+        const offsetIdx = pairCount.get(key) || 0;
+        pairCount.set(key, offsetIdx + 1);
+        const spread = (offsetIdx - 0.5) * 14;
+
+        let x1 = parent.cx + spread;
+        let y1 = parent.bottom;
+        let x2 = child.cx + spread;
+        let y2 = child.top;
+
+        if (Math.abs(parent.cy - child.cy) < 40) {
+          // Same row horizontal connection
+          if (parent.cx < child.cx) {
+            x1 = parent.right;
+            y1 = parent.cy + spread;
+            x2 = child.left;
+            y2 = child.cy + spread;
+          } else {
+            x1 = parent.left;
+            y1 = parent.cy + spread;
+            x2 = child.right;
+            y2 = child.cy + spread;
+          }
+        } else if (parent.cy > child.cy) {
+          y1 = parent.top;
+          y2 = child.bottom;
+        }
+
+        const midY = (y1 + y2) / 2 + ((idx % 5) - 2) * 5;
+        const path = document.createElementNS(NS, "path");
+        const d =
+          Math.abs(parent.cy - child.cy) < 40
+            ? "M " + x1 + " " + y1 + " C " + (x1 + x2) / 2 + " " + (y1 - 18) + ", " + (x1 + x2) / 2 + " " + (y2 - 18) + ", " + x2 + " " + y2
+            : "M " + x1 + " " + y1 + " C " + x1 + " " + midY + ", " + x2 + " " + midY + ", " + x2 + " " + y2;
+
+        path.setAttribute("d", d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", color);
+        path.setAttribute("stroke-width", "1.5");
+        path.setAttribute("stroke-opacity", "0.78");
+        path.setAttribute("marker-end", "url(#" + markerId + ")");
+        svg.appendChild(path);
+
+        // Start dot ("1" side on parent)
+        const dot = document.createElementNS(NS, "circle");
+        dot.setAttribute("cx", x1);
+        dot.setAttribute("cy", y1);
+        dot.setAttribute("r", "3");
+        dot.setAttribute("fill", color);
+        svg.appendChild(dot);
+
+        // Cardinality label "1:N" near child end
+        const lx = x2 + (x1 < x2 ? -14 : 6);
+        const ly = y2 + (y1 < y2 ? -5 : 11);
+        const lbl = document.createElementNS(NS, "text");
+        lbl.setAttribute("x", lx);
+        lbl.setAttribute("y", ly);
+        lbl.setAttribute("font-size", "8");
+        lbl.setAttribute("font-weight", "700");
+        lbl.setAttribute("fill", color);
+        lbl.textContent = "N";
+        svg.appendChild(lbl);
+      });
+    });
+  })();
+</script>
+
+</body>
+</html>

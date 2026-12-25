@@ -57,10 +57,33 @@ export async function GET() {
         },
       },
     });
-
+    const acceptedFriendIds = new Set(
+      (
+        await db.friendConnection.findMany({
+          where: {
+            status: "ACCEPTED",
+            OR: [{ requesterId: userId }, { addresseeId: userId }],
+          },
+          select: { requesterId: true, addresseeId: true },
+        })
+      ).map((connection) =>
+        connection.requesterId === userId
+          ? connection.addresseeId
+          : connection.requesterId
+      )
+    );
+    const visiblePosts = posts.filter((post) => {
+      if (post.authorId === userId) return true;
+      if (post.visibility === "family") return true;
+      if (post.visibility === "profile") {
+        return acceptedFriendIds.has(post.authorId);
+      }
+      if (post.visibility === "public") return true;
+      return false;
+    });
     return {
       currentUserId: userId,
-      posts: posts.map((p) => serializePost(p, userId)),
+      posts: visiblePosts.map((p) => serializePost(p, userId)),
     };
   });
 }
@@ -73,6 +96,24 @@ export async function POST(request) {
     const body = await readJson(request, 2_000_000);
     const content = String(body.content || "").trim();
     if (!content) throw new HttpError("invalidInput", 400);
+    const visibility = ["family", "profile", "public"].includes(
+      String(body.visibility || "family")
+    )
+      ? String(body.visibility)
+      : "family";
+    if (body.sharedFromPostId) {
+      const source = await db.socialPost.findFirst({
+        where: {
+          id: String(body.sharedFromPostId).slice(0, 36),
+          spaceId: { in: spaceIds },
+        },
+        select: { id: true, authorId: true, visibility: true },
+      });
+      if (!source) throw new HttpError("notFound", 404);
+      if (source.authorId !== userId && source.visibility !== "public") {
+        throw new HttpError("forbidden", 403);
+      }
+    }
 
     const created = await db.socialPost.create({
       data: {
@@ -81,7 +122,7 @@ export async function POST(request) {
         content,
         imageUrl: body.imageUrl ? String(body.imageUrl) : null,
         category: String(body.category || "family").slice(0, 32),
-        visibility: String(body.visibility || "family").slice(0, 24),
+        visibility,
         sharedToProfile: Boolean(body.sharedToProfile),
         sharedFromPostId: body.sharedFromPostId ? String(body.sharedFromPostId).slice(0, 36) : null,
       },

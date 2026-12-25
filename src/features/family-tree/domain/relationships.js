@@ -66,6 +66,7 @@ export function projectMembers(space) {
     else if (edge.type === "partner") { spouseIds.get(edge.from).push(edge.to); spouseIds.get(edge.to).push(edge.from); }
     else relationLinks.get(edge.from).push({ memberId: edge.to, type: edge.type });
   }
+  for (const ids of spouseIds.values()) ids.sort();
   // Confirmed ancestry is acyclic. Walk it once so a deep tree does not need
   // one full edge scan per generation.
   const indegree = new Map(visible.map((person) => [person.id, 0]));
@@ -83,13 +84,32 @@ export function projectMembers(space) {
       if (indegree.get(childId) === 0) queue.push(childId);
     }
   }
-  // In the canvas, align a partner with known parents to the same row when the
-  // other partner has no recorded parents. This does not create an ancestry link.
+  // Anchor a parentless partner to a known partner's generation. If there are
+  // several possible rows, the lower median is stable regardless of edge order.
+  // Ancestry still determines the minimum row for every descendant.
   const hasParent = new Set(parentEdges.map((edge) => edge.to));
+  const partnerAnchors = new Map();
   for (const edge of space.relationships) {
     if (edge.type !== "partner" || !generations.has(edge.from) || !generations.has(edge.to)) continue;
-    if (hasParent.has(edge.from) && !hasParent.has(edge.to)) generations.set(edge.to, generations.get(edge.from));
-    if (hasParent.has(edge.to) && !hasParent.has(edge.from)) generations.set(edge.from, generations.get(edge.to));
+    const fromHasParent = hasParent.has(edge.from);
+    const toHasParent = hasParent.has(edge.to);
+    if (fromHasParent === toHasParent) continue;
+    const personId = fromHasParent ? edge.to : edge.from;
+    const partnerId = fromHasParent ? edge.from : edge.to;
+    const anchors = partnerAnchors.get(personId) || new Map();
+    anchors.set(partnerId, generations.get(partnerId));
+    partnerAnchors.set(personId, anchors);
+  }
+  for (const [personId, anchors] of partnerAnchors) {
+    const sorted = [...anchors.values()].sort((a, b) => a - b);
+    generations.set(personId, sorted[Math.floor((sorted.length - 1) / 2)]);
+  }
+  // Partner alignment can raise the starting generation of an ancestor. Walk
+  // the ancestry order again so none of their children remain on that row.
+  for (const parentId of queue) {
+    for (const childId of children.get(parentId)) {
+      generations.set(childId, Math.max(generations.get(childId), generations.get(parentId) + 1));
+    }
   }
   return visible.map((person) => ({
     ...person,

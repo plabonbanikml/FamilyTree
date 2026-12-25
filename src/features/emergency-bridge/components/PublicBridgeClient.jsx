@@ -9,24 +9,39 @@ import { ResponderCardPreview } from "@/features/emergency-bridge/components/Res
 
 export function PublicBridgeClient({ token }) {
   const t = useTranslations("EmergencyBridge");
-  const [profile, setProfile] = useState(null);
+  const [card, setCard] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let active = true;
-    fetch(`/api/emergency-bridge/public/${encodeURIComponent(token)}`, { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => { if (active) setProfile(data); })
-      .catch(() => { if (active) setProfile(null); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    let alive = true;
+    fetch(`/api/emergency-bridge/public/${encodeURIComponent(token)}`, {
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (!alive) return;
+        if (!res.ok) {
+          setCard(null);
+        } else {
+          const data = await res.json();
+          setCard(data?.id ? data : null);
+        }
+      })
+      .catch(() => {
+        if (alive) setCard(null);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, [token]);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-4 py-8">
       <div className="mb-4 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-caption font-bold text-primary">
-          <ShieldAlert aria-hidden="true" className="size-4 text-emergency" />
+          <ShieldAlert aria-hidden="true" className="size-4 text-destructive" />
           FamilyTree · Emergency Bridge
         </span>
         <Link
@@ -39,15 +54,18 @@ export function PublicBridgeClient({ token }) {
       </div>
 
       {loading ? (
-        <section className="rounded-2xl border bg-card p-8 text-center" aria-live="polite">
-          <p className="text-caption text-muted-foreground">{t("responder.loading")}</p>
-        </section>
-      ) : profile ? (
+        <div className="h-96 animate-pulse rounded-2xl border border-border bg-card" />
+      ) : card ? (
         <>
-          <ResponderCardPreview profile={profile} publicMode source="qr_scan" />
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-surface px-4 py-3 text-xs">
+          <ResponderCardPreview card={card} publicMode source="qr_scan" />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-xs">
             <span className="text-muted-foreground">{t("photoId.noQrPrompt")}</span>
-            <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 rounded-xl text-xs">
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 rounded-xl text-xs"
+            >
               <Link href="/bridge/identify">
                 <ScanFace className="size-3.5 text-primary" />
                 {t("photoId.openPortalShort")}
@@ -56,10 +74,14 @@ export function PublicBridgeClient({ token }) {
           </div>
         </>
       ) : (
-        <section className="rounded-2xl border bg-card p-8 text-center">
-          <ShieldAlert className="mx-auto size-9 text-emergency" />
-          <h1 className="mt-3 text-section font-bold">{t("responder.invalidTokenTitle")}</h1>
-          <p className="mt-2 text-caption text-muted-foreground">{t("responder.invalidTokenDesc")}</p>
+        <section className="rounded-2xl border border-border bg-card p-8 text-center">
+          <ShieldAlert className="mx-auto size-9 text-destructive" />
+          <h1 className="mt-3 text-section font-bold text-foreground">
+            {t("responder.invalidTokenTitle")}
+          </h1>
+          <p className="mt-2 text-caption text-muted-foreground">
+            {t("responder.invalidTokenDesc")}
+          </p>
           <Button asChild size="sm" className="mt-4 gap-1.5 rounded-xl">
             <Link href="/bridge/identify">
               <ScanFace className="size-4" />

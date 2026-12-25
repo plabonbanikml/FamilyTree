@@ -12,6 +12,23 @@ export async function PATCH(request, context) {
       where: { id: postId, spaceId: { in: spaceIds } },
     });
     if (!post) throw new HttpError("notFound", 404);
+    if (post.authorId !== userId) {
+      let allowed = post.visibility === "family" || post.visibility === "public";
+      if (post.visibility === "profile") {
+        const friend = await db.friendConnection.findFirst({
+          where: {
+            status: "ACCEPTED",
+            OR: [
+              { requesterId: userId, addresseeId: post.authorId },
+              { requesterId: post.authorId, addresseeId: userId },
+            ],
+          },
+          select: { id: true },
+        });
+        allowed = Boolean(friend);
+      }
+      if (!allowed) throw new HttpError("forbidden", 403);
+    }
 
     const body = await readJson(request, 12_000);
     if (body.action === "toggleLike") {
@@ -26,8 +43,7 @@ export async function PATCH(request, context) {
     } else if (body.action === "addComment") {
       const text = String(body.text || "").trim();
       if (!text) throw new HttpError("invalidInput", 400);
-      const comment = await db.socialComment.create({ data: { postId, authorId: userId, text }, include: { author: { select: { id: true, displayName: true } } } });
-      return { ok: true, comment: { id: comment.id, authorId: userId, authorName: comment.author?.displayName || "Family member", text: comment.text, createdAt: comment.createdAt.toISOString() } };
+      await db.socialComment.create({ data: { postId, authorId: userId, text } });
     } else if (body.action === "editComment") {
       const commentId = String(body.commentId || "");
       const text = String(body.text || "").trim();

@@ -1,7 +1,8 @@
 "use client";
 
-import { ExternalLink, MapPin, Navigation } from "lucide-react";
-import { buildGoogleMapsUrl } from "@/features/emergency-bridge/data/bridgeSeed";
+import { Copy, ExternalLink, MapPin, Navigation } from "lucide-react";
+import { toast } from "sonner";
+import { buildLocationUri } from "@/features/emergency-bridge/data/bridgeSeed";
 
 export function LiveLocationMap({
   lat,
@@ -9,51 +10,86 @@ export function LiveLocationMap({
   label = "",
   accuracyMeters = null,
   openMapLabel = "Open Map",
-  heightClass = "h-44",
+  heightClass = "h-40",
 }) {
-  if (typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
+  if (
+    typeof lat !== "number" ||
+    typeof lng !== "number" ||
+    Number.isNaN(lat) ||
+    Number.isNaN(lng)
+  ) {
     return null;
   }
 
-  const googleEmbedUrl = `https://maps.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}&z=15&output=embed`;
-  const googleMapsUrl = buildGoogleMapsUrl(lat, lng);
+  const locationUri = buildLocationUri(lat, lng);
+  const coordsText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+  async function copyCoords() {
+    try {
+      await navigator.clipboard.writeText(coordsText);
+      toast.success(coordsText);
+    } catch {
+      toast.info(coordsText);
+    }
+  }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-sky-200/80 bg-white shadow-2xs dark:border-sky-900/50">
-      <div className={`relative w-full bg-secondary-surface ${heightClass}`}>
-        <iframe
-          title={label || `Emergency GPS Map (${lat.toFixed(4)}, ${lng.toFixed(4)})`}
-          src={googleEmbedUrl}
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          className="size-full border-0"
+    <div className="relative isolate overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      {/* Self-hosted offline-safe coordinate preview (zero external map/tile requests) */}
+      <div
+        className={`relative flex w-full flex-col items-center justify-center overflow-hidden bg-secondary-surface/70 px-4 text-center ${heightClass}`}
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
+          backgroundSize: "28px 28px",
+        }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-card/30 via-transparent to-card/70"
         />
-        <div className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-foreground shadow-sm backdrop-blur-sm">
-          <span className="size-2 animate-pulse rounded-full bg-red-600" />
-          <MapPin className="size-3 text-red-600" />
-          <span className="font-mono">
+
+        <span className="relative z-10 flex size-11 items-center justify-center rounded-full border-2 border-card bg-destructive/15 text-destructive shadow-sm ring-4 ring-destructive/10">
+          <MapPin aria-hidden="true" className="size-5" />
+        </span>
+
+        <div className="relative z-10 mt-2.5 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1 text-[0.72rem] font-semibold text-foreground shadow-xs">
+          <span className="size-2 rounded-full bg-destructive" />
+          <span className="font-mono tabular-nums">
             {lat.toFixed(4)}° N, {lng.toFixed(4)}° E
           </span>
-          {accuracyMeters ? <span className="text-muted-foreground">±{accuracyMeters}m</span> : null}
+          {accuracyMeters ? (
+            <span className="text-muted-foreground">±{accuracyMeters}m</span>
+          ) : null}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-background/80 px-3 py-2 text-[11px]">
-        <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-medium text-foreground">
-          <Navigation className="size-3 shrink-0 text-sky-600" />
-          <span className="truncate">{label || `${lat.toFixed(5)}, ${lng.toFixed(5)}`}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-3 py-2 text-[0.72rem]">
+        <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+          <Navigation aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+          <span className="truncate">
+            {label || coordsText}
+          </span>
         </span>
-        {googleMapsUrl && (
-          <a
-            href={googleMapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={copyCoords}
+            className="inline-flex items-center gap-1 font-semibold text-muted-foreground hover:text-foreground"
           >
-            {openMapLabel}
-            <ExternalLink className="size-3" />
-          </a>
-        )}
+            <Copy aria-hidden="true" className="size-3" />
+            {coordsText}
+          </button>
+          {locationUri && (
+            <a
+              href={locationUri}
+              className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
+            >
+              {openMapLabel}
+              <ExternalLink aria-hidden="true" className="size-3" />
+            </a>
+          )}
+        </div>
       </div>
     </div>
   );

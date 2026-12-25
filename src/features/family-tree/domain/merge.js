@@ -11,6 +11,11 @@ export function planPersonMerge(graph, sourceId, targetId) {
   const working = { persons: graph.persons.filter((person) => person.id !== sourceId), relationships: [...kept] };
   for (const edge of removed) {
     const next = { ...edge, from: edge.from === sourceId ? targetId : edge.from, to: edge.to === sourceId ? targetId : edge.to };
+    if (next.from === next.to) {
+      if (["parent", "adoptiveParent", "stepParent", "guardian"].includes(next.type)) throw new Error("mergeConflict");
+      duplicates++;
+      continue;
+    }
     const error = validateRelationship(working, next);
     if (error === "duplicateRelationship") { duplicates++; continue; }
     if (error) throw new Error("mergeConflict");

@@ -49,6 +49,7 @@ export async function exportAccountData(userId) {
   if (!user) throw new HttpError("notFound", 404);
   return {
     version: 1, exportedAt: new Date().toISOString(),
+    scope: "account-owned-data",
     account: { id: user.id, email: user.email, displayName: user.displayName,
       dateOfBirth: user.dateOfBirth?.toISOString().slice(0, 10) || null,
       emailVerified: user.emailVerified, createdAt: user.createdAt },

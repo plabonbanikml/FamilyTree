@@ -9,10 +9,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:unit": "node scripts/run-unit-tests.cjs",
+    "test:integration": "node scripts/verify-auth-flow.cjs --api-only",
+    "test:media-integration": "node scripts/verify-media-cleanup.cjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:verify": "node scripts/verify-family-tree-db.cjs",
+    "media:cleanup": "node scripts/retry-media-cleanup.mjs",
     "auth:verify": "node scripts/verify-auth-flow.cjs"
   },
   "dependencies": {
@@ -29,7 +33,6 @@
     "next": "16.4.6",
     "next-intl": "^4.16.2",
     "next-themes": "^0.4.6",
-    "nodemailer": "^10.6.2",
     "qrcode": "^1.5.4",
     "radix-ui": "^1.8.1",
     "react": "19.3.0",
@@ -39,11 +42,15 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "playwright-core": "^1.65.1",
     "prisma": "^7.10.1",
-    "tailwindcss": "4.3.3"
+    "tailwindcss": "4.3.3",
+    "typescript": "6.0.3"
   },
   "overrides": {
     "cross-spawn": "7.1.2",

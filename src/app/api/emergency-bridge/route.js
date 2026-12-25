@@ -4,6 +4,44 @@ import { protectedJson, readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
 
+function sanitizeContacts(input, fallback) {
+  if (!Array.isArray(input)) return fallback;
+  const cleaned = input
+    .slice(0, 5)
+    .map((c, idx) => ({
+      id: typeof c?.id === "string" && c.id.trim() ? c.id.trim().slice(0, 40) : `c-${idx + 1}`,
+      name: String(c?.name || "").trim().slice(0, 120),
+      relation: String(c?.relation || "Family").trim().slice(0, 60),
+      phone: String(c?.phone || "").trim().slice(0, 40),
+      priority: Number.isFinite(Number(c?.priority)) ? Math.max(1, Math.min(5, Math.round(Number(c.priority)))) : idx + 1,
+    }))
+    .filter((c) => c.name && c.phone);
+  return cleaned.length ? cleaned : fallback;
+}
+
+function sanitizeVisibility(input, existing) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return existing;
+  const base = existing && typeof existing === "object" ? existing : {};
+  return {
+    showBloodGroup: input.showBloodGroup !== undefined ? Boolean(input.showBloodGroup) : base.showBloodGroup !== false,
+    showAllergies: input.showAllergies !== undefined ? Boolean(input.showAllergies) : base.showAllergies !== false,
+    showConditions: input.showConditions !== undefined ? Boolean(input.showConditions) : base.showConditions !== false,
+    showMedications: input.showMedications !== undefined ? Boolean(input.showMedications) : base.showMedications !== false,
+    showEmergencyContacts: input.showEmergencyContacts !== undefined ? Boolean(input.showEmergencyContacts) : base.showEmergencyContacts !== false,
+    notifyFamilyOnScan: input.notifyFamilyOnScan !== undefined ? Boolean(input.notifyFamilyOnScan) : base.notifyFamilyOnScan !== false,
+  };
+}
+
+function sanitizeAutomation(input, existing) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return existing;
+  const base = existing && typeof existing === "object" ? existing : {};
+  return {
+    autoCaptureGpsOnScan: input.autoCaptureGpsOnScan !== undefined ? Boolean(input.autoCaptureGpsOnScan) : base.autoCaptureGpsOnScan !== false,
+    autoNotifyFamilyInApp: input.autoNotifyFamilyInApp !== undefined ? Boolean(input.autoNotifyFamilyInApp) : base.autoNotifyFamilyInApp !== false,
+    autoPostEmergencyFeed: input.autoPostEmergencyFeed !== undefined ? Boolean(input.autoPostEmergencyFeed) : base.autoPostEmergencyFeed !== false,
+  };
+}
+
 function serializeCard(card) {
   const defaultContacts = [
     {
@@ -24,6 +62,7 @@ function serializeCard(card) {
     active: card.active,
     aiPhotoIdEnabled: card.aiPhotoIdEnabled,
     aiPhotoIdConsentDate: card.aiPhotoIdConsentDate || null,
+    hasPhotoReference: Boolean(card.photoReferenceStorageKey),
     bloodGroup: card.bloodGroup || "",
     allergies: card.allergies || "",
     conditions: card.conditions || "",
@@ -33,18 +72,17 @@ function serializeCard(card) {
     emergencyContactPhone: card.emergencyContactPhone,
     contacts: Array.isArray(card.contactsJson) && card.contactsJson.length ? card.contactsJson : defaultContacts,
     visibility: card.visibilityJson || {
-      showBloodGroup: false,
-      showAllergies: false,
-      showConditions: false,
-      showMedications: false,
-      showEmergencyContacts: false,
-      notifyFamilyOnScan: false,
+      showBloodGroup: true,
+      showAllergies: true,
+      showConditions: true,
+      showMedications: true,
+      showEmergencyContacts: true,
+      notifyFamilyOnScan: true,
     },
     automation: card.automationJson || {
-      autoCaptureGpsOnScan: false,
-      autoSmsContacts: false,
-      autoVoiceCallContacts: false,
-      autoPostEmergencyFeed: false,
+      autoCaptureGpsOnScan: true,
+      autoNotifyFamilyInApp: true,
+      autoPostEmergencyFeed: true,
     },
     logs: (card.logs || []).map((l) => ({
       id: l.id,
@@ -71,7 +109,10 @@ export async function GET() {
     if (!spaceIds.length) return { cards: [], currentUserId: userId };
 
     const cards = await db.emergencyBridgeCard.findMany({
-      where: { spaceId: { in: spaceIds } },
+      where: {
+        spaceId: { in: spaceIds },
+        ownerUserId: userId,
+      },
       orderBy: { createdAt: "asc" },
       include: { logs: { orderBy: { createdAt: "desc" }, take: 25 } },
     });
@@ -91,7 +132,11 @@ export async function POST(request) {
 
     if (action === "update" && body.id) {
       const existing = await db.emergencyBridgeCard.findFirst({
-        where: { id: String(body.id), spaceId: { in: spaceIds } },
+        where: {
+          id: String(body.id),
+          spaceId: { in: spaceIds },
+          ownerUserId: userId,
+        },
       });
       if (!existing) throw new HttpError("notFound", 404);
       const updated = await db.emergencyBridgeCard.update({
@@ -113,9 +158,9 @@ export async function POST(request) {
           medicalNotes: body.medicalNotes !== undefined ? String(body.medicalNotes) : existing.medicalNotes,
           emergencyContactName: body.emergencyContactName ? String(body.emergencyContactName).slice(0, 120) : existing.emergencyContactName,
           emergencyContactPhone: body.emergencyContactPhone ? String(body.emergencyContactPhone).slice(0, 40) : existing.emergencyContactPhone,
-          contactsJson: Array.isArray(body.contacts) ? body.contacts : existing.contactsJson,
-          visibilityJson: body.visibility || existing.visibilityJson,
-          automationJson: body.automation || existing.automationJson,
+          contactsJson: sanitizeContacts(body.contacts, existing.contactsJson),
+          visibilityJson: sanitizeVisibility(body.visibility, existing.visibilityJson),
+          automationJson: sanitizeAutomation(body.automation, existing.automationJson),
         },
         include: { logs: { orderBy: { createdAt: "desc" }, take: 25 } },
       });
@@ -124,7 +169,11 @@ export async function POST(request) {
 
     if (action === "rotateToken" && body.id) {
       const existing = await db.emergencyBridgeCard.findFirst({
-        where: { id: String(body.id), spaceId: { in: spaceIds } },
+        where: {
+          id: String(body.id),
+          spaceId: { in: spaceIds },
+          ownerUserId: userId,
+        },
       });
       if (!existing) throw new HttpError("notFound", 404);
       const token = `eb-${randomBytes(6).toString("hex")}`;
@@ -152,26 +201,35 @@ export async function POST(request) {
         relationLabel: String(body.relationLabel || "Family Member").slice(0, 60),
         token,
         active: true,
+        age: Number.isFinite(Number(body.age)) ? Number(body.age) : null,
         bloodGroup: String(body.bloodGroup || "").slice(0, 12) || null,
         allergies: String(body.allergies || "").slice(0, 300) || null,
+        conditions: String(body.conditions || "").slice(0, 300) || null,
         medications: String(body.medications || "").slice(0, 300) || null,
         medicalNotes: String(body.medicalNotes || "") || null,
         emergencyContactName: emergencyContactName.slice(0, 120),
         emergencyContactPhone: emergencyContactPhone.slice(0, 40),
+        contactsJson: [
+              {
+                id: "c-primary",
+                name: emergencyContactName.slice(0, 120),
+                relation: "Family",
+                phone: emergencyContactPhone.slice(0, 40),
+                priority: 1,
+              },
+            ],
         visibilityJson: {
-          showBloodGroup: false,
-          showAllergies: false,
-          showConditions: false,
-          showMedications: false,
-          showNotes: false,
-          showContacts: false,
-          showEmergencyContacts: false,
+          showBloodGroup: true,
+          showAllergies: true,
+          showConditions: true,
+          showMedications: true,
+          showEmergencyContacts: true,
+          notifyFamilyOnScan: true,
         },
         automationJson: {
-          autoCaptureGpsOnScan: false,
-          autoSmsContacts: false,
-          autoVoiceCallContacts: false,
-          autoPostEmergencyFeed: false,
+          autoCaptureGpsOnScan: true,
+          autoNotifyFamilyInApp: true,
+          autoPostEmergencyFeed: true,
         },
       },
       include: { logs: true },

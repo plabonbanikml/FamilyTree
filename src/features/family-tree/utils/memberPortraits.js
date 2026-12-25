@@ -1,8 +1,20 @@
 import { findKinship } from "@/features/family-tree/utils/relationshipCalculator";
 
+const MEMBER_PORTRAITS = {
+  mariam: "/images/family/Fatemabegum_1stgen.jpg",
+  jalal: "/images/family/Ajimuddin_ahmed_1stgen.jpg",
+  amina: "/images/family/Aysha_foyez_gen2.jpg",
+  rafiq: "/images/family/Faizur_Rahman_Ahmed_gen2.jpg",
+  nila: "/images/family/Rukhsana_ahmed_gen3.jpg",
+  sami: "/images/family/Ahsan_Habib_gen3.jpg",
+  tara: "/images/family/sufia_hayder_gen3.jpg",
+  "demo-person": "/images/family/Nuhash_humayun_gen4.png",
+  "hasan-grandmother": "/images/family/khairunnesa_1stgen.jpg",
+  "hasan-grandfather": "/images/family/Abul_hossain_1stgen.jpg",
+};
+
 export function getMemberPortrait(memberId, customPhoto = null) {
-  void memberId;
-  return customPhoto || null;
+  return customPhoto || MEMBER_PORTRAITS[memberId] || null;
 }
 
 export function getSmartRoleKey(member, members = [], selfId = null) {

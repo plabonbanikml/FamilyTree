@@ -50,7 +50,7 @@ export async function updateMyProfile(userId, input) {
     throw new HttpError("invalidInput");
   const date = input.dateOfBirth === null ? null : typeof input.dateOfBirth === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.dateOfBirth)
     ? new Date(`${input.dateOfBirth}T12:00:00.000Z`) : null;
-  if (input.dateOfBirth !== null && (!date || Number.isNaN(date.getTime()) || dateOnly(date) !== input.dateOfBirth || date > new Date())) throw new HttpError("invalidInput");
+  if (!date || Number.isNaN(date.getTime()) || dateOnly(date) !== input.dateOfBirth || date > new Date()) throw new HttpError("invalidInput");
   const fields = {
     bio: cleanText(input.bio, 500), location: cleanText(input.location, 120),
     occupation: cleanText(input.occupation, 120), education: cleanText(input.education, 160),
