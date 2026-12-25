@@ -1,135 +1,163 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
-import { useTranslations } from "next-intl";
-import { toast } from "sonner";
+import { useEffect, useRef, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import {
-  Film,
-  HeadphoneOff,
-  Headphones,
+  AlertTriangle,
+  Loader2,
   Mic,
   MicOff,
   PhoneCall,
   PhoneOff,
   Radio,
   SendHorizontal,
+  ShieldCheck,
+  Video,
+  VideoOff,
   Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import { useWebRtcRoom } from "@/features/messaging/hooks/useWebRtcRoom";
 
-function extractYoutubeId(raw) {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  const shortMatch = trimmed.match(/youtu\.be\/([a-zA-Z0-9_-]{6,})/);
-  if (shortMatch) return shortMatch[1];
-  const watchMatch = trimmed.match(/[?&]v=([a-zA-Z0-9_-]{6,})/);
-  if (watchMatch) return watchMatch[1];
-  const embedMatch = trimmed.match(/embed\/([a-zA-Z0-9_-]{6,})/);
-  if (embedMatch) return embedMatch[1];
-  return null;
+function MediaStreamTile({ stream, label, muted = false, audioOnly = false }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (ref.current && stream) {
+      ref.current.srcObject = stream;
+    }
+  }, [stream]);
+
+  if (audioOnly) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3">
+        <audio ref={ref} autoPlay playsInline muted={muted} />
+        <MemberAvatar person={{ name: label }} className="size-9" sizes="36px" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-caption font-semibold text-foreground">
+            {label}
+          </p>
+          <p className="inline-flex items-center gap-1 text-[0.68rem] text-success">
+            <Volume2 aria-hidden="true" className="size-3" />
+            WebRTC
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative aspect-video overflow-hidden rounded-2xl border border-border bg-foreground/95 shadow-xs">
+      <video
+        ref={ref}
+        autoPlay
+        playsInline
+        muted={muted}
+        className="size-full object-cover"
+      />
+      <span className="absolute bottom-2 left-2 rounded-full bg-background/85 px-2.5 py-0.5 text-[0.68rem] font-semibold text-foreground backdrop-blur-xs">
+        {label}
+      </span>
+    </div>
+  );
 }
 
-export function LiveRoomStage({ room, onSendMessage, overlayOpen = false }) {
+export function LiveRoomStage({
+  room,
+  messages = [],
+  currentUser,
+  onSendMessage,
+}) {
   const t = useTranslations("Messaging");
-
-  const [inVoice, setInVoice] = useState(true);
-  const [muted, setMuted] = useState(false);
-  const [deafened, setDeafened] = useState(false);
-  const [videoInput, setVideoInput] = useState("");
-  const [videoId, setVideoId] = useState(room.videoId || "PM79Epw_cp8");
+  const format = useFormatter();
   const [chatDraft, setChatDraft] = useState("");
 
-  const participants = room.voiceMembers || [
-    { id: "v1", name: "Amina", avatar: "/images/family/Aysha_foyez_gen2.jpg", speaking: true },
-    { id: "v2", name: "Tariq", avatar: "/images/family/Humayun_ahmed_gen3.jpg", speaking: false },
-    { id: "v3", name: "Nuhash", avatar: "/images/family/Nuhash_humayun_gen4.png", speaking: false },
-  ];
+  const roomName = room?.title || room?.name || t("living.actions.rooms");
+  const myId = currentUser?.id || null;
+  const myName = currentUser?.name || t("living.rooms.you");
+  const isVideoMode = room?.roomMode === "video" || room?.roomMode === "cinema";
 
-  function handleLoadVideo(event) {
-    event.preventDefault();
-    const parsed = extractYoutubeId(videoInput);
-    if (!parsed) {
-      toast.error(t("living.rooms.invalidUrl"));
-      return;
-    }
-    setVideoId(parsed);
-    setVideoInput("");
-    toast.success(t("living.rooms.videoSynced"));
-  }
+  const rtc = useWebRtcRoom({ roomId: room?.id, myUserId: myId });
+  const remoteEntries = Object.entries(rtc.remoteStreams);
 
   function handleSendChat(event) {
     event.preventDefault();
     if (!chatDraft.trim()) return;
-    onSendMessage(chatDraft.trim());
+    onSendMessage?.(chatDraft.trim());
     setChatDraft("");
   }
 
+  const localHasVideo =
+    rtc.localStream && rtc.localStream.getVideoTracks().some((tr) => tr.enabled);
+
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
       {/* Live Room Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-secondary-surface/50 px-5 py-3.5">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-            {room.roomMode === "cinema" ? (
-              <Film aria-hidden="true" className="size-5" />
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-secondary-surface/50 px-4 py-3.5 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+            {isVideoMode ? (
+              <Video aria-hidden="true" className="size-5" />
             ) : (
               <Radio aria-hidden="true" className="size-5" />
             )}
           </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-nav font-semibold text-foreground">
-                {room.name}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-nav font-semibold text-foreground">
+                {roomName}
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[0.68rem] font-semibold text-emerald-700 dark:text-emerald-400">
-                <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
-                {t("living.rooms.liveBadge")}
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[0.68rem] font-semibold text-success whitespace-nowrap">
+                <span className="size-1.5 rounded-full bg-success" />
+                {rtc.joined
+                  ? t("living.rooms.connectedBadge")
+                  : t("living.rooms.liveBadge")}
               </span>
             </div>
             <p className="text-timestamp text-muted-foreground">
-              {room.roomMode === "cinema"
-                ? t("living.rooms.cinemaSubtitle")
+              {isVideoMode
+                ? t("living.rooms.videoSubtitle")
                 : t("living.rooms.voiceSubtitle")}
             </p>
           </div>
         </div>
 
-        {/* Discord-style Voice Controls */}
+        {/* WebRTC Controls */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {inVoice ? (
+          {rtc.joined ? (
             <>
               <Button
                 type="button"
                 size="sm"
-                variant={muted ? "destructive" : "outline"}
+                variant={rtc.audioEnabled ? "outline" : "destructive"}
                 className="h-9 rounded-xl"
-                onClick={() => setMuted((v) => !v)}
+                onClick={rtc.toggleAudio}
               >
-                {muted ? (
-                  <MicOff aria-hidden="true" className="size-4" />
+                {rtc.audioEnabled ? (
+                  <Mic aria-hidden="true" className="size-4 text-success" />
                 ) : (
-                  <Mic aria-hidden="true" className="size-4 text-emerald-600" />
+                  <MicOff aria-hidden="true" className="size-4" />
                 )}
-                {muted ? t("living.rooms.unmute") : t("living.rooms.mute")}
+                {rtc.audioEnabled ? t("living.rooms.mute") : t("living.rooms.unmute")}
               </Button>
 
               <Button
                 type="button"
-                size="icon"
-                variant={deafened ? "secondary" : "outline"}
-                className="size-9 rounded-xl"
-                onClick={() => setDeafened((v) => !v)}
-                aria-label={t("living.rooms.deafen")}
-                aria-pressed={deafened}
-                title={t("living.rooms.deafen")}
+                size="sm"
+                variant={rtc.videoEnabled ? "outline" : "secondary"}
+                className="h-9 rounded-xl"
+                onClick={rtc.toggleVideo}
               >
-                {deafened ? (
-                  <HeadphoneOff aria-hidden="true" className="size-4 text-destructive" />
+                {rtc.videoEnabled ? (
+                  <Video aria-hidden="true" className="size-4 text-primary" />
                 ) : (
-                  <Headphones aria-hidden="true" className="size-4" />
+                  <VideoOff aria-hidden="true" className="size-4" />
                 )}
+                {rtc.videoEnabled
+                  ? t("living.rooms.cameraOff")
+                  : t("living.rooms.cameraOn")}
               </Button>
 
               <Button
@@ -137,163 +165,212 @@ export function LiveRoomStage({ room, onSendMessage, overlayOpen = false }) {
                 size="sm"
                 variant="destructive"
                 className="h-9 rounded-xl"
-                onClick={() => {
-                  setInVoice(false);
-                  toast.info(t("living.rooms.leftVoice"));
-                }}
+                onClick={rtc.leave}
               >
                 <PhoneOff aria-hidden="true" className="size-4" />
                 {t("living.rooms.leave")}
               </Button>
             </>
           ) : (
-            <Button
-              type="button"
-              size="sm"
-              className="h-9 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
-              onClick={() => {
-                setInVoice(true);
-                setMuted(false);
-                toast.success(t("living.rooms.joinedVoice"));
-              }}
-            >
-              <PhoneCall aria-hidden="true" className="size-4" />
-              {t("living.rooms.joinVoice")}
-            </Button>
+            <>
+              <Button
+                type="button"
+                size="sm"
+                disabled={rtc.joining}
+                className="h-9 rounded-xl bg-success text-white hover:bg-success/90"
+                onClick={() => rtc.join({ withVideo: false })}
+              >
+                {rtc.joining ? (
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                ) : (
+                  <PhoneCall aria-hidden="true" className="size-4" />
+                )}
+                {t("living.rooms.joinVoice")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={rtc.joining}
+                className="h-9 rounded-xl"
+                onClick={() => rtc.join({ withVideo: true })}
+              >
+                <Video aria-hidden="true" className="size-4 text-primary" />
+                {t("living.rooms.joinVideo")}
+              </Button>
+            </>
           )}
         </div>
       </header>
 
-      {/* Main Split: Left Cinema/Voice Stage + Right Live Room Chat */}
-      <div className="grid min-h-[26rem] xl:grid-cols-[minmax(0,1.45fr)_19rem]">
-        {/* Left Stage */}
-        <div className="flex flex-col justify-between gap-4 border-b border-border/80 bg-background/50 p-5 xl:border-b-0 xl:border-r">
-          {room.roomMode === "cinema" ? (
-            <div className="space-y-3">
-              <div className="relative z-0 isolate aspect-video w-full overflow-hidden rounded-2xl border border-border bg-black shadow-sm">
-                {!overlayOpen && (
-                  <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0`}
-                    title={room.name}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="size-full border-0"
-                  />
-                )}
+      {/* Main Split: Left WebRTC Stage + Right Live Room Chat */}
+      <div className="grid min-h-[26rem] xl:grid-cols-[minmax(0,1.4fr)_20rem]">
+        {/* Left WebRTC Stage */}
+        <div className="flex flex-col justify-between gap-4 border-b border-border/80 bg-background/50 p-4 sm:p-5 xl:border-b-0 xl:border-r">
+          <div className="space-y-3">
+            {/* Self-hosted signaling & TURN honesty banner */}
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary-surface/60 px-3 py-2 text-[0.72rem] text-muted-foreground">
+              {rtc.iceStatus.turnConfigured ? (
+                <>
+                  <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-success" />
+                  <span>{t("living.rooms.turnReadyNote")}</span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
+                  <span>{t("living.rooms.directLanOnlyNote")}</span>
+                </>
+              )}
+            </div>
+
+            {rtc.errorKey && (
+              <div
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-caption text-destructive"
+              >
+                {t(rtc.errorKey)}
               </div>
+            )}
 
-              <form onSubmit={handleLoadVideo} className="flex flex-wrap gap-2">
-                <Input
-                  value={videoInput}
-                  onChange={(e) => setVideoInput(e.target.value)}
-                  placeholder={t("living.rooms.youtubePlaceholder")}
-                  className="h-9 min-w-[140px] flex-1 rounded-xl bg-surface text-caption"
+            {rtc.joined ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <MediaStreamTile
+                  stream={rtc.localStream}
+                  label={`${myName} (${t("living.rooms.you")})`}
+                  muted
+                  audioOnly={!localHasVideo}
                 />
-                <Button type="submit" size="sm" variant="outline" className="h-9 rounded-xl">
-                  <Film aria-hidden="true" className="size-3.5" />
-                  {t("living.rooms.watchTogether")}
-                </Button>
-              </form>
-            </div>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-primary/25 bg-primary-soft/25 p-6 text-center">
-              <Volume2 className="size-8 text-primary" />
-              <p className="mt-2 text-nav font-semibold text-foreground">
-                {t("living.rooms.voiceStageTitle")}
-              </p>
-              <p className="mt-1 max-w-sm text-caption text-muted-foreground">
-                {t("living.rooms.voiceStageDesc")}
-              </p>
-            </div>
-          )}
+                {remoteEntries.map(([peerId, stream]) => {
+                  const info = rtc.peers.find((p) => p.userId === peerId);
+                  const hasRemoteVideo = stream
+                    .getVideoTracks()
+                    .some((tr) => tr.enabled);
+                  return (
+                    <MediaStreamTile
+                      key={peerId}
+                      stream={stream}
+                      label={info?.name || t("living.rooms.familyMember")}
+                      audioOnly={!hasRemoteVideo}
+                    />
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-primary/25 bg-primary-soft/20 p-6 text-center">
+                {isVideoMode ? (
+                  <Video aria-hidden="true" className="size-9 text-primary" />
+                ) : (
+                  <Volume2 aria-hidden="true" className="size-9 text-primary" />
+                )}
+                <p className="mt-2.5 text-nav font-semibold text-foreground">
+                  {t("living.rooms.webrtcStageTitle")}
+                </p>
+                <p className="mt-1 max-w-sm text-caption text-muted-foreground">
+                  {t("living.rooms.webrtcStageDesc")}
+                </p>
+              </div>
+            )}
+          </div>
 
-          {/* Voice Participants Strip (Discord Speaking Rings) */}
+          {/* Active Peers Strip */}
           <div className="space-y-2 border-t border-border/75 pt-3">
             <p className="text-timestamp font-semibold text-muted-foreground">
               {t("living.rooms.inVoiceCount", {
-                count: participants.length + (inVoice ? 1 : 0),
+                count: format.number(rtc.peers.length),
               })}
             </p>
-            <div className="flex flex-wrap gap-3">
-              {inVoice && (
-                <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary-soft/45 px-3 py-1.5">
-                  <span
-                    className={`flex size-7 items-center justify-center rounded-full text-[0.7rem] font-bold ${
-                      !muted
-                        ? "bg-emerald-600 text-white ring-2 ring-emerald-500/40"
-                        : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    DU
-                  </span>
-                  <span className="text-caption font-semibold text-foreground">
-                    {t("living.rooms.you")}
-                  </span>
-                  {muted && <MicOff aria-hidden="true" className="size-3 text-destructive" />}
-                </div>
-              )}
-
-              {participants.map((member) => (
-                <div
-                  key={member.id}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 ${
-                    member.speaking
-                      ? "border-emerald-500/45 bg-emerald-500/10"
-                      : "border-border bg-surface"
-                  }`}
-                >
-                  <div
-                    className={`relative size-7 overflow-hidden rounded-full ${
-                      member.speaking ? "ring-2 ring-emerald-500" : ""
-                    }`}
-                  >
-                    <Image
-                      src={member.avatar}
-                      alt={member.name}
-                      fill
-                      sizes="28px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <span className="text-caption font-medium text-foreground">
-                    {member.name}
-                  </span>
-                </div>
-              ))}
-            </div>
+            {rtc.peers.length === 0 ? (
+              <p className="text-[0.72rem] text-muted-foreground">
+                {t("living.rooms.noActivePeers")}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {rtc.peers.map((peer) => {
+                  const isMe = peer.userId === myId;
+                  return (
+                    <div
+                      key={peer.userId}
+                      className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${
+                        isMe
+                          ? "border-primary/30 bg-primary-soft/45"
+                          : "border-border bg-surface"
+                      }`}
+                    >
+                      <MemberAvatar
+                        person={{ name: peer.name }}
+                        className={`size-7 text-[0.68rem] ${
+                          peer.audioEnabled ? "ring-2 ring-success/50" : ""
+                        }`}
+                        sizes="28px"
+                      />
+                      <span className="text-caption font-medium text-foreground">
+                        {isMe ? t("living.rooms.you") : peer.name}
+                      </span>
+                      {!peer.audioEnabled && (
+                        <MicOff
+                          aria-hidden="true"
+                          className="size-3 text-destructive"
+                        />
+                      )}
+                      {peer.videoEnabled && (
+                        <Video
+                          aria-hidden="true"
+                          className="size-3 text-primary"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right Live Room Chat */}
-        <div className="flex flex-col bg-surface">
+        <div className="flex h-[24rem] flex-col bg-card xl:h-auto xl:min-h-[26rem] xl:max-h-[34rem]">
           <div className="border-b border-border/75 px-4 py-2.5">
             <p className="text-timestamp font-semibold text-muted-foreground">
               {t("living.rooms.liveChatTitle")}
             </p>
           </div>
-          <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
-            {room.messages.map((msg) => (
-              <div
-                key={msg.id}
-                className="rounded-xl bg-secondary-surface/75 px-3 py-2 text-caption"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-timestamp font-semibold text-foreground">
-                    {msg.sender}
-                  </span>
-                  <span className="text-[0.65rem] text-muted-foreground">
-                    {msg.time}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-caption text-foreground/90">
-                  {msg.body}
-                </p>
-              </div>
-            ))}
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5">
+            {messages.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border bg-secondary-surface/40 p-4 text-center text-timestamp text-muted-foreground">
+                {t("living.rooms.emptyChat")}
+              </p>
+            ) : (
+              messages.map((msg) => {
+                const senderName =
+                  msg.sender?.displayName || msg.sender || myName;
+                const timeLabel = msg.createdAt
+                  ? format.dateTime(new Date(msg.createdAt), "time")
+                  : msg.time || "";
+                return (
+                  <div
+                    key={msg.id}
+                    className="rounded-xl bg-secondary-surface/80 px-3 py-2 text-caption"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-timestamp font-semibold text-foreground">
+                        {senderName}
+                      </span>
+                      {timeLabel && (
+                        <span className="shrink-0 text-[0.65rem] text-muted-foreground">
+                          {timeLabel}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 break-words text-caption text-foreground/90">
+                      {msg.deletedAt ? t("messageDeleted") : msg.body}
+                    </p>
+                  </div>
+                );
+              })
+            )}
           </div>
           <form
             onSubmit={handleSendChat}
-            className="flex items-center gap-1.5 border-t border-border/75 p-3"
+            className="flex shrink-0 items-center gap-1.5 border-t border-border/75 p-3"
           >
             <Input
               value={chatDraft}
