@@ -1,10 +1,14 @@
+"use client";
+
 import { LoaderCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function LoadingState({
-  label = "Loading family memories",
+  label,
   skeleton = false,
 }) {
+  const t = useTranslations("Common");
   return (
     <div
       role="status"
@@ -16,7 +20,7 @@ export function LoadingState({
           aria-hidden="true"
           className="size-5 motion-safe:animate-spin"
         />
-        {label}
+        {label ?? t("loading")}
       </span>
       {skeleton && (
         <div aria-hidden="true" className="space-y-3">
