@@ -64,9 +64,14 @@ async function main() {
     auditEvent: { create: async () => ({}) },
   };
   const db = { ...tx, $transaction: (action) => action(tx) };
+  const { quickAddPerson } = loadRoute("../src/features/family-tree/server/people.js", {
+    getPrisma: () => db, HttpError, assertSpaceAccess,
+    FamilyAccessError: HttpError, createFamilyNotifications: async () => {},
+    resolveFamilyNotifications: async () => {},
+    parsePersonDetails, validateRelationship,
+  }, ["quickAddPerson"]);
   const { POST } = loadRoute("../src/app/api/family-spaces/[spaceId]/people/quick-add/route.js", {
-    getPrisma: () => db, protectedJson, readJson: async (request) => request,
-    HttpError, assertSpaceAccess, parsePersonDetails, validateRelationship,
+    protectedJson, readJson: async (request) => request, quickAddPerson,
   }, ["POST"]);
   const context = { params: Promise.resolve({ spaceId: "space" }) };
 
