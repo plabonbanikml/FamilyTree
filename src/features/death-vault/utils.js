@@ -61,16 +61,10 @@ export const VAULT_TEMPLATES = [
   },
 ];
 
-export function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
+import { todayIso, addDaysIso } from "../../lib/dateUtils.js";
+import { derivePersonInitials } from "../../lib/personInitials.js";
 
-export function addDaysIso(dateStr, days) {
-  const base = dateStr ? new Date(`${dateStr}T00:00:00Z`) : new Date();
-  if (Number.isNaN(base.getTime())) return todayIso();
-  base.setUTCDate(base.getUTCDate() + Number(days || 0));
-  return base.toISOString().slice(0, 10);
-}
+export { todayIso, addDaysIso };
 
 export function daysBetweenIso(fromStr, toStr) {
   const from = new Date(`${fromStr}T00:00:00Z`);
@@ -94,11 +88,7 @@ export function maskAccessKey(key) {
 }
 
 export function getInitials(name) {
-  if (!name || typeof name !== "string") return "?";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return derivePersonInitials({ name }, "?");
 }
 
 export function getShortName(name) {
