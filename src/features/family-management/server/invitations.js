@@ -5,6 +5,8 @@ import { assertSpaceAccess, FamilyAccessError } from "./spaces";
 import { consumeJoinAttempt } from "./joinAttempts";
 import { createFamilyNotifications, resolveFamilyNotifications } from "@/features/notifications/server";
 import { closeMessagingAccess } from "@/features/messaging/memberLifecycle.server";
+import { closeVaultMemberAccess } from "@/features/death-vault/server";
+import { closeMemorialMemberAccess } from "@/features/memorial/server";
 
 function codeHash(code) {
   if (!process.env.INVITATION_CODE_SECRET || process.env.INVITATION_CODE_SECRET.length < 32) {
@@ -36,6 +38,8 @@ async function closeDepartingMemberWork(tx, spaceId, userId) {
   await tx.relationshipProposal.updateMany({ where: { spaceId, proposedById: userId, status: "PENDING" }, data: { status: "DECLINED", reviewedAt: now } });
   await revokeUnusedInvitations(tx, spaceId, userId, now);
   await closeMessagingAccess(tx, spaceId, userId);
+  await closeVaultMemberAccess(tx, spaceId, userId);
+  await closeMemorialMemberAccess(tx, spaceId, userId);
   await tx.person.updateMany({ where: { spaceId, linkedUserId: userId }, data: { linkedUserId: null, revision: { increment: 1 } } });
   await tx.notification.updateMany({ where: { spaceId, resolvedAt: null, OR: [
     { recipientId: userId, actionRequired: true },
