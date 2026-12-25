@@ -1,170 +1,25 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
-import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { getActiveSpaceIds, isActiveSpaceMember } from "@/lib/activeSpaces";
+import { todayIso } from "@/lib/dateUtils";
 import { readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
-import { buildCarePrescriptionReadWhere, buildCareTaskReadWhere } from "@/features/family-care/domain/readAccess";
-import { CARE_CATEGORIES, canReadCarePrescription, canReadCareTask, hasCareGrant, normalizedCareCategories } from "@/features/family-care/utils/care";
+import { CARE_CATEGORIES, normalizedCareCategories } from "@/features/family-care/utils/care";
+import {
+  serializeTask,
+  getAuthorizedCareContext,
+  canManageCare,
+  hasAcceptedGrant,
+  listCareOverview,
+} from "@/features/family-care/server/carePolicy";
 
-export function serializeTask(task) {
-  return {
-    id: task.id,
-    spaceId: task.spaceId,
-    recipientPersonId: task.recipientPersonId,
-    recipientName: task.recipientName,
-    title: task.title,
-    category: task.category,
-    instructions: task.instructions || "",
-    startDate: task.startDate,
-    endDate: task.endDate,
-    times: Array.isArray(task.timesJson) ? task.timesJson : ["09:00"],
-    recurrence: task.recurrence,
-    weekdays: Array.isArray(task.weekdaysJson) ? task.weekdaysJson : [],
-    assignedToUserId: task.assignedToUserId,
-    assignedToName: task.assignedTo?.displayName || null,
-    reminder: task.reminder,
-    prescriptionId: task.prescriptionId,
-    reviewRequired: task.reviewRequired,
-    cancelled: task.cancelled,
-    occurrences: (task.occurrences || []).map((o) => ({
-      id: o.id,
-      date: o.date,
-      time: o.time,
-      status: o.status,
-      actorUserId: o.actorUserId,
-      actorName: o.actor?.displayName || null,
-      confirmedAt: o.confirmedAt.toISOString(),
-    })),
-  };
-}
-
-export async function getAuthorizedCareContext(db, spaceIds, userId) {
-  const [memberships, people, grants] = await Promise.all([
-    db.membership.findMany({
-      where: { spaceId: { in: spaceIds }, userId, status: "ACTIVE" },
-      select: { spaceId: true, role: true },
-    }),
-    db.person.findMany({
-      where: {
-        spaceId: { in: spaceIds },
-        linkedUserId: userId,
-        status: "PUBLISHED",
-      },
-      select: { id: true, spaceId: true },
-    }),
-    db.careAccessGrant.findMany({
-      where: {
-        spaceId: { in: spaceIds },
-        status: "accepted",
-        caregiverId: userId,
-      },
-      select: { recipientPersonId: true, recipientName: true, spaceId: true, categoriesJson: true },
-    }),
-  ]);
-  const membershipBySpace = new Map(memberships.map((m) => [m.spaceId, m]));
-  const recipientIds = new Set(people.map((p) => p.id));
-  return {
-    userId,
-    membershipBySpace,
-    recipientIds,
-    acceptedGrants: grants,
-  };
-}
-
-export function canManageCare(context, spaceId) {
-  return ["OWNER", "ADMIN"].includes(context.membershipBySpace.get(spaceId)?.role);
-}
-
-export function hasAcceptedGrant(context, spaceId, recipientPersonId, recipientName, category) {
-  return hasCareGrant(context.acceptedGrants, {
-    spaceId, recipientPersonId, recipientName, category,
-  });
-}
-
-export async function listCareOverview(userId) {
-  const db = getPrisma();
-  const spaceIds = await getActiveSpaceIds(db, userId);
-  if (!spaceIds.length) {
-    return { currentUserId: userId, grants: [], tasks: [], prescriptions: [] };
-  }
-  const careContext = await getAuthorizedCareContext(db, spaceIds, userId);
-  const managedSpaceIds = spaceIds.filter((spaceId) => canManageCare(careContext, spaceId));
-
-  const [grants, tasks, prescriptions] = await Promise.all([
-    db.careAccessGrant.findMany({
-      where: {
-        spaceId: { in: spaceIds },
-        OR: [
-          { caregiverId: userId },
-          ...(managedSpaceIds.length ? [{ spaceId: { in: managedSpaceIds } }] : []),
-          ...(careContext.recipientIds.size
-            ? [{ recipientPersonId: { in: [...careContext.recipientIds] } }]
-            : []),
-        ],
-      },
-      orderBy: { createdAt: "desc" },
-      include: { caregiver: { select: { id: true, displayName: true } } },
-    }),
-    db.careTask.findMany({
-      where: buildCareTaskReadWhere(careContext, spaceIds, userId),
-      orderBy: { createdAt: "desc" },
-      take: 200,
-      include: {
-        assignedTo: { select: { id: true, displayName: true } },
-        occurrences: {
-          orderBy: { confirmedAt: "desc" },
-          take: 60,
-          include: { actor: { select: { id: true, displayName: true } } },
-        },
-      },
-    }),
-    db.carePrescription.findMany({
-      where: buildCarePrescriptionReadWhere(careContext, spaceIds, userId),
-      orderBy: { createdAt: "desc" },
-      take: 200,
-    }),
-  ]);
-  const authorizedTasks = tasks.filter((task) => canReadCareTask(careContext, task));
-  const authorizedPrescriptions = prescriptions.filter((rx) =>
-    canReadCarePrescription(careContext, rx)
-  );
-
-  return {
-    currentUserId: userId,
-    grants: grants
-      .filter((g) =>
-        g.caregiverId === userId ||
-        careContext.recipientIds.has(g.recipientPersonId) ||
-        canManageCare(careContext, g.spaceId)
-      )
-      .map((g) => ({
-      id: g.id,
-      spaceId: g.spaceId,
-      caregiverId: g.caregiverId,
-      caregiverName: g.caregiver?.displayName || "Family member",
-      recipientPersonId: g.recipientPersonId,
-      recipientName: g.recipientName,
-      categories: Array.isArray(g.categoriesJson) ? g.categoriesJson : [],
-      status: g.status,
-    })),
-    tasks: authorizedTasks.map(serializeTask),
-    prescriptions: authorizedPrescriptions.map((rx) => ({
-      id: rx.id,
-      spaceId: rx.spaceId,
-      recipientPersonId: rx.recipientPersonId,
-      recipientName: rx.recipientName,
-      medicine: rx.medicine,
-      medicines: Array.isArray(rx.medicinesJson) ? rx.medicinesJson : [rx.medicine],
-      doctor: rx.doctor || "",
-      date: rx.prescribedDate,
-      notes: rx.notes || "",
-      fileName: rx.fileName || "",
-      fileUrl: rx.fileUrl || "",
-      sharedWith: Array.isArray(rx.sharedWithJson) ? rx.sharedWithJson : [],
-      review: rx.reviewRequired,
-    })),
-  };
-}
+export {
+  serializeTask,
+  getAuthorizedCareContext,
+  canManageCare,
+  hasAcceptedGrant,
+  listCareOverview,
+};
 
 export async function createCareAction(userId, request) {
   const db = getPrisma();
@@ -276,7 +131,7 @@ export async function createCareAction(userId, request) {
         medicine: medicine.slice(0, 200),
         medicinesJson: medicine.split(",").map((m) => m.trim()).filter(Boolean),
         doctor: body.doctor ? String(body.doctor).slice(0, 120) : null,
-        prescribedDate: String(body.date || new Date().toISOString().slice(0, 10)).slice(0, 20),
+        prescribedDate: String(body.date || todayIso()).slice(0, 20),
         notes: body.notes ? String(body.notes) : null,
         sharedWithJson: validatedSharedWith,
       },
@@ -300,11 +155,7 @@ export async function createCareAction(userId, request) {
     const current = Array.isArray(existing.sharedWithJson) ? existing.sharedWithJson : [];
     const isRemoving = current.includes(targetId);
     if (!isRemoving) {
-      const targetMembership = await db.membership.findUnique({
-        where: { spaceId_userId: { spaceId: existing.spaceId, userId: targetId } },
-        select: { status: true },
-      });
-      if (targetMembership?.status !== "ACTIVE") {
+      if (!(await isActiveSpaceMember(db, existing.spaceId, targetId))) {
         throw new HttpError("invalidRecipient", 400);
       }
     }
@@ -397,13 +248,7 @@ export async function createCareAction(userId, request) {
   const assignedToUserId = body.assignedToUserId
     ? String(body.assignedToUserId).slice(0, 36)
     : userId;
-  const assigneeMembership = await db.membership.findUnique({
-    where: {
-      spaceId_userId: { spaceId, userId: assignedToUserId },
-    },
-    select: { status: true },
-  });
-  if (assigneeMembership?.status !== "ACTIVE") {
+  if (!(await isActiveSpaceMember(db, spaceId, assignedToUserId))) {
     throw new HttpError("invalidAssignee", 400);
   }
   if (body.prescriptionId) {
@@ -425,8 +270,8 @@ export async function createCareAction(userId, request) {
       title: title.slice(0, 160),
       category,
       instructions: body.instructions ? String(body.instructions) : null,
-      startDate: String(body.startDate || new Date().toISOString().slice(0, 10)).slice(0, 20),
-      endDate: String(body.endDate || new Date().toISOString().slice(0, 10)).slice(0, 20),
+      startDate: String(body.startDate || todayIso()).slice(0, 20),
+      endDate: String(body.endDate || todayIso()).slice(0, 20),
       timesJson: times,
       recurrence: String(body.recurrence || "daily").slice(0, 20),
       weekdaysJson: Array.isArray(body.weekdays) ? body.weekdays : [],
