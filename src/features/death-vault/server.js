@@ -30,5 +30,6 @@ export {
   getAuthorizedVaultAttachmentFile,
   resolveSafeVaultFilePath,
   removePrivateVaultFile,
+  queuePrivateVaultFiles,
   cleanupPrivateVaultFiles,
 } from "./server/attachments";
