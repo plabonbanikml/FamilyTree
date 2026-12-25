@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
-import { createFamilyNotifications } from "@/features/notifications/server/inbox";
+import { createFamilyNotifications } from "@/features/notifications/server";
 
 const STALE_PEER_MS = 45_000;
 const STALE_SIGNAL_MS = 2 * 60_000;
