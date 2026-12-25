@@ -62,9 +62,14 @@ export const VAULT_TEMPLATES = [
 ];
 
 import { todayIso, addDaysIso } from "../../lib/dateUtils.js";
-import { derivePersonInitials } from "../../lib/personInitials.js";
+import { getInitials } from "../../lib/personInitials.js";
+import {
+  countEligibleQuorumAcceptances,
+  getPersonFromMembers,
+  isReportExpired,
+} from "../../lib/protocolUtils.js";
 
-export { todayIso, addDaysIso };
+export { todayIso, addDaysIso, getInitials, getPersonFromMembers, isReportExpired };
 
 export function daysBetweenIso(fromStr, toStr) {
   const from = new Date(`${fromStr}T00:00:00Z`);
@@ -87,18 +92,9 @@ export function maskAccessKey(key) {
   return `${parts[0]}-${parts[1]}-••••-••••-${parts[parts.length - 1]}`;
 }
 
-export function getInitials(name) {
-  return derivePersonInitials({ name }, "?");
-}
-
 export function getShortName(name) {
   if (!name || typeof name !== "string") return "";
   return name.trim().split(/\s+/)[0] || name;
-}
-
-export function getPersonFromMembers(members, id) {
-  if (!Array.isArray(members) || !id) return null;
-  return members.find((person) => person.id === id || person.personId === id) || null;
 }
 
 export function normalizeAttachments(item) {
@@ -150,11 +146,6 @@ export function createEmptyVaultState(ownerName = "") {
   };
 }
 
-export function isReportExpired(protocol, nowDateStr = todayIso()) {
-  if (!protocol?.reportSubmitted || !protocol.expiresAt) return false;
-  return nowDateStr > protocol.expiresAt;
-}
-
 export function isHeartbeatOverdue(state, nowDateStr = todayIso()) {
   if (!state?.lastCheckIn || !state.heartbeatDays) return false;
   return daysBetweenIso(state.lastCheckIn, nowDateStr) >= state.heartbeatDays;
@@ -170,15 +161,9 @@ export function isEligibleQuorumVerifier(personId, reporterId, trustedVerifierId
 }
 
 export function getAcceptedQuorumCount(confirmations = [], reporterId = null, trustedVerifierIds = [], beneficiaryIds = []) {
-  return new Set(
-    confirmations
-      .filter(
-        (entry) =>
-          entry.status === "accepted" &&
-          isEligibleQuorumVerifier(entry.personId, reporterId, trustedVerifierIds, beneficiaryIds),
-      )
-      .map((entry) => entry.personId),
-  ).size;
+  return countEligibleQuorumAcceptances(confirmations, (personId) =>
+    isEligibleQuorumVerifier(personId, reporterId, trustedVerifierIds, beneficiaryIds),
+  );
 }
 
 export function quorumStatus(confirmations = [], reporterId = null, trustedVerifierIds = [], beneficiaryIds = []) {
