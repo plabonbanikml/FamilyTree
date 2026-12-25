@@ -16,6 +16,13 @@ const PREFERENCE_BY_KIND = {
   RELATIONSHIP_CONFIRMED: "familyReviewAlerts",
   RELATIONSHIP_DECLINED: "familyReviewAlerts",
   OWNERSHIP_TRANSFERRED: null,
+  VAULT_ROLE_ASSIGNED: null,
+  VAULT_ROLE_DECLINED: null,
+  VAULT_PASSING_REPORTED: null,
+  VAULT_RELEASED: null,
+  EMERGENCY_ALERT_CREATED: null,
+  EMERGENCY_BRIDGE_ALERT: null,
+  ROOM_CALL_STARTED: null,
 };
 
 // Called inside the owning feature's transaction, so a family action and its inbox event commit together.
@@ -29,7 +36,20 @@ export async function createFamilyNotifications(tx, { recipientIds, spaceId, kin
   const byUser = new Map(settings.map((item) => [item.userId, item]));
   const recipients = ids.filter((id) => !preference || byUser.get(id)?.[preference] !== false);
   if (!recipients.length) return;
-  await tx.notification.createMany({ data: recipients.map((recipientId) => ({
+  const existing = await tx.notification.findMany({
+    where: {
+      recipientId: { in: recipients },
+      spaceId,
+      kind,
+      subjectId,
+      resolvedAt: null,
+    },
+    select: { recipientId: true },
+  });
+  const alreadyNotified = new Set(existing.map((item) => item.recipientId));
+  const newRecipients = recipients.filter((recipientId) => !alreadyNotified.has(recipientId));
+  if (!newRecipients.length) return;
+  await tx.notification.createMany({ data: newRecipients.map((recipientId) => ({
     recipientId, spaceId, kind, subjectId, actionRequired, expiresAt,
   })) });
 }

@@ -299,9 +299,37 @@ export function useFamilyTreeSpace(space, onAction) {
   const [branch, setBranch] = useState("all");
   const [collapsedIds, setCollapsedIds] = useState(() => new Set());
   const [query, setQuery] = useState("");
+  const [remoteSearchResults, setRemoteSearchResults] = useState([]);
   const [highlightedPathIds, setHighlightedPathIds] = useState([]);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [manageTab, setManageTab] = useState("relationships");
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!space?.isDbSpace || !space?.hasMorePeople || trimmed.length < 2) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(
+        `/api/family-spaces/${encodeURIComponent(space.id)}/people/search?q=${encodeURIComponent(trimmed)}`,
+        { cache: "no-store", signal: controller.signal }
+      )
+        .then((res) => (res.ok ? res.json() : []))
+        .then((rows) => {
+          if (!controller.signal.aborted && Array.isArray(rows)) {
+            setRemoteSearchResults(rows);
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setRemoteSearchResults([]);
+        });
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, space?.id, space?.isDbSpace, space?.hasMorePeople]);
 
   const selected = members.find((person) => person.id === selectedId) || members[0];
   const visibleIds = useMemo(
@@ -317,11 +345,25 @@ export function useFamilyTreeSpace(space, onAction) {
     [visibleMembers, space, collapsedIds],
   );
   const descendantCount = selected ? visibleBranchIds(space, selected.id, "descendants").size - 1 : 0;
-  const results = query.trim()
-    ? members
-        .filter((person) => `${person.name} ${person.uid}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-        .slice(0, 8)
-    : [];
+  const results = useMemo(() => {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+    const local = members.filter((person) =>
+      `${person.name} ${person.uid}`.toLocaleLowerCase().includes(trimmed.toLocaleLowerCase())
+    );
+    if (!space?.isDbSpace || !space?.hasMorePeople || trimmed.length < 2) {
+      return local.slice(0, 8);
+    }
+    const merged = [...local];
+    const seen = new Set(local.map((p) => p.id));
+    for (const remote of remoteSearchResults) {
+      if (remote?.id && !seen.has(remote.id)) {
+        seen.add(remote.id);
+        merged.push({ ...remote, uid: remote.uid || remote.id.slice(0, 8) });
+      }
+    }
+    return merged.slice(0, 8);
+  }, [query, members, space?.isDbSpace, space?.hasMorePeople, remoteSearchResults]);
   const pendingRelationships = space.proposals.filter((item) => item.status === "pending").length;
   const pendingPeople =
     space.persons.filter((person) => person.draft).length +
@@ -331,6 +373,20 @@ export function useFamilyTreeSpace(space, onAction) {
   async function refreshDbSpace() {
     return refreshDbSpaceFromServer(space.id);
   }
+
+  useEffect(() => {
+    if (!space.isDbSpace || !space.id) return undefined;
+    let inFlight = false;
+    function handleFocus() {
+      if (inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      refreshDbSpaceFromServer(space.id)
+        .catch(() => {})
+        .finally(() => { inFlight = false; });
+    }
+    window.addEventListener("focus", handleFocus);
+    return () => { window.removeEventListener("focus", handleFocus); };
+  }, [space.isDbSpace, space.id]);
 
   async function handleAddedPerson(id, options = {}) {
     if (space.isDbSpace) await refreshDbSpace();

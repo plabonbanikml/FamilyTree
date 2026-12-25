@@ -34,7 +34,7 @@ Protected endpoints derive identity from the server session and must authorize e
 - **Family Social & Communication** owns posts, friends, messaging, groups, rooms, and Emergency Feed in `social-feed/`, `friends/`, `messaging/`, and `emergency/`.
 - **Event Management** lives in `events/`.
 - **AfterLife Death Vault & Digital Legacy** lives in `death-vault/`; its current UI is a local preview.
-- **Family Management** owns spaces, invitations, membership, and ownership in `family-management/`; its UI and server flows are not yet fully connected.
+- **Family Management** owns spaces, invitations, membership, and ownership in `family-management/`; its workspace UI (create, join, activate, leave, invite, approve/decline/revoke) is connected to server APIs for database spaces (only ownership transfer remains unconnected). See [FAMILY_TREE.md](FAMILY_TREE.md).
 - **Family Health & Care Management** lives in `family-care/`; some flows use API persistence and some controls remain local.
 - **Digital Memorial** lives in `memorial/` as a preview.
 - **Emergency Bridge** lives in `emergency-bridge/`; it is distinct from Emergency Feed.

@@ -34,3 +34,11 @@ next-env.d.ts
 
 # Local database dump; Prisma migration SQL remains versioned.
 /familytree_dev.sql
+
+# Private uploaded files (Death Vault / Memorial attachments outside public/)
+/storage/
+
+# Local InsightFace virtual environment and downloaded ONNX models
+/services/local-photo-id/.venv/
+/services/local-photo-id/models/
+/services/local-photo-id/__pycache__/

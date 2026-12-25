@@ -73,62 +73,83 @@ enum FriendStatus {
 }
 
 model User {
-  id                 String                 @id @default(uuid()) @db.VarChar(36)
-  email              String                 @unique @db.VarChar(254)
-  displayName        String                 @db.VarChar(120)
-  createdAt          DateTime               @default(now())
-  updatedAt          DateTime               @updatedAt
-  emailVerifiedAt    DateTime?
-  emailVerified      Boolean                @default(false)
-  image              String?                @db.VarChar(2048)
-  dateOfBirth        DateTime?              @db.Date
-  authAccounts       AuthAccount[]
-  sessions           AuthSession[]
-  ownedSpaces        FamilySpace[]          @relation("SpaceOwner")
-  memberships        Membership[]
-  linkedPersons      Person[]               @relation("LinkedPerson")
-  createdPersons     Person[]               @relation("PersonCreator")
-  sentInvitations    Invitation[]           @relation("InvitationSender")
-  targetInvitations  Invitation[]           @relation("InvitationTarget")
-  claims             PersonClaim[]          @relation("Claimant")
-  reviewedClaims     PersonClaim[]          @relation("ClaimReviewer")
-  proposals          RelationshipProposal[] @relation("ProposalAuthor")
-  reviewedProposals  RelationshipProposal[] @relation("ProposalReviewer")
-  auditEvents        AuditEvent[]
-  joinAttemptBucket  JoinAttemptBucket?
-  profile             UserProfile?
-  profileImages       ProfileImage[]
-  settings            UserSettings?
-  notifications       Notification[]
-  createdChats         ChatThread[]          @relation("ChatCreator")
-  chatMemberships      ChatParticipant[]     @relation("ChatMember")
-  sentChatMessages     ChatMessage[]         @relation("ChatSender")
-  chatSendBucket       ChatSendBucket?
-  organizedEvents      FamilyEvent[]         @relation("EventOrganizer")
-  eventComments        EventComment[]        @relation("EventCommentAuthor")
-  socialPosts          SocialPost[]          @relation("SocialPostAuthor")
-  socialComments       SocialComment[]       @relation("SocialCommentAuthor")
-  socialReactions      SocialReaction[]      @relation("SocialReactionUser")
-  sentFriendRequests   FriendConnection[]    @relation("FriendRequester")
-  recvFriendRequests   FriendConnection[]    @relation("FriendAddressee")
-  emergencyAlerts      EmergencyAlert[]      @relation("EmergencyAuthor")
-  emergencyUpdates     EmergencyUpdate[]     @relation("EmergencyUpdateAuthor")
-  emergencyComments    EmergencyComment[]    @relation("EmergencyCommentAuthor")
-  emergencyBridges     EmergencyBridgeCard[] @relation("BridgeOwner")
-  sentWishes           CelebrationWish[]     @relation("WishSender")
-  careAccessGrants     CareAccessGrant[]     @relation("CaregiverGrants")
-  assignedCareTasks    CareTask[]            @relation("CareTaskAssignee")
-  careOccurrences      CareOccurrence[]      @relation("CareOccurrenceActor")
+  id                    String                     @id @default(uuid()) @db.VarChar(36)
+  email                 String                     @unique @db.VarChar(254)
+  displayName           String                     @db.VarChar(120)
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+  emailVerifiedAt       DateTime?
+  emailVerified         Boolean                    @default(false)
+  image                 String?                    @db.VarChar(2048)
+  dateOfBirth           DateTime?                  @db.Date
+  authAccounts          AuthAccount[]
+  sessions              AuthSession[]
+  ownedSpaces           FamilySpace[]              @relation("SpaceOwner")
+  memberships           Membership[]
+  linkedPersons         Person[]                   @relation("LinkedPerson")
+  createdPersons        Person[]                   @relation("PersonCreator")
+  sentInvitations       Invitation[]               @relation("InvitationSender")
+  targetInvitations     Invitation[]               @relation("InvitationTarget")
+  claims                PersonClaim[]              @relation("Claimant")
+  reviewedClaims        PersonClaim[]              @relation("ClaimReviewer")
+  proposals             RelationshipProposal[]     @relation("ProposalAuthor")
+  reviewedProposals     RelationshipProposal[]     @relation("ProposalReviewer")
+  auditEvents           AuditEvent[]
+  joinAttemptBucket     JoinAttemptBucket?
+  profile               UserProfile?
+  profileImages         ProfileImage[]
+  settings              UserSettings?
+  notifications         Notification[]
+  createdChats          ChatThread[]               @relation("ChatCreator")
+  chatMemberships       ChatParticipant[]          @relation("ChatMember")
+  sentChatMessages      ChatMessage[]              @relation("ChatSender")
+  chatSendBucket        ChatSendBucket?
+  organizedEvents       FamilyEvent[]              @relation("EventOrganizer")
+  eventComments         EventComment[]             @relation("EventCommentAuthor")
+  socialPosts           SocialPost[]               @relation("SocialPostAuthor")
+  socialComments        SocialComment[]            @relation("SocialCommentAuthor")
+  socialReactions       SocialReaction[]           @relation("SocialReactionUser")
+  sentFriendRequests    FriendConnection[]         @relation("FriendRequester")
+  recvFriendRequests    FriendConnection[]         @relation("FriendAddressee")
+  emergencyAlerts       EmergencyAlert[]           @relation("EmergencyAuthor")
+  emergencyUpdates      EmergencyUpdate[]          @relation("EmergencyUpdateAuthor")
+  emergencyComments     EmergencyComment[]         @relation("EmergencyCommentAuthor")
+  emergencyBridges      EmergencyBridgeCard[]      @relation("BridgeOwner")
+  sentWishes            CelebrationWish[]          @relation("WishSender")
+  careAccessGrants      CareAccessGrant[]          @relation("CaregiverGrants")
+  assignedCareTasks     CareTask[]                 @relation("CareTaskAssignee")
+  careOccurrences       CareOccurrence[]           @relation("CareOccurrenceActor")
+  deathVault            DeathVault?                @relation("VaultOwner")
+  vaultRoles            VaultRoleAssignment[]      @relation("VaultRoleUser")
+  vaultItemRecipients   VaultItemRecipient[]       @relation("VaultItemBeneficiary")
+  vaultReports          VaultReleaseCase[]         @relation("VaultReporter")
+  vaultVotes            VaultVerificationVote[]    @relation("VaultVerifierVoter")
+  vaultManualVotes      VaultManualReleaseVote[]   @relation("VaultManualReleaseVoter")
+  vaultReportCooldowns  VaultReportCooldown[]      @relation("VaultReportCooldownUser")
+  vaultAuditLogs        VaultAuditLog[]            @relation("VaultAuditActor")
+  memorialProfile       MemorialProfile?           @relation("MemorialOwner")
+  memorialVerifications MemorialVerifier[]         @relation("MemorialVerifierUser")
+  memorialReports       MemorialPassingReport[]    @relation("MemorialReporter")
+  memorialVotes         MemorialVerificationVote[] @relation("MemorialVerifierVoter")
+  memorialCandles       MemorialCandle[]           @relation("MemorialCandleUser")
+  memorialTributes      MemorialTribute[]          @relation("MemorialTributeAuthor")
+  moderatedTributes     MemorialTribute[]          @relation("MemorialTributeModerator")
+  memorialAuditEvents   MemorialAuditEvent[]       @relation("MemorialAuditActor")
+  totp                  UserTotp?
+  recoveryCodes         UserRecoveryCode[]
+  rtcPeers              RtcRoomPeer[]
+  rtcSentSignals        RtcSignal[]                @relation("RtcSignalSender")
+  rtcRecvSignals        RtcSignal[]                @relation("RtcSignalRecipient")
 }
 
 model UserSettings {
-  userId                  String   @id @db.VarChar(36)
-  familyInvitationAlerts  Boolean  @default(true)
-  familyReviewAlerts      Boolean  @default(true)
-  revision                Int      @default(0)
-  createdAt               DateTime @default(now())
-  updatedAt               DateTime @updatedAt
-  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                 String   @id @db.VarChar(36)
+  familyInvitationAlerts Boolean  @default(true)
+  familyReviewAlerts     Boolean  @default(true)
+  revision               Int      @default(0)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model UserProfile {
@@ -192,8 +213,8 @@ model AuthAccount {
   updatedAt             DateTime  @updatedAt
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
   @@unique([providerId, accountId])
+  @@index([userId])
 }
 
 model AuthVerification {
@@ -215,31 +236,33 @@ model AuthRateLimit {
 }
 
 model FamilySpace {
-  id            String                 @id @default(uuid()) @db.VarChar(36)
-  name          String                 @db.VarChar(80)
-  lang          String                 @default("en") @db.VarChar(2)
-  ownerId       String                 @db.VarChar(36)
-  graphRevision Int                    @default(0)
-  createdAt     DateTime               @default(now())
-  updatedAt     DateTime               @updatedAt
-  owner         User                   @relation("SpaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  memberships   Membership[]
-  persons       Person[]
-  relationships Relationship[]
-  invitations   Invitation[]
-  claims        PersonClaim[]
-  proposals     RelationshipProposal[]
-  auditEvents   AuditEvent[]
-  notifications Notification[]
-  chats         ChatThread[]
-  events        FamilyEvent[]
-  socialPosts   SocialPost[]
-  emergencies   EmergencyAlert[]
-  bridgeCards   EmergencyBridgeCard[]
-  wishes        CelebrationWish[]
-  careGrants    CareAccessGrant[]
-  careTasks     CareTask[]
-  careRx        CarePrescription[]
+  id               String                 @id @default(uuid()) @db.VarChar(36)
+  name             String                 @db.VarChar(80)
+  lang             String                 @default("en") @db.VarChar(2)
+  ownerId          String                 @db.VarChar(36)
+  graphRevision    Int                    @default(0)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  owner            User                   @relation("SpaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships      Membership[]
+  persons          Person[]
+  relationships    Relationship[]
+  invitations      Invitation[]
+  claims           PersonClaim[]
+  proposals        RelationshipProposal[]
+  auditEvents      AuditEvent[]
+  notifications    Notification[]
+  chats            ChatThread[]
+  events           FamilyEvent[]
+  socialPosts      SocialPost[]
+  emergencies      EmergencyAlert[]
+  bridgeCards      EmergencyBridgeCard[]
+  wishes           CelebrationWish[]
+  careGrants       CareAccessGrant[]
+  careTasks        CareTask[]
+  careRx           CarePrescription[]
+  deathVaults      DeathVault[]
+  memorialProfiles MemorialProfile[]
 
   @@index([ownerId])
 }
@@ -424,40 +447,42 @@ model ChatThread {
   createdBy     User?             @relation("ChatCreator", fields: [createdById], references: [id], onDelete: SetNull)
   participants  ChatParticipant[]
   messages      ChatMessage[]
+  rtcPeers      RtcRoomPeer[]
+  rtcSignals    RtcSignal[]
 
   @@index([spaceId, lastMessageAt])
 }
 
 model ChatParticipant {
-  threadId   String     @db.VarChar(36)
-  userId     String     @db.VarChar(36)
-  active     Boolean    @default(true)
-  pinned     Boolean    @default(false)
-  muted      Boolean    @default(false)
-  archived   Boolean    @default(false)
-  lastReadAt DateTime?
-  lastReadMessageId String? @db.VarChar(36)
-  joinedAt   DateTime   @default(now())
-  leftAt     DateTime?
-  thread     ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  user       User       @relation("ChatMember", fields: [userId], references: [id], onDelete: Cascade)
+  threadId          String     @db.VarChar(36)
+  userId            String     @db.VarChar(36)
+  active            Boolean    @default(true)
+  pinned            Boolean    @default(false)
+  muted             Boolean    @default(false)
+  archived          Boolean    @default(false)
+  lastReadAt        DateTime?
+  lastReadMessageId String?    @db.VarChar(36)
+  joinedAt          DateTime   @default(now())
+  leftAt            DateTime?
+  thread            ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user              User       @relation("ChatMember", fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([threadId, userId])
   @@index([userId, active])
 }
 
 model ChatMessage {
-  id        String      @id @default(uuid()) @db.VarChar(36)
-  threadId  String      @db.VarChar(36)
-  senderId   String      @db.VarChar(36)
-  kind       String      @default("text") @db.VarChar(16)
-  body       String?     @db.Text
-  isKeepsake Boolean     @default(false)
-  createdAt  DateTime    @default(now())
-  editedAt  DateTime?
-  deletedAt DateTime?
-  thread    ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  sender    User        @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+  id         String     @id @default(uuid()) @db.VarChar(36)
+  threadId   String     @db.VarChar(36)
+  senderId   String     @db.VarChar(36)
+  kind       String     @default("text") @db.VarChar(16)
+  body       String?    @db.Text
+  isKeepsake Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+  editedAt   DateTime?
+  deletedAt  DateTime?
+  thread     ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender     User       @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt, id])
   @@index([senderId, createdAt])
@@ -490,6 +515,7 @@ model FamilyEvent {
   photosJson        Json?
   agendaJson        Json?
   announcementsJson Json?
+  coOrganizersJson  Json?
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   space             FamilySpace         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -506,16 +532,17 @@ model FamilyEvent {
 }
 
 model EventGuest {
-  id         String      @id @default(uuid()) @db.VarChar(36)
-  eventId    String      @db.VarChar(36)
-  personId   String?     @db.VarChar(36)
-  userId     String?     @db.VarChar(36)
-  guestName  String      @db.VarChar(120)
-  rsvp       String      @default("awaiting") @db.VarChar(16)
-  partySize  Int         @default(1)
-  updatedAt  DateTime    @updatedAt
-  event      FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  id        String      @id @default(uuid()) @db.VarChar(36)
+  eventId   String      @db.VarChar(36)
+  personId  String?     @db.VarChar(36)
+  userId    String?     @db.VarChar(36)
+  guestName String      @db.VarChar(120)
+  rsvp      String      @default("awaiting") @db.VarChar(16)
+  partySize Int         @default(1)
+  updatedAt DateTime    @updatedAt
+  event     FamilyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
+  @@unique([eventId, userId])
   @@index([eventId, rsvp])
 }
 
@@ -585,9 +612,9 @@ model EventComment {
 }
 
 model SocialPost {
-  id         String           @id @default(uuid()) @db.VarChar(36)
-  spaceId    String           @db.VarChar(36)
-  authorId   String           @db.VarChar(36)
+  id               String           @id @default(uuid()) @db.VarChar(36)
+  spaceId          String           @db.VarChar(36)
+  authorId         String           @db.VarChar(36)
   content          String           @db.Text
   imageUrl         String?          @db.LongText
   category         String           @default("family") @db.VarChar(32)
@@ -595,11 +622,11 @@ model SocialPost {
   sharedToProfile  Boolean          @default(false)
   sharedFromPostId String?          @db.VarChar(36)
   createdAt        DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
-  space      FamilySpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  author     User             @relation("SocialPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  comments   SocialComment[]
-  reactions  SocialReaction[]
+  updatedAt        DateTime         @updatedAt
+  space            FamilySpace      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  author           User             @relation("SocialPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  comments         SocialComment[]
+  reactions        SocialReaction[]
 
   @@index([spaceId, createdAt])
   @@index([authorId])
@@ -749,9 +776,10 @@ model EmergencyBridgeCard {
   age                   Int?
   token                 String               @unique @db.VarChar(64)
   active                Boolean              @default(true)
-  aiPhotoIdEnabled      Boolean              @default(false)
-  aiPhotoIdConsentDate  String?              @db.VarChar(20)
-  bloodGroup            String?              @db.VarChar(12)
+  aiPhotoIdEnabled         Boolean              @default(false)
+  aiPhotoIdConsentDate     String?              @db.VarChar(20)
+  photoReferenceStorageKey String?              @db.VarChar(120)
+  bloodGroup               String?              @db.VarChar(12)
   allergies             String?              @db.VarChar(300)
   conditions            String?              @db.VarChar(300)
   medications           String?              @db.VarChar(300)
@@ -774,6 +802,7 @@ model EmergencyBridgeCard {
 model EmergencyBridgeLog {
   id             String              @id @default(uuid()) @db.VarChar(36)
   cardId         String              @db.VarChar(36)
+  dispatchKey    String?             @unique @db.VarChar(80)
   eventType      String              @db.VarChar(40)
   source         String              @default("qr_scan") @db.VarChar(24)
   situation      String?             @db.VarChar(160)
@@ -886,4 +915,497 @@ model CareOccurrence {
 
   @@unique([taskId, date, time])
   @@index([taskId, confirmedAt])
+}
+
+// ---------------------------------------------------------------------------
+// AfterLife Death Vault & Beneficiary Access (10 models, 7 enums)
+// ---------------------------------------------------------------------------
+
+enum VaultMemberRole {
+  BENEFICIARY
+  TRUSTED_VERIFIER
+}
+
+enum VaultAcceptanceStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum VaultItemCategory {
+  LETTERS
+  WISHES
+  PROPERTY
+  FINANCIAL
+  DIGITAL
+  INSTRUCTIONS
+  MEMORIES
+}
+
+enum VaultItemPriority {
+  IMMEDIATE
+  ESTATE
+  KEEPSAKE
+}
+
+enum VaultReleaseRule {
+  VERIFIED
+  DATE
+  MANUAL
+  NEVER
+}
+
+enum VaultProtocolStatus {
+  ACTIVE
+  VERIFYING
+  COOLING
+  RELEASED
+  FROZEN
+}
+
+enum VaultVoteDecision {
+  ACCEPTED
+  REJECTED
+}
+
+model DeathVault {
+  id                   String    @id @default(uuid()) @db.VarChar(36)
+  ownerUserId          String    @unique @db.VarChar(36)
+  spaceId              String    @db.VarChar(36)
+  title                String    @db.VarChar(140)
+  pinHash              String?   @db.VarChar(255)
+  pinFailedAttempts    Int       @default(0)
+  pinLockedUntil       DateTime?
+  accessKeyHash        String    @db.VarChar(128)
+  accessKeyHint        String    @db.VarChar(12)
+  requireAccessKey     Boolean   @default(false)
+  heartbeatDays        Int       @default(90)
+  lastCheckInAt        DateTime  @default(now())
+  heartbeatAlertSentAt DateTime?
+  coolingDays          Int       @default(7)
+  revision             Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  owner           User                  @relation("VaultOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  space           FamilySpace           @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  roles           VaultRoleAssignment[]
+  items           VaultItem[]
+  releaseCase     VaultReleaseCase?
+  auditLogs       VaultAuditLog[]
+  reportCooldowns VaultReportCooldown[]
+
+  @@index([spaceId])
+}
+
+model VaultRoleAssignment {
+  id                  String                @id @default(uuid()) @db.VarChar(36)
+  vaultId             String                @db.VarChar(36)
+  userId              String                @db.VarChar(36)
+  role                VaultMemberRole
+  acceptanceStatus    VaultAcceptanceStatus @default(PENDING)
+  acceptedAt          DateTime?
+  accessKeyVerifiedAt DateTime?
+  triageCompletedJson Json?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  vault DeathVault @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  user  User       @relation("VaultRoleUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([vaultId, userId])
+  @@index([userId, role])
+}
+
+model VaultItem {
+  id               String            @id @default(uuid()) @db.VarChar(36)
+  vaultId          String            @db.VarChar(36)
+  title            String            @db.VarChar(160)
+  category         VaultItemCategory
+  priority         VaultItemPriority @default(KEEPSAKE)
+  noteCiphertext   String            @db.LongText
+  noteIv           String            @db.Char(24)
+  noteAuthTag      String            @db.Char(32)
+  keyVersion       Int               @default(1)
+  releaseRule      VaultReleaseRule  @default(VERIFIED)
+  releaseDate      DateTime?         @db.Date
+  manualReleasedAt DateTime?
+  revision         Int               @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  vault       DeathVault               @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  recipients  VaultItemRecipient[]
+  attachments VaultAttachment[]
+  manualVotes VaultManualReleaseVote[]
+
+  @@index([vaultId, category])
+}
+
+model VaultItemRecipient {
+  id                String @id @default(uuid()) @db.VarChar(36)
+  itemId            String @db.VarChar(36)
+  beneficiaryUserId String @db.VarChar(36)
+
+  item        VaultItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  beneficiary User      @relation("VaultItemBeneficiary", fields: [beneficiaryUserId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, beneficiaryUserId])
+  @@index([beneficiaryUserId])
+}
+
+model VaultAttachment {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  itemId       String   @db.VarChar(36)
+  originalName String   @db.VarChar(200)
+  mimeType     String   @db.VarChar(64)
+  sizeBytes    Int
+  storageKey   String   @unique @db.VarChar(120)
+  sha256       String   @db.Char(64)
+  createdAt    DateTime @default(now())
+
+  item VaultItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+}
+
+model VaultReleaseCase {
+  id                 String              @id @default(uuid()) @db.VarChar(36)
+  vaultId            String              @unique @db.VarChar(36)
+  status             VaultProtocolStatus @default(ACTIVE)
+  reporterUserId     String?             @db.VarChar(36)
+  evidenceName       String?             @db.VarChar(200)
+  evidenceStorageKey String?             @db.VarChar(120)
+  reportedAt         DateTime?
+  expiresAt          DateTime?
+  coolingStartsAt    DateTime?
+  coolingEndsAt      DateTime?
+  releasedAt         DateTime?
+  disputedAt         DateTime?
+  disputeReason      String?             @db.VarChar(300)
+  revision           Int                 @default(0)
+  updatedAt          DateTime            @updatedAt
+
+  vault    DeathVault              @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  reporter User?                   @relation("VaultReporter", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  votes    VaultVerificationVote[]
+}
+
+model VaultVerificationVote {
+  id             String            @id @default(uuid()) @db.VarChar(36)
+  releaseCaseId  String            @db.VarChar(36)
+  verifierUserId String            @db.VarChar(36)
+  decision       VaultVoteDecision
+  note           String?           @db.VarChar(300)
+  votedAt        DateTime          @default(now())
+
+  releaseCase VaultReleaseCase @relation(fields: [releaseCaseId], references: [id], onDelete: Cascade)
+  verifier    User             @relation("VaultVerifierVoter", fields: [verifierUserId], references: [id], onDelete: Cascade)
+
+  @@unique([releaseCaseId, verifierUserId])
+}
+
+model VaultManualReleaseVote {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  itemId         String   @db.VarChar(36)
+  verifierUserId String   @db.VarChar(36)
+  votedAt        DateTime @default(now())
+
+  item     VaultItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  verifier User      @relation("VaultManualReleaseVoter", fields: [verifierUserId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, verifierUserId])
+}
+
+model VaultReportCooldown {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  vaultId        String   @db.VarChar(36)
+  reporterUserId String   @db.VarChar(36)
+  cooldownUntil  DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  vault    DeathVault @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  reporter User       @relation("VaultReportCooldownUser", fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  @@unique([vaultId, reporterUserId])
+}
+
+model VaultAuditLog {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  vaultId     String   @db.VarChar(36)
+  actorUserId String?  @db.VarChar(36)
+  actionKey   String   @db.VarChar(80)
+  detail      Json?
+  createdAt   DateTime @default(now())
+
+  vault DeathVault @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  actor User?      @relation("VaultAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([vaultId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Digital Memorial (9 models, 6 enums) — Separate from Death Vault
+// ---------------------------------------------------------------------------
+
+enum MemorialAudience {
+  FAMILY
+  INVITE
+  PUBLIC
+}
+
+enum MemorialStage {
+  ACTIVE
+  VERIFYING
+  COOLING
+  PUBLISHED
+  FROZEN
+}
+
+enum MemorialEntryCategory {
+  NOTES
+  BIOGRAPHY
+  LETTERS
+  PHOTOS
+  WISDOM
+  MILESTONES
+}
+
+enum MemorialVisibility {
+  PRIVATE
+  MEMORIAL
+}
+
+enum MemorialMediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum MemorialVoteDecision {
+  ACCEPTED
+  REJECTED
+}
+
+model MemorialProfile {
+  id               String           @id @default(uuid()) @db.VarChar(36)
+  ownerUserId      String           @unique @db.VarChar(36)
+  spaceId          String           @db.VarChar(36)
+  displayName      String           @db.VarChar(120)
+  portraitUrl      String?          @db.LongText
+  epitaph          String?          @db.VarChar(240)
+  farewellHeadline String?          @db.VarChar(200)
+  publishMemorial  Boolean          @default(false)
+  autoPostToFamily Boolean          @default(false)
+  allowAiCompanion Boolean          @default(false)
+  audience         MemorialAudience @default(FAMILY)
+  inviteToken      String?          @unique @db.VarChar(64)
+  coolingDays      Int              @default(7)
+  stage            MemorialStage    @default(ACTIVE)
+  publishedAt      DateTime?
+  revision         Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  owner         User                   @relation("MemorialOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  space         FamilySpace            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  entries       MemorialEntry[]
+  verifiers     MemorialVerifier[]
+  passingReport MemorialPassingReport?
+  candles       MemorialCandle[]
+  tributes      MemorialTribute[]
+  auditEvents   MemorialAuditEvent[]
+
+  @@index([spaceId, stage])
+}
+
+model MemorialEntry {
+  id         String                @id @default(uuid()) @db.VarChar(36)
+  profileId  String                @db.VarChar(36)
+  category   MemorialEntryCategory @default(NOTES)
+  title      String                @db.VarChar(160)
+  year       String?               @db.VarChar(12)
+  summary    String                @db.Text
+  visibility MemorialVisibility    @default(PRIVATE)
+  allowAi    Boolean               @default(false)
+  sortOrder  Int                   @default(0)
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  profile MemorialProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  media   MemorialMedia[]
+
+  @@index([profileId, visibility])
+}
+
+model MemorialMedia {
+  id         String            @id @default(uuid()) @db.VarChar(36)
+  entryId    String            @db.VarChar(36)
+  kind       MemorialMediaKind
+  fileName   String            @db.VarChar(200)
+  mimeType   String            @db.VarChar(64)
+  sizeBytes  Int
+  storageKey String            @unique @db.VarChar(120)
+  sha256     String            @db.Char(64)
+  createdAt  DateTime          @default(now())
+
+  entry MemorialEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+}
+
+model MemorialVerifier {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  profileId   String   @db.VarChar(36)
+  userId      String   @db.VarChar(36)
+  status      String   @default("ACTIVE") @db.VarChar(20)
+  appointedAt DateTime @default(now())
+
+  profile MemorialProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  user    User            @relation("MemorialVerifierUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, userId])
+  @@index([userId, status])
+}
+
+model MemorialPassingReport {
+  id                 String        @id @default(uuid()) @db.VarChar(36)
+  profileId          String        @unique @db.VarChar(36)
+  reporterUserId     String?       @db.VarChar(36)
+  evidenceName       String?       @db.VarChar(200)
+  evidenceStorageKey String?       @db.VarChar(120)
+  status             MemorialStage @default(ACTIVE)
+  reportedAt         DateTime?
+  expiresAt          DateTime?
+  coolingStartsAt    DateTime?
+  coolingEndsAt      DateTime?
+  disputedAt         DateTime?
+  disputeReason      String?       @db.VarChar(300)
+  revision           Int           @default(0)
+  updatedAt          DateTime      @updatedAt
+
+  profile  MemorialProfile            @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  reporter User?                      @relation("MemorialReporter", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  votes    MemorialVerificationVote[]
+}
+
+model MemorialVerificationVote {
+  id             String               @id @default(uuid()) @db.VarChar(36)
+  reportId       String               @db.VarChar(36)
+  verifierUserId String               @db.VarChar(36)
+  decision       MemorialVoteDecision
+  note           String?              @db.VarChar(300)
+  votedAt        DateTime             @default(now())
+
+  report   MemorialPassingReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  verifier User                  @relation("MemorialVerifierVoter", fields: [verifierUserId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, verifierUserId])
+}
+
+model MemorialCandle {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  profileId String   @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  createdAt DateTime @default(now())
+
+  profile MemorialProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  user    User            @relation("MemorialCandleUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, userId])
+  @@index([profileId])
+}
+
+model MemorialTribute {
+  id             String    @id @default(uuid()) @db.VarChar(36)
+  profileId      String    @db.VarChar(36)
+  authorUserId   String    @db.VarChar(36)
+  relationLabel  String?   @db.VarChar(60)
+  message        String    @db.Text
+  hiddenAt       DateTime?
+  hiddenByUserId String?   @db.VarChar(36)
+  createdAt      DateTime  @default(now())
+
+  profile  MemorialProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  author   User            @relation("MemorialTributeAuthor", fields: [authorUserId], references: [id], onDelete: Cascade)
+  hiddenBy User?           @relation("MemorialTributeModerator", fields: [hiddenByUserId], references: [id], onDelete: SetNull)
+
+  @@index([profileId, createdAt])
+}
+
+model MemorialAuditEvent {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  profileId   String   @db.VarChar(36)
+  actorUserId String?  @db.VarChar(36)
+  actionKey   String   @db.VarChar(80)
+  detail      Json?
+  createdAt   DateTime @default(now())
+
+  profile MemorialProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  actor   User?           @relation("MemorialAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([profileId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Self-Hosted Local Authentication (TOTP + Recovery Codes) & WebRTC Signaling
+// ---------------------------------------------------------------------------
+
+model UserTotp {
+  userId           String    @id @db.VarChar(36)
+  secretCiphertext String    @db.Text
+  secretIv         String    @db.Char(24)
+  secretAuthTag    String    @db.Char(32)
+  enabled          Boolean   @default(false)
+  lastUsedStep     Int?
+  verifiedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserRecoveryCode {
+  id        String    @id @default(uuid()) @db.VarChar(36)
+  userId    String    @db.VarChar(36)
+  codeHash  String    @db.Char(64)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
+
+model RtcRoomPeer {
+  id           String     @id @default(uuid()) @db.VarChar(36)
+  threadId     String     @db.VarChar(36)
+  userId       String     @db.VarChar(36)
+  audioEnabled Boolean    @default(true)
+  videoEnabled Boolean    @default(false)
+  joinedAt     DateTime   @default(now())
+  lastSeenAt   DateTime   @default(now())
+
+  thread ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, userId])
+  @@index([threadId, lastSeenAt])
+}
+
+model RtcSignal {
+  id          String     @id @default(uuid()) @db.VarChar(36)
+  threadId    String     @db.VarChar(36)
+  fromUserId  String     @db.VarChar(36)
+  toUserId    String     @db.VarChar(36)
+  kind        String     @db.VarChar(16)
+  payloadJson Json
+  createdAt   DateTime   @default(now())
+  consumedAt  DateTime?
+
+  thread   ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  fromUser User       @relation("RtcSignalSender", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User       @relation("RtcSignalRecipient", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, toUserId, consumedAt, createdAt])
 }

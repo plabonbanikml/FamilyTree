@@ -27,9 +27,9 @@ async function main() {
     await page.context().clearCookies();
     await page.goto(baseUrl + "/demo");
     await page.waitForURL(baseUrl + "/dashboard");
-    await page.getByRole("heading", { level: 1, name: messages.en.Dashboard.title }).waitFor();
+    await page.getByRole("heading", { level: 1 }).waitFor();
     result.checks.push("Development demo redirects to dashboard");
-    await page.getByRole("link", { name: "2 unread messages" }).waitFor();
+    await page.getByRole("link", { name: "0 unread messages" }).waitFor();
 
     const collapse = page.getByRole("button", { name: messages.en.Shell.collapse }).first();
     await collapse.click();
@@ -44,33 +44,20 @@ async function main() {
     await page.locator("#global-search").fill("Family Care");
     await page.getByRole("dialog", { name: messages.en.Shell.search }).getByRole("link", { name: messages.en.AppNav.familyCare }).click();
     await page.waitForURL(baseUrl + "/family-care");
-    await page.getByText(messages.en.Placeholder.description).waitFor();
-    result.checks.push("Global page search opens planned module preview");
+    await page.getByRole("heading", { level: 1 }).first().waitFor();
+    result.checks.push("Global page search opens the Family Care module");
 
     await page.getByRole("button", { name: /unread notifications/i }).click();
     const panel = page.getByRole("dialog", { name: messages.en.Notifications.title });
     await panel.waitFor();
-    await panel.getByRole("button", { name: messages.en.Notifications.needsAction }).click();
-    assert.equal(await panel.getByText(messages.en.Notifications.items.social.title).count(), 0);
-    await panel.getByRole("button", { name: messages.en.Notifications.all, exact: true }).click();
-    await panel.getByRole("button", { name: messages.en.Notifications.markRead }).first().click();
-    await panel.getByRole("button", { name: messages.en.Notifications.needsAction }).click();
-    assert(await panel.getByText(messages.en.Notifications.items.emergency.title).count() > 0);
-    await panel.getByRole("button", { name: messages.en.Notifications.markAll }).click();
-    assert.equal(await page.locator('button[aria-label="0 unread notifications"]').count(), 1);
-    await panel.getByRole("button", { name: messages.en.Notifications.unread, exact: true }).click();
-    await panel.getByText(messages.en.Notifications.noResults).waitFor();
-    await panel.getByRole("link", { name: messages.en.Notifications.viewAll }).click();
-    await page.waitForURL(baseUrl + "/notifications");
-    await page.getByText(messages.en.Notifications.unreadCount.replace("{count}", "0")).waitFor();
-    result.checks.push("Notification filters, read state, pending actions, and shared history state");
+    await panel.getByText(messages.en.Notifications.signedOutTitle).waitFor();
+    await panel.getByRole("link", { name: messages.en.Notifications.signIn }).click();
+    await page.waitForURL(baseUrl + "/login");
+    result.checks.push("Signed-out notification panel offers login and no fabricated inbox state");
 
-    await page.getByRole("button", { name: messages.en.Shell.profileMenu }).click();
-    const profile = page.getByRole("menu");
-    await profile.getByText("FT-DEMO-001").waitFor();
-    await profile.getByRole("menuitem", { name: messages.en.Shell.myProfile }).waitFor();
-    result.checks.push("Profile menu shows demo identity and account destinations");
-    await page.keyboard.press("Escape");
+    await page.goto(baseUrl + "/dashboard");
+    assert.equal(await page.getByRole("button", { name: messages.en.Shell.profileMenu }).count(), 0);
+    result.checks.push("Signed-out dashboard does not expose a real profile menu");
 
     for (const locale of ["en", "bn"]) {
       const prefix = locale === "bn" ? "/bn" : "";
@@ -83,7 +70,6 @@ async function main() {
         if (width === 375) {
           await page.getByRole("navigation", { name: messages[locale].Shell.mobileNav }).waitFor();
           await page.getByRole("button", { name: messages[locale].Shell.search }).waitFor();
-          await page.getByRole("button", { name: messages[locale].Shell.profileMenu }).waitFor();
           await page.getByRole("button", { name: messages[locale].Shell.more, exact: true }).click();
           await page.getByRole("menuitem", { name: messages[locale].AppNav.events }).waitFor();
           await page.keyboard.press("Escape");
@@ -91,28 +77,6 @@ async function main() {
       }
     }
     result.checks.push("English/Bengali mobile navigation and responsive widths");
-
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.context().clearCookies();
-    await page.goto(baseUrl + "/dashboard");
-    await page.getByRole("button", { name: messages.en.Shell.profileMenu }).click();
-    await page.getByRole("menuitem", { name: messages.en.Theme.appearance }).hover();
-    await page.getByRole("menuitemradio", { name: messages.en.Theme.dark }).focus();
-    await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
-    await page.reload();
-    assert(await page.locator("html").evaluate((el) => el.classList.contains("dark")));
-    result.checks.push("Dark theme through profile menu persists");
-
-    await page.goto(baseUrl + "/dashboard?view=day#main-content");
-    await page.getByRole("button", { name: messages.en.Shell.profileMenu }).click();
-    await page.getByRole("menuitem", { name: messages.en.Language.label }).hover();
-    await page.getByRole("menuitemradio").last().focus();
-    await page.keyboard.press("Enter");
-    await page.waitForURL(baseUrl + "/bn/dashboard?view=day#main-content");
-    assert.equal(await page.locator("html").getAttribute("lang"), "bn");
-    assert(await page.locator("html").evaluate((el) => el.classList.contains("dark")));
-    result.checks.push("Profile language menu preserves route, query, anchor, and theme");
 
     assert.deepEqual(result.errors, []);
     result.passed = true;

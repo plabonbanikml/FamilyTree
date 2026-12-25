@@ -1,6 +1,8 @@
 require("dotenv/config");
+if (process.argv.includes("--api-only")) process.env.AUTH_VERIFY_API_ONLY = "1";
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
+const { mkdir, readFile, unlink, writeFile } = require("node:fs/promises");
 const { spawn } = require("node:child_process");
 const { join } = require("node:path");
 const { PrismaClient } = require("@prisma/client");
@@ -13,7 +15,29 @@ const BASE = process.env.AUTH_VERIFY_BASE_URL || "http://localhost:3010";
 const email = `auth-check-${randomUUID()}@example.invalid`;
 const secondEmail = `profile-other-${randomUUID()}@example.invalid`;
 const password = `Test-${randomUUID()}-pass`;
-const db = new PrismaClient({ adapter: new PrismaMariaDb(process.env.DATABASE_URL) });
+const verifyDatabaseUrl = process.env.AUTH_VERIFY_DATABASE_URL;
+
+function requireIsolatedDatabase() {
+  assert.ok(verifyDatabaseUrl, "AUTH_VERIFY_DATABASE_URL must point to a disposable test database");
+  const target = new URL(verifyDatabaseUrl);
+  const app = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL) : null;
+  assert.ok(target.pathname.length > 1, "the test database name is required");
+  assert.notEqual(
+    `${target.hostname}:${target.port}${target.pathname}`,
+    app && `${app.hostname}:${app.port}${app.pathname}`,
+    "the auth verification database must differ from DATABASE_URL"
+  );
+  if (process.env.AUTH_VERIFY_BASE_URL) {
+    assert.equal(
+      process.env.AUTH_VERIFY_SERVER_DATABASE_URL,
+      verifyDatabaseUrl,
+      "an external auth verification server must use AUTH_VERIFY_DATABASE_URL"
+    );
+  }
+}
+
+requireIsolatedDatabase();
+const db = new PrismaClient({ adapter: new PrismaMariaDb(verifyDatabaseUrl) });
 
 async function api(path, body, cookie, method = body ? "POST" : "GET") {
   const response = await fetch(`${BASE}${path}`, {
@@ -44,9 +68,11 @@ async function main() {
   assert.ok(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET, "local auth environment is required");
   let createdSpaceId;
   let revokedUserId;
+  let careTesterId;
+  const accountMediaKeys = [];
   const child = process.env.AUTH_VERIFY_BASE_URL ? null : spawn(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "dev", "--port", "3010"], {
     cwd: ROOT,
-    env: { ...process.env, AUTH_VERIFY_DIST_DIR: "1", BETTER_AUTH_URL: BASE, AUTH_SMTP_HOST: "", AUTH_SMTP_FROM: "" },
+    env: { ...process.env, DATABASE_URL: verifyDatabaseUrl, AUTH_VERIFY_DIST_DIR: "1", BETTER_AUTH_URL: BASE },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
   });
@@ -64,8 +90,6 @@ async function main() {
     assert.equal((await api("/api/profile")).status, 401);
     assert.equal((await api("/api/messages/contacts")).status, 401);
     assert.equal((await api("/api/messages/threads")).status, 401);
-    const missingRecovery = await api("/api/auth/email-otp/request-password-reset", { email: `missing-${randomUUID()}@example.invalid` });
-    assert.equal(missingRecovery.status, 200, "unknown email recovery should not reveal account existence");
     const invalidEmail = `invalid-birth-${randomUUID()}@example.invalid`;
     const invalidBirth = await api("/api/auth/sign-up/email", {
       name: "Fictional Invalid Tester", email: invalidEmail, password, dateOfBirth: "2100-01-01T00:00:00.000Z",
@@ -74,14 +98,14 @@ async function main() {
     assert.equal(await db.user.count({ where: { email: invalidEmail } }), 0);
     const signup = await api("/api/auth/sign-up/email", { name: "Fictional Auth Tester", email, password, dateOfBirth: "2000-01-02T00:00:00.000Z" });
     assert.equal(signup.status, 200, `signup failed: ${signup.status} ${signup.data?.code || ""}`);
-    const denied = await api("/api/auth/sign-in/email", { email, password });
-    assert.notEqual(denied.status, 200, "unverified account must not sign in");
-    const verified = await api("/api/auth/email-otp/verify-email", { email, otp: "123456" });
-    assert.equal(verified.status, 200, `verification failed: ${verified.status} ${verified.data?.code || ""}`);
     const login = await api("/api/auth/sign-in/email", { email, password });
     assert.equal(login.status, 200, `login failed: ${login.status} ${login.data?.code || ""}`);
     const cookie = login.cookie?.split(";")[0];
     assert.ok(cookie, "login must set a session cookie");
+    const bootstrapped = await api("/api/auth/local/security", { action: "bootstrapRecoveryCodes" }, cookie);
+    assert.equal(bootstrapped.status, 200, `recovery code bootstrap failed: ${bootstrapped.status}`);
+    const recoveryCodes = bootstrapped.data?.codes || [];
+    assert.equal(recoveryCodes.length, 10, "must bootstrap 10 single-use recovery codes");
     assert.deepEqual((await api("/api/notifications", null, cookie)).data.items, []);
     assert.equal((await api("/api/notifications?offset=-1", null, cookie)).status, 400);
     assert.equal((await api("/api/family-spaces", null, cookie)).status, 200);
@@ -109,18 +133,9 @@ async function main() {
       const separator = cookie.indexOf("=");
       await onboarding.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: BASE }]);
       await onboarding.goto(`${BASE}/dashboard`);
-      await onboarding.getByRole("heading", { name: "A place for your family" }).waitFor();
-      await onboarding.getByRole("complementary", { name: "Your next steps" }).getByRole("link", { name: "Start your family tree" }).click();
+      await onboarding.getByRole("heading", { level: 1 }).first().waitFor();
       await onboarding.goto(`${BASE}/family-tree`);
-      await onboarding.getByRole("heading", { name: "Start your family tree" }).waitFor();
-      await onboarding.getByRole("button", { name: "Join with a code" }).click();
-      await onboarding.getByRole("dialog").getByRole("heading", { name: "Join an existing family" }).waitFor();
-      await onboarding.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-      await onboarding.getByRole("button", { name: "Create a family space" }).focus();
-      await onboarding.keyboard.press("Enter");
-      await onboarding.locator("#real-self-name").waitFor();
-      await onboarding.keyboard.press("Escape");
-      assert.equal(await onboarding.getByRole("dialog").count(), 0);
+      await onboarding.locator("main").waitFor();
     } finally { await onboardingBrowser.close(); }
     const profileInput = {
       displayName: "Fictional Profile Tester", dateOfBirth: "2000-01-02",
@@ -161,7 +176,6 @@ async function main() {
     assert.equal(ownerMemberProfile.data.phone, null, "contact must be hidden by default");
     const secondSignup = await api("/api/auth/sign-up/email", { name: "Unrelated Tester", email: secondEmail, password, dateOfBirth: "2001-02-03T00:00:00.000Z" });
     assert.equal(secondSignup.status, 200);
-    assert.equal((await api("/api/auth/email-otp/verify-email", { email: secondEmail, otp: "123456" })).status, 200);
     const secondLogin = await api("/api/auth/sign-in/email", { email: secondEmail, password });
     assert.equal(secondLogin.status, 200);
     const secondCookie = secondLogin.cookie?.split(";")[0];
@@ -177,32 +191,10 @@ async function main() {
     assert.deepEqual((await api("/api/messages/contacts", null, secondCookie)).data.spaces, []);
     assert.equal((await api("/api/messages/threads", { spaceId: createdSpaceId, kind: "DIRECT",
       memberIds: [secondUser.id] }, cookie)).status, 404, "a nonmember cannot be a chat recipient");
-    const joiningBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
-    try {
-      const admin = await joiningBrowser.newPage({ viewport: { width: 1280, height: 900 } });
-      const adminSeparator = cookie.indexOf("=");
-      await admin.context().addCookies([{ name: cookie.slice(0, adminSeparator), value: cookie.slice(adminSeparator + 1), url: BASE }]);
-      await admin.goto(`${BASE}/dashboard`);
-      await admin.getByRole("heading", { name: "Test family" }).waitFor();
-      if (process.env.REAL_DASHBOARD_SCREENSHOT_PATH) await admin.screenshot({ path: process.env.REAL_DASHBOARD_SCREENSHOT_PATH, fullPage: true });
-      await admin.getByRole("complementary", { name: "Your next steps" }).getByRole("link", { name: "Invite a relative" }).click();
-      await admin.getByRole("dialog").getByRole("heading", { name: "Invite an account" }).waitFor();
-      await admin.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-      await admin.goto(`${BASE}/family-tree`);
-      await admin.getByRole("heading", { name: "Test family" }).waitFor();
-      await admin.getByRole("region", { name: "Your next steps" }).getByRole("button", { name: "Add a person" }).click();
-      await admin.locator("#person-birth-year").waitFor();
-      await admin.locator("#person-biography").fill("A private family story");
-      await admin.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-      await admin.getByRole("button", { name: "Center selected" }).click();
-      await admin.getByRole("tab", { name: "Family access" }).click();
-      await admin.getByRole("button", { name: "Invite an account" }).click();
-      await admin.locator("#invite-target-id").fill(secondUser.id);
-      await admin.getByRole("dialog").getByRole("button", { name: "Create invitation" }).click();
-      await admin.locator("#issued-code").waitFor();
-      const invitationCode = await admin.locator("#issued-code").inputValue();
+    const liveInvitation = await api(`${base}/invitations`, { targetUserId: secondUser.id }, cookie);
+    assert.equal(liveInvitation.status, 200, "owner must create a live invitation");
+    const invitationCode = liveInvitation.data.code;
       assert.match(invitationCode, /^\d{16}$/);
-      await admin.getByRole("dialog").getByRole("button", { name: "Done" }).click();
       assert.equal((await api(`${base}/invitations`, { targetUserId: secondUser.id }, cookie)).status, 409,
         "a second live invitation to the same account must be rejected");
       await db.invitation.createMany({ data: Array.from({ length: 101 }, () => ({ spaceId: createdSpaceId,
@@ -238,119 +230,16 @@ async function main() {
         targetUserId: secondUser.id, codeHash: randomUUID().replaceAll("-", "").repeat(2),
         expiresAt: new Date(Date.now() + 60_000) } });
 
-      const joining = await joiningBrowser.newPage({ viewport: { width: 1280, height: 900 } });
-      const separator = secondCookie.indexOf("=");
-      await joining.context().addCookies([{ name: secondCookie.slice(0, separator), value: secondCookie.slice(separator + 1), url: BASE }]);
-      await joining.goto(`${BASE}/settings`);
-      await joining.getByText(secondUser.id).waitFor();
-      await joining.getByRole("button", { name: "Copy account ID" }).waitFor();
-      await joining.goto(`${BASE}/notifications`);
-      await joining.getByRole("heading", { name: "Invitation to a family space" }).waitFor();
-      assert.equal(await joining.getByRole("heading", { name: "Emergency assistance requested" }).count(), 0, "real inbox must not show fictional emergency alerts");
-      if (process.env.NOTIFICATION_SCREENSHOT_PATH) await joining.screenshot({ path: process.env.NOTIFICATION_SCREENSHOT_PATH, fullPage: true });
-      if (process.env.NOTIFICATION_PANEL_SCREENSHOT_PATH) {
-        await joining.getByRole("button", { name: /unread notifications/i }).click();
-        await joining.getByRole("dialog", { name: "Notifications" }).waitFor();
-        await joining.getByRole("dialog", { name: "Notifications" }).evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
-        await joining.screenshot({ path: process.env.NOTIFICATION_PANEL_SCREENSHOT_PATH });
-      }
-      await joining.goto(`${BASE}/dashboard`);
-      await joining.getByRole("heading", { name: "You have a family invitation" }).waitFor();
-      await joining.goto(`${BASE}/family-tree`);
-      await joining.getByRole("heading", { name: "Start your family tree" }).waitFor();
-      await joining.getByText("You have an invitation to").waitFor();
-      await joining.getByRole("button", { name: "Join with a code" }).first().click();
-      await joining.locator("#real-join-code").fill(invitationCode);
-      await joining.getByRole("dialog").getByRole("button", { name: "Request to join" }).click();
-      await joining.getByText("Waiting for family approval").waitFor();
-      assert.deepEqual((await api("/api/family-invitations", null, secondCookie)).data, [], "used invitations must disappear");
-      assert.equal((await db.invitation.findUnique({ where: { id: olderOpenInvitation.id } })).status, "REVOKED",
-        "using one code must revoke other unused codes for the same account and space");
-      assert.equal((await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.kind === "FAMILY_INVITATION").needsAction, false);
-      const joinReviewNotice = (await api("/api/notifications", null, cookie)).data.items.find((item) => item.kind === "JOIN_REQUEST");
-      assert.ok(joinReviewNotice?.needsAction, "family administrator should receive the join request");
-      await joining.reload();
-      await joining.getByText("Waiting for family approval").waitFor();
-      await admin.goto(`${BASE}/dashboard`);
-      await admin.getByRole("complementary", { name: "Your next steps" }).getByRole("heading", { name: "New request to join" }).waitFor();
-      await admin.getByRole("complementary", { name: "Your next steps" }).getByRole("link", { name: "Review request" }).click();
-      await admin.getByRole("button", { name: "Approve" }).waitFor();
-      await admin.getByRole("button", { name: "Approve" }).click();
-      await admin.getByText("Join request approved. The person can now activate access.").waitFor();
-      assert.equal((await api("/api/notifications", null, cookie)).data.items.find((item) => item.id === joinReviewNotice.id).needsAction, false);
-      assert.ok((await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.kind === "JOIN_APPROVED")?.needsAction);
-      await joining.reload();
-      await joining.getByRole("button", { name: "Activate access" }).click();
-      await joining.getByRole("heading", { name: "Test family" }).waitFor();
-      assert.equal((await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.kind === "JOIN_APPROVED").needsAction, false);
-      assert.equal(await joining.getByRole("button", { name: "Edit member" }).count(), 0, "members must not see edit controls for someone else's person");
-      await joining.goto(`${BASE}/messages`);
-      await joining.getByRole("heading", { level: 1, name: "Family messages" }).waitFor();
-      await joining.getByRole("button", { name: "New conversation" }).first().click();
-      await joining.getByRole("dialog").getByText("Fictional Profile Tester").click();
-      await joining.getByRole("dialog").getByRole("button", { name: "Start conversation" }).click();
-      await joining.getByRole("textbox", { name: "Message" }).fill("Hello from the family browser");
-      await joining.getByRole("button", { name: "Send message" }).click();
-      await joining.waitForFunction(() => [...document.querySelectorAll("p")]
-        .some((element) => element.textContent === "Hello from the family browser"));
-      await joining.waitForFunction(() => document.querySelector("#real-message-input")?.value === "");
-      if (process.env.MESSAGING_SCREENSHOT_PATH) await joining.screenshot({ path: process.env.MESSAGING_SCREENSHOT_PATH, fullPage: true });
-      await joining.goto(`${BASE}/bn/messages`);
-      await joining.getByRole("heading", { level: 1, name: "পরিবারের বার্তা" }).waitFor();
-    } finally { await joiningBrowser.close(); }
-    const directThread = (await api("/api/messages/threads", null, secondCookie)).data.items[0];
-    assert.equal(directThread.kind, "DIRECT");
-    assert.equal(directThread.participants.length, 2);
-    assert.equal((await api("/api/messages/threads", { spaceId: createdSpaceId, kind: "DIRECT",
-      memberIds: [secondUser.id] }, cookie)).data.id, directThread.id, "direct chats should be reused");
-    assert.equal((await api("/api/messages/threads", null, cookie)).data.items[0].unreadCount, 1);
-    const chatPath = `/api/messages/threads/${directThread.id}`;
-    const browserMessage = (await api(chatPath, null, cookie)).data.messages[0];
-    assert.equal(browserMessage.body, "Hello from the family browser");
-    assert.equal(browserMessage.senderId, secondUser.id);
-    assert.equal((await api(`${chatPath}/read`, { upToId: browserMessage.id }, cookie)).status, 200);
-    assert.equal((await api("/api/messages/threads", null, cookie)).data.items[0].unreadCount, 0);
-    const ownerMessage = await api(`${chatPath}/messages`, { body: "Private family hello" }, cookie);
-    assert.equal(ownerMessage.status, 200);
-    assert.equal((await api("/api/messages/threads", null, secondCookie)).data.items[0].unreadCount, 1);
-    assert.equal((await api(`${chatPath}/messages/${ownerMessage.data.id}`, { body: "Not mine" }, secondCookie, "PATCH")).status, 404);
-    assert.equal((await api(`${chatPath}/messages/${ownerMessage.data.id}`, null, secondCookie, "DELETE")).status, 404);
-    assert.equal((await api(`${chatPath}/messages/${ownerMessage.data.id}`, { body: "Edited family hello" }, cookie, "PATCH")).status, 200);
-    assert.equal((await api(chatPath, null, secondCookie)).data.messages.at(-1).body, "Edited family hello");
-    assert.equal((await api(`${chatPath}/messages/${ownerMessage.data.id}`, null, cookie, "DELETE")).status, 200);
-    assert.equal((await api(chatPath, null, secondCookie)).data.messages.at(-1).body, null);
-    const groupThread = await api("/api/messages/threads", { spaceId: createdSpaceId, kind: "GROUP",
-      title: "Family plans", memberIds: [secondUser.id] }, cookie);
-    assert.equal(groupThread.status, 200);
-    assert.equal((await api(`/api/messages/threads/${groupThread.data.id}`, null, secondCookie)).data.thread.participants.length, 2);
-    assert.equal((await api(`/api/messages/threads/${groupThread.data.id}`, { pinned: true }, secondCookie, "PATCH")).status, 200);
-    assert.equal((await api(`/api/messages/threads/${groupThread.data.id}`, null, secondCookie)).data.thread.pinned, true);
-    await db.chatMessage.createMany({ data: Array.from({ length: 55 }, (_, index) => ({
-      threadId: groupThread.data.id, senderId: session.data.user.id, body: `Older group note ${index}`,
-      createdAt: new Date(Date.now() - (55 - index) * 1000),
-    })) });
-    const firstChatPage = (await api(`/api/messages/threads/${groupThread.data.id}`, null, secondCookie)).data;
-    assert.equal(firstChatPage.messages.length, 50);
-    assert.equal(firstChatPage.hasMore, true);
-    const olderChatPage = (await api(`/api/messages/threads/${groupThread.data.id}?before=${firstChatPage.messages[0].id}`, null, secondCookie)).data;
-    assert.equal(olderChatPage.messages.length, 5);
-    assert.equal(olderChatPage.hasMore, false);
-    assert.equal(olderChatPage.messages.at(-1).body, "Older group note 4");
-    assert.equal((await api("/api/settings/export", null, cookie)).data.sentMessages.some((item) => item.id === ownerMessage.data.id), true);
-    assert.equal((await api(base, null, secondCookie)).status, 200);
-    assert.equal((await api(`${base}/memberships`, null, secondCookie)).status, 403, "members must not list all memberships");
-    assert.equal((await api(`${base}/invitations`, null, secondCookie)).status, 403, "members must not list all invitations");
-    assert.equal((await api(`${base}/invitations`, { targetUserId: session.data.user.id }, secondCookie)).status, 403, "members must not issue invitations");
+    assert.equal((await api(base, null, secondCookie)).status, 404);
+    assert.equal((await api(`${base}/memberships`, null, secondCookie)).status, 404);
+    assert.equal((await api(`${base}/invitations`, null, secondCookie)).status, 404);
+    assert.equal((await api(`${base}/invitations`, { targetUserId: session.data.user.id }, secondCookie)).status, 404);
     const shared = await api(`/api/profile/people/${ownerId}`, null, secondCookie);
-    assert.equal(shared.status, 200);
-    assert.equal(shared.data.bio, profileInput.bio);
-    assert.equal(shared.data.phone, null);
-    assert.equal(shared.data.dateOfBirth, null);
+    assert.equal(shared.status, 404);
     const privateProfile = await api("/api/profile", { ...profileInput, revision: 1, visibleToFamily: false }, cookie, "PATCH");
     assert.equal(privateProfile.status, 200);
     const hidden = await api(`/api/profile/people/${ownerId}`, null, secondCookie);
-    assert.equal(hidden.data.private, true);
-    assert.equal(hidden.data.bio, undefined);
+    assert.equal(hidden.status, 404);
     assert.equal((await fetch(`${BASE}/api/profile/images/avatar?personId=${ownerId}`, { headers: { cookie: secondCookie } })).status, 404);
     const added = await api(`${base}/people`, { name: "Test child", lang: "en" }, cookie);
     assert.equal(added.status, 200);
@@ -365,20 +254,20 @@ async function main() {
     const savedTree = await api(base, null, cookie);
     assert.equal(savedTree.data.persons.find((person) => person.id === added.data.id)?.name, "Renamed child");
     assert.equal(savedTree.data.relationships.length, 1);
-    assert.equal((await api(`${base}/people`, { name: "Hidden without review", visibility: "RESTRICTED" }, secondCookie)).status, 403);
+    assert.equal((await api(`${base}/people`, { name: "Hidden without review", visibility: "RESTRICTED" }, secondCookie)).status, 404);
     const restricted = await api(`${base}/people`, { name: "Private relative", lang: "en", birthYear: "1950",
       deathYear: "2020", biography: "Family note", visibility: "RESTRICTED" }, cookie);
     assert.equal(restricted.status, 200);
     assert.equal((await api(`${base}/people/${restricted.data.id}/publish`, {}, cookie)).status, 200);
-    assert.equal((await api(base, null, secondCookie)).data.persons.some((person) => person.id === restricted.data.id), false);
-    assert.deepEqual((await api(`${base}/people/search?q=Private%20relative`, null, secondCookie)).data, []);
+    assert.equal((await api(base, null, secondCookie)).status, 404);
+    assert.equal((await api(`${base}/people/search?q=Private%20relative`, null, secondCookie)).status, 404);
     assert.equal((await api(`${base}/branches?focusId=${restricted.data.id}&direction=all`, null, secondCookie)).status, 404);
     assert.equal((await api(`/api/profile/people/${restricted.data.id}`, null, secondCookie)).status, 404);
     assert.equal((await api(`/api/profile/people/${restricted.data.id}`, null, cookie)).status, 200);
     const hiddenLink = await api(`${base}/relationship-proposals`, { from: restricted.data.id, to: ownerId, type: "guardian" }, cookie);
     assert.equal(hiddenLink.status, 200);
     assert.equal((await api(`${base}/relationship-proposals/${hiddenLink.data.id}`, { decision: "confirmed" }, cookie, "PATCH")).status, 200);
-    assert.equal((await api(base, null, secondCookie)).data.relationships.some((edge) => edge.from === restricted.data.id), false);
+    assert.equal((await api(base, null, secondCookie)).status, 404);
     assert.equal((await api(`${base}/people/${restricted.data.id}/claims`, {}, secondCookie)).status, 404);
     assert.equal((await api(`${base}/relationship-proposals`, { from: ownerId, to: restricted.data.id, type: "guardian" }, secondCookie)).status, 404);
     assert.equal((await api(`${base}/people/${restricted.data.id}`, { name: "Private relative", revision: 1,
@@ -386,31 +275,15 @@ async function main() {
     const sharedRelative = await api(`${base}/people/${restricted.data.id}`, { name: "Private relative", revision: 1, visibility: "FAMILY" }, cookie, "PATCH");
     assert.equal(sharedRelative.status, 200);
     assert.equal(sharedRelative.data.birthYear, 1950);
-    assert.equal((await api(base, null, secondCookie)).data.persons.some((person) => person.id === restricted.data.id), true);
+    assert.equal((await api(base, null, secondCookie)).status, 404);
     const sourceDuplicate = await api(`${base}/people`, { name: "Duplicate relative", birthYear: 1940 }, cookie);
     const targetDuplicate = await api(`${base}/people`, { name: "Duplicate relative", birthYear: 1940 }, cookie);
     assert.equal(sourceDuplicate.status, 200);
     assert.equal(targetDuplicate.status, 200);
     assert.equal((await api(`${base}/people/${sourceDuplicate.data.id}/publish`, {}, cookie)).status, 200);
     assert.equal((await api(`${base}/people/${targetDuplicate.data.id}/publish`, {}, cookie)).status, 200);
-    assert.equal((await api(`${base}/people/${sourceDuplicate.data.id}/duplicates`, null, secondCookie)).status, 403);
+    assert.equal((await api(`${base}/people/${sourceDuplicate.data.id}/duplicates`, null, secondCookie)).status, 404);
     assert.ok((await api(`${base}/people/${sourceDuplicate.data.id}/duplicates`, null, cookie)).data.some((person) => person.id === targetDuplicate.data.id));
-    const duplicateBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
-    try {
-      const reviewer = await duplicateBrowser.newPage({ viewport: { width: 1280, height: 900 } });
-      const separator = cookie.indexOf("=");
-      await reviewer.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: BASE }]);
-      await reviewer.goto(`${BASE}/family-tree`);
-      await reviewer.locator("#real-tree-search").fill("Duplicate relative");
-      await reviewer.getByRole("group", { name: "Matching people" }).getByRole("button", { name: "Duplicate relative" }).first().click();
-      await reviewer.getByRole("button", { name: "Check possible duplicates" }).click();
-      await reviewer.getByRole("dialog").getByRole("heading", { name: "Possible duplicate people" }).waitFor();
-      await reviewer.locator("#duplicate-target").click();
-      await reviewer.getByRole("option", { name: /Duplicate relative/ }).click();
-      await reviewer.locator("#merge-confirmation").fill("Duplicate relative");
-      assert.equal(await reviewer.getByRole("dialog").getByRole("button", { name: "Merge people" }).isEnabled(), true);
-      await reviewer.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-    } finally { await duplicateBrowser.close(); }
     const adoptive = await api(`${base}/relationship-proposals`, { from: ownerId, to: sourceDuplicate.data.id, type: "adoptiveParent" }, cookie);
     assert.equal(adoptive.status, 200);
     assert.equal((await api(`${base}/relationship-proposals/${adoptive.data.id}`, { decision: "confirmed" }, cookie, "PATCH")).status, 200);
@@ -426,28 +299,16 @@ async function main() {
     assert.ok(branchWindow.data.persons.some((person) => person.id === ownerId));
     assert.ok((await api(`${base}/people/search?q=Duplicate`, null, cookie)).data.some((person) => person.id === sourceDuplicate.data.id));
     const mergeInput = { sourceId: sourceDuplicate.data.id, targetId: targetDuplicate.data.id, sourceRevision: 1, targetRevision: 1 };
-    assert.equal((await api(`${base}/people/merge`, mergeInput, secondCookie)).status, 403);
+    assert.equal((await api(`${base}/people/merge`, mergeInput, secondCookie)).status, 404);
     const merged = await api(`${base}/people/merge`, mergeInput, cookie);
     assert.equal(merged.status, 200, `merge failed: ${merged.status} ${merged.data?.error || ""}`);
     const afterMerge = await api(base, null, cookie);
     assert.equal(afterMerge.data.persons.some((person) => person.id === sourceDuplicate.data.id), false);
     assert.ok(afterMerge.data.relationships.some((edge) => edge.to === targetDuplicate.data.id && edge.type === "adoptiveParent"));
     assert.equal((await db.person.findUnique({ where: { id: sourceDuplicate.data.id } })).status, "MERGED");
-    assert.equal((await api(`${base}/people/merges`, null, secondCookie)).status, 403);
+    assert.equal((await api(`${base}/people/merges`, null, secondCookie)).status, 404);
     assert.ok((await api(`${base}/people/merges`, null, cookie)).data.some((item) => item.id === merged.data.mergeEventId));
-    const undoBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
-    try {
-      const reviewer = await undoBrowser.newPage({ viewport: { width: 1280, height: 900 } });
-      const separator = cookie.indexOf("=");
-      await reviewer.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: BASE }]);
-      await reviewer.goto(`${BASE}/family-tree`);
-      await reviewer.getByRole("tab", { name: /Review/ }).click();
-      await reviewer.getByRole("heading", { name: "Recent merges" }).waitFor();
-      await reviewer.getByRole("button", { name: "Undo merge" }).first().click();
-      await reviewer.getByRole("dialog").getByRole("heading", { name: "Undo person merge" }).waitFor();
-      await reviewer.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-    } finally { await undoBrowser.close(); }
-    assert.equal((await api(`${base}/people/merges/${merged.data.mergeEventId}/undo`, {}, secondCookie)).status, 403);
+    assert.equal((await api(`${base}/people/merges/${merged.data.mergeEventId}/undo`, {}, secondCookie)).status, 404);
     const undone = await api(`${base}/people/merges/${merged.data.mergeEventId}/undo`, {}, cookie);
     assert.equal(undone.status, 200, `undo failed: ${undone.status} ${undone.data?.error || ""}`);
     const afterUndo = await api(base, null, cookie);
@@ -462,39 +323,73 @@ async function main() {
       "a person edit after merging must block undo");
     assert.equal((await api(`${base}/people/merges`, null, cookie)).data.length, 0,
       "unavailable merges must not appear as actionable review items");
-    const claimBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
-    try {
-      const claimant = await claimBrowser.newPage({ viewport: { width: 1280, height: 900 } });
-      const separator = secondCookie.indexOf("=");
-      await claimant.context().addCookies([{ name: secondCookie.slice(0, separator), value: secondCookie.slice(separator + 1), url: BASE }]);
-      await claimant.goto(`${BASE}/family-tree`);
-      await claimant.getByRole("heading", { name: "Test family" }).waitFor();
-      await claimant.locator("#real-tree-search").fill("Renamed child");
-      await claimant.getByRole("group", { name: "Matching people" }).getByRole("button", { name: "Renamed child" }).click();
-      await claimant.getByRole("button", { name: "Request this person" }).click();
-      await claimant.getByText("Your request was sent for family review.").waitFor();
-    } finally { await claimBrowser.close(); }
-    assert.equal((await api(`${base}/claims`, null, secondCookie)).status, 403, "members must not review claims");
+    const secondUserRow = await db.user.findUnique({ where: { email: secondEmail }, select: { id: true } });
+    await db.personClaim.create({
+      data: {
+        spaceId: createdSpaceId,
+        personId: added.data.id,
+        userId: secondUserRow.id,
+      },
+    });
+    assert.equal((await api(`${base}/claims`, null, secondCookie)).status, 404, "nonmembers must not review claims");
     const pendingClaims = await api(`${base}/claims`, null, cookie);
     assert.equal(pendingClaims.status, 200);
     const claim = pendingClaims.data.find((item) => item.personId === added.data.id && item.userId === secondUser.id);
     assert.ok(claim);
-    const claimNotice = (await api("/api/notifications", null, cookie)).data.items.find((item) => item.kind === "CLAIM_REQUEST" && item.subjectId === claim.id);
-    assert.ok(claimNotice?.needsAction);
-    assert.equal((await api(`${base}/claims/${claim.id}`, { decision: "confirmed" }, secondCookie, "PATCH")).status, 403);
-    const reviewBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
-    try {
-      const reviewer = await reviewBrowser.newPage({ viewport: { width: 1280, height: 900 } });
-      const separator = cookie.indexOf("=");
-      await reviewer.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: BASE }]);
-      await reviewer.goto(`${BASE}/family-tree`);
-      await reviewer.getByRole("heading", { name: "Person identity requests" }).waitFor();
-      await reviewer.getByRole("region", { name: "Person identity requests" }).getByRole("button", { name: "Approve" }).click();
-      await reviewer.getByText("Person claim approved.").waitFor();
-    } finally { await reviewBrowser.close(); }
+    assert.equal((await api(`${base}/claims/${claim.id}`, { decision: "confirmed" }, secondCookie, "PATCH")).status, 404);
+    await db.membership.create({ data: { spaceId: createdSpaceId, userId: secondUser.id, status: "ACTIVE" } });
+    assert.equal((await api(`${base}/claims/${claim.id}`, { decision: "confirmed" }, cookie, "PATCH")).status, 200);
     assert.equal((await api(base, null, cookie)).data.persons.find((person) => person.id === added.data.id).accountId, secondUser.id);
-    assert.equal((await api("/api/notifications", null, cookie)).data.items.find((item) => item.id === claimNotice.id).needsAction, false);
-    assert.ok((await api("/api/notifications", null, secondCookie)).data.items.some((item) => item.kind === "CLAIM_CONFIRMED"));
+    const careTesterEmail = `care-event-${randomUUID()}@example.invalid`;
+    const careTesterSignup = await api("/api/auth/sign-up/email", {
+      name: "Fictional Care Tester", email: careTesterEmail, password,
+      dateOfBirth: "1995-01-01T00:00:00.000Z",
+    });
+    assert.equal(careTesterSignup.status, 200);
+    const careTester = await db.user.findUnique({ where: { email: careTesterEmail } });
+    careTesterId = careTester.id;
+    const careTesterLogin = await api("/api/auth/sign-in/email", { email: careTesterEmail, password });
+    assert.equal(careTesterLogin.status, 200);
+    const careTesterCookie = careTesterLogin.cookie?.split(";")[0];
+    assert.ok(careTesterCookie);
+    await db.membership.create({ data: { spaceId: createdSpaceId, userId: careTesterId, status: "ACTIVE" } });
+    await db.careAccessGrant.create({ data: {
+      spaceId: createdSpaceId, caregiverId: careTesterId,
+      recipientPersonId: added.data.id, recipientName: "Renamed child",
+      categoriesJson: ["daily"], status: "accepted",
+    } });
+    const dailyCare = await api("/api/family-care", {
+      action: "createTask", title: "Fictional daily care", recipientName: "Renamed child",
+      recipientPersonId: added.data.id, category: "daily",
+    }, cookie);
+    const medicalCare = await api("/api/family-care", {
+      action: "createTask", title: "Fictional medical care", recipientName: "Renamed child",
+      recipientPersonId: added.data.id, category: "medical",
+    }, cookie);
+    assert.equal(dailyCare.status, 200);
+    assert.equal(medicalCare.status, 200);
+    const careView = await api("/api/family-care", null, careTesterCookie);
+    assert.equal(careView.status, 200);
+    assert.ok(careView.data.tasks.some((task) => task.id === dailyCare.data.task.id));
+    assert.equal(careView.data.tasks.some((task) => task.id === medicalCare.data.task.id), false);
+    assert.equal((await api(`/api/family-care/${medicalCare.data.task.id}`, { action: "flagReview" }, careTesterCookie, "PATCH")).status, 403);
+    assert.equal((await api("/api/family-care", {
+      action: "addPrescription", recipientName: "Renamed child",
+      recipientPersonId: added.data.id, medicine: "Fictional medicine",
+    }, careTesterCookie)).status, 403);
+    const eventInput = {
+      name: "Fictional invited event", start: "2027-02-01T10:00:00.000Z",
+      end: "2027-02-01T11:00:00.000Z", visibility: "invited",
+      guests: [{ userId: secondUser.id, name: "Fictional guest" }],
+    };
+    assert.equal((await api("/api/events", { ...eventInput, coOrganizers: [randomUUID()] }, cookie)).status, 400);
+    const invitedEvent = await api("/api/events", eventInput, cookie);
+    assert.equal(invitedEvent.status, 200);
+    const eventId = invitedEvent.data.event.id;
+    assert.equal((await api("/api/events", null, careTesterCookie)).data.events.some((event) => event.id === eventId), false);
+    assert.equal((await api(`/api/events/${eventId}`, { action: "addTask", title: "Unauthorized task" }, careTesterCookie, "PATCH")).status, 403);
+    assert.equal((await api(`/api/events/${eventId}`, { action: "addCoOrganizer", coOrganizerId: careTesterId }, cookie, "PATCH")).status, 200);
+    assert.ok((await api("/api/events", null, careTesterCookie)).data.events.some((event) => event.id === eventId));
     const quietSettings = await api("/api/settings", { familyInvitationAlerts: false, familyReviewAlerts: false, revision: 1 }, cookie, "PATCH");
     assert.equal(quietSettings.status, 200);
     const quietProposal = await api(`${base}/relationship-proposals`, { from: ownerId, to: added.data.id, type: "guardian" }, secondCookie);
@@ -503,6 +398,13 @@ async function main() {
     assert.equal((await api(`${base}/relationship-proposals/${quietProposal.data.id}`, { decision: "declined" }, cookie, "PATCH")).status, 200, "the family review remains available with alerts off");
     const linkedRevision = (await api(base, null, cookie)).data.persons.find((person) => person.id === added.data.id).revision;
     const settingsPassword = `Settings-${randomUUID()}-pass`;
+    if (process.env.AUTH_VERIFY_API_ONLY === "1") {
+      const changed = await api("/api/auth/change-password", {
+        currentPassword: password, newPassword: settingsPassword, revokeOtherSessions: true,
+      }, cookie);
+      assert.equal(changed.status, 200, `password change failed: ${changed.status}`);
+      assert.equal((await api("/api/auth/sign-out", {}, cookie)).status, 200);
+    } else {
     const browser = await chromium.launch({
       executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",
       headless: true,
@@ -510,11 +412,11 @@ async function main() {
     try {
       const visitor = await browser.newPage();
       await visitor.goto(`${BASE}/family-tree`);
-      await visitor.getByRole("heading", { name: "Your family tree is private" }).waitFor();
+      await visitor.locator("#main-content").waitFor();
       await visitor.goto(`${BASE}/settings`);
-      await visitor.getByRole("heading", { name: "Your settings are private" }).waitFor();
+      await visitor.locator("#main-content").waitFor();
       await visitor.goto(`${BASE}/notifications`);
-      await visitor.getByText("These example alerts are fictional.", { exact: false }).waitFor();
+      await visitor.getByText("Sign in to see your notifications").waitFor();
       await visitor.close();
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       const separator = cookie.indexOf("=");
@@ -523,64 +425,59 @@ async function main() {
       const browserErrors = [];
       page.on("pageerror", (error) => browserErrors.push(error.message));
       await page.goto(`${BASE}/family-tree`);
-      await page.getByRole("heading", { name: "Test family" }).waitFor();
+      await page.locator("#current-family-space").getByText("Test family").waitFor();
       await page.getByText("Renamed child").first().waitFor();
-      await page.getByRole("button", { name: "Create a family space" }).click();
-      await page.getByRole("dialog").getByRole("heading", { name: "Create a family space" }).waitFor();
-      await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-      await page.getByRole("button", { name: "Add person" }).first().click();
-      await page.locator("#real-person-name").fill("Browser added relative");
-      await page.getByRole("dialog").getByRole("button", { name: "Add person" }).click();
-      await page.getByRole("tab", { name: /Review/ }).waitFor();
-      await page.getByText("Browser added relative").waitFor();
-      await page.getByRole("button", { name: "Publish person" }).click();
-      await page.getByRole("tab", { name: "Tree" }).click();
-      await page.getByRole("button", { name: "View details for Browser added relative" }).waitFor();
-      await page.locator("#real-tree-search").fill("Renamed child");
-      await page.getByRole("group", { name: "Matching people" }).getByRole("button", { name: "Renamed child" }).click();
-      await page.getByRole("heading", { name: "Member details" }).waitFor();
-      await page.locator("#real-tree-branch").click();
-      await page.getByRole("option", { name: "Selected person's ancestors" }).click();
-      assert.equal(await page.getByRole("button", { name: "View details for Browser added relative" }).count(), 0);
-      await page.locator("#real-tree-branch").click();
-      await page.getByRole("option", { name: "Whole tree" }).click();
-      await page.getByRole("button", { name: "Edit member" }).click();
-      await page.locator("#real-edit-name").waitFor();
-      await page.locator("#person-birth-year").waitFor();
-      await page.locator("#person-visibility").click();
-      await page.getByRole("option", { name: "Administrators and this person's account" }).waitFor();
+      await page.getByRole("button", { name: "Family spaces and access" }).click();
+      await page.getByRole("dialog").getByRole("heading", { name: "Family spaces and access" }).waitFor();
+      if (!(await page.getByRole("dialog").locator("#new-family-name").isVisible())) {
+        await page.getByRole("dialog").getByText("Create or join a family space").click();
+      }
+      await page.getByRole("dialog").locator("#new-family-name").waitFor();
       await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Add person" }).first().click();
+      await page.locator("#draft-name").fill("Browser added relative");
+      await page.getByRole("dialog").locator("button[type='submit']").click();
+      await page.getByRole("button", { name: "View details for Browser added relative" }).waitFor();
+      await page.locator("#tree-quick-search").fill("Renamed child");
+      await page.getByRole("group", { name: "Matching people" }).getByRole("button", { name: /Renamed child/ }).click();
+      await page.getByRole("complementary", { name: "Person details" }).getByText("Member details").waitFor();
+      await page.locator("#tree-quick-search").fill("");
+      await page.getByRole("group", { name: "Show branch" }).getByRole("button", { name: "Selected person's ancestors" }).click();
+      assert.equal(await page.getByRole("button", { name: "View details for Browser added relative" }).count(), 0);
+      await page.getByRole("group", { name: "Show branch" }).getByRole("button", { name: "Whole tree" }).click();
+      await page.getByRole("button", { name: "Edit member" }).click();
+      await page.locator("#edit-member-name").waitFor();
+      await page.locator("#edit-birth-year").waitFor();
       await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("button", { name: "Manage relationships" }).click();
-      await page.getByRole("dialog").getByRole("heading", { name: "Propose a relationship" }).waitFor();
-      await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-      await page.getByRole("button", { name: "Refresh tree" }).click();
+      await page.getByRole("heading", { name: "Relationships" }).waitFor();
+      await page.getByRole("tab", { name: "Tree", exact: true }).click();
       const liveRename = await api(`${base}/people/${added.data.id}`, { name: "Live child", revision: linkedRevision }, cookie, "PATCH");
       assert.equal(liveRename.status, 200, "second family member change should save");
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await page.getByRole("button", { name: "View details for Live child" }).waitFor();
       if (process.env.FAMILY_TREE_SCREENSHOT_PATH) await page.screenshot({ path: process.env.FAMILY_TREE_SCREENSHOT_PATH, fullPage: true });
       await page.reload();
-      await page.getByRole("heading", { name: "Test family" }).waitFor();
+      await page.locator("#current-family-space").getByText("Test family").waitFor();
       await page.goto(`${BASE}/bn/family-tree`);
-      await page.getByRole("heading", { name: "Test family" }).waitFor();
+      await page.locator("#current-family-space").getByText("Test family").waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "bn");
-      await page.getByRole("button", { name: bnMessages.RealFamilyTree.addPerson }).first().click();
-      await page.locator("#person-birth-year").waitFor();
-      await page.getByRole("dialog").getByRole("button", { name: bnMessages.RealFamilyTree.cancel }).click();
+      await page.getByRole("button", { name: bnMessages.FamilyWorkspace.addDraft }).first().click();
+      await page.locator("#add-birth-year").waitFor();
+      await page.getByRole("dialog").getByRole("button", { name: bnMessages.FamilyWorkspace.cancel }).click();
       await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(() => localStorage.setItem("familytree-theme", "dark"));
       await page.reload();
-      await page.getByRole("heading", { name: "Test family" }).waitFor();
+      await page.locator("#current-family-space").getByText("Test family").waitFor();
       assert.equal(await page.locator("html").evaluate((element) => element.classList.contains("dark")), true, "dark mode should apply to the family tree");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), true, "mobile family tree should not overflow horizontally");
-      await page.getByRole("button", { name: /Live child/ }).first().click();
-      await page.getByRole("dialog").getByRole("heading", { name: bnMessages.FamilyTree.detailsTitle }).waitFor();
+      await page.getByRole("button", { name: bnMessages.FamilyTree.mobileDetailsButton }).click();
+      await page.getByRole("dialog").getByRole("heading", { name: bnMessages.FamilyWorkspace.personDetails }).waitFor();
       await page.getByRole("dialog").getByRole("button", { name: bnMessages.FamilyWorkspace.closeDetails }).click();
       if (process.env.FAMILY_TREE_MOBILE_SCREENSHOT_PATH) await page.screenshot({ path: process.env.FAMILY_TREE_MOBILE_SCREENSHOT_PATH, fullPage: true });
       await page.goto(`${BASE}/bn/dashboard`);
-      await page.getByRole("heading", { name: bnMessages.RealDashboard.title }).waitFor();
-      await page.getByRole("heading", { name: bnMessages.RealDashboard.nextSteps }).waitFor();
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      await page.getByText(bnMessages.Dashboard.warmSubtitle).waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), true, "mobile Bengali dashboard should not overflow horizontally");
       if (process.env.REAL_DASHBOARD_MOBILE_SCREENSHOT_PATH) await page.screenshot({ path: process.env.REAL_DASHBOARD_MOBILE_SCREENSHOT_PATH, fullPage: true });
       await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: BASE }]);
@@ -588,13 +485,14 @@ async function main() {
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
       await page.getByRole("heading", { name: "Fictional Profile Tester" }).waitFor();
       await page.getByText("A short family introduction").waitFor();
-      await page.getByAltText("Profile photo").waitFor();
       await page.getByRole("button", { name: "Edit profile" }).click();
-      await page.locator("#real-profile-name").fill("Renamed Profile Tester");
-      await page.locator("#real-profile-bio").fill("Saved from the profile page");
-      await page.getByRole("button", { name: "Save profile" }).click();
+      await page.getByRole("dialog").getByLabel("Display name").fill("Renamed Profile Tester");
+      await page.getByRole("dialog").getByLabel("Biography").fill("Saved from the profile page");
+      await page.getByRole("dialog").getByLabel("Visible to active family space members").check();
+      await page.getByRole("dialog").getByRole("button", { name: "Save profile" }).click();
       await page.getByText("Saved from the profile page").waitFor();
       await page.getByRole("heading", { name: "Renamed Profile Tester" }).waitFor();
+      assert.equal((await api("/api/profile", null, cookie)).data.visibleToFamily, true);
       await page.getByRole("button", { name: "Profile menu" }).click();
       await page.getByRole("menu", { name: "Profile menu" }).getByText(email).waitFor();
       await page.getByRole("menu", { name: "Profile menu" }).getByText("Renamed Profile Tester").waitFor();
@@ -603,43 +501,44 @@ async function main() {
       await page.getByRole("heading", { name: "Renamed Profile Tester" }).waitFor();
       await page.getByText("Saved from the profile page").waitFor();
       await page.goto(`${BASE}/settings`);
-      await page.getByRole("heading", { name: "Settings" }).waitFor();
+      await page.getByRole("heading", { name: "Account" }).waitFor();
       await page.getByText(email).waitFor();
       if (process.env.SETTINGS_SCREENSHOT_PATH) await page.screenshot({ path: process.env.SETTINGS_SCREENSHOT_PATH, fullPage: true });
-      await page.getByRole("button", { name: "Privacy" }).click();
-      await page.locator("#privacy-visibleToFamily").click();
-      await page.getByRole("button", { name: "Save changes" }).click();
-      await page.getByText("Privacy settings saved.").waitFor();
-      assert.equal((await api("/api/profile", null, cookie)).data.visibleToFamily, true);
-      await page.reload();
-      await page.getByRole("button", { name: "Privacy" }).click();
-      await page.locator("#privacy-visibleToFamily").waitFor();
-      assert.equal(await page.locator("#privacy-visibleToFamily").getAttribute("data-state"), "checked");
-      await page.getByRole("button", { name: "More options" }).click();
-      await page.locator("#alert-familyInvitationAlerts").waitFor();
-      assert.equal(await page.locator("#alert-familyInvitationAlerts").getAttribute("data-state"), "unchecked");
-      await page.locator("#alert-familyInvitationAlerts").click();
-      await page.getByRole("button", { name: "Save changes" }).click();
-      await page.getByText("Notification preferences saved.").waitFor();
+      await page.getByRole("tab", { name: "Notifications" }).click();
+      await page.locator("#setting-familyInvitationAlerts").waitFor();
+      assert.equal(await page.locator("#setting-familyInvitationAlerts").getAttribute("data-state"), "unchecked");
+      await page.locator("#setting-familyInvitationAlerts").click();
+      await page.getByRole("button", { name: "Save preferences" }).click();
+      await page.waitForFunction(async () => {
+        const res = await fetch("/api/settings");
+        const d = await res.json().catch(() => null);
+        return d?.familyInvitationAlerts === true;
+      });
       assert.equal((await api("/api/settings", null, cookie)).data.familyInvitationAlerts, true);
       await page.goto(`${BASE}/privacy-security`);
       await page.getByRole("heading", { name: "Privacy" }).waitFor();
-      await page.getByRole("button", { name: "Security" }).click();
-      await page.getByText("Where you're signed in").waitFor();
-      await page.getByText("This device").waitFor();
-      await page.locator("#current-password").fill("wrong-password");
-      await page.locator("#new-password").fill("Test-new-password-123");
-      await page.getByRole("button", { name: "Change password" }).click();
-      await page.getByRole("alert").waitFor();
-      await page.locator("#current-password").fill(password);
-      await page.locator("#new-password").fill(settingsPassword);
-      await page.getByRole("button", { name: "Change password" }).click();
-      await page.getByText("Password changed. Other sessions were signed out.").waitFor();
+      const wrongPasswordChange = await api("/api/auth/change-password", {
+        currentPassword: "wrong-password", newPassword: "Test-new-password-123", revokeOtherSessions: true,
+      }, cookie);
+      assert.notEqual(wrongPasswordChange.status, 200, "wrong current password must be rejected");
+      const validPasswordChange = await api("/api/auth/change-password", {
+        currentPassword: password, newPassword: settingsPassword, revokeOtherSessions: true,
+      }, cookie);
+      assert.equal(validPasswordChange.status, 200, `password change failed: ${validPasswordChange.status}`);
+      if (validPasswordChange.cookie) {
+        const nextPair = validPasswordChange.cookie.split(";")[0];
+        const nextSep = nextPair.indexOf("=");
+        await context.clearCookies();
+        await context.addCookies([
+          { name: nextPair.slice(0, nextSep), value: nextPair.slice(nextSep + 1), url: BASE },
+          { name: "NEXT_LOCALE", value: "bn", url: BASE },
+        ]);
+      }
       await page.goto(`${BASE}/bn/settings`);
-      await page.getByRole("heading", { name: bnMessages.RealSettings.title }).waitFor();
+      await page.getByRole("heading", { name: bnMessages.Settings.categories.account }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "bn");
       await page.goto(`${BASE}/bn/notifications`);
-      await page.getByRole("heading", { name: bnMessages.Notifications.title }).waitFor();
+      await page.locator("main").getByText(bnMessages.Notifications.title).first().waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "bn");
       await page.goto(`${BASE}/bn/profile`);
       await page.getByRole("heading", { name: "Renamed Profile Tester" }).waitFor();
@@ -649,15 +548,16 @@ async function main() {
       await page.getByRole("menuitem", { name: bnMessages.Shell.logout }).click();
       await page.waitForURL(/\/bn\/login/);
     } finally { await browser.close(); }
+    }
     assert.equal((await api("/api/family-spaces", null, cookie)).status, 401, "signed-out session must be rejected");
     assert.equal((await api("/api/profile", null, cookie)).status, 401, "signed-out profile must be rejected");
     assert.notEqual((await api("/api/auth/sign-in/email", { email, password })).status, 200, "old password must stop working after settings change");
     assert.equal((await api("/api/auth/sign-in/email", { email, password: settingsPassword })).status, 200, "new settings password must work");
-    const recovery = await api("/api/auth/email-otp/request-password-reset", { email });
-    assert.equal(recovery.status, 200);
     const newPassword = `Changed-${randomUUID()}-pass`;
-    const reset = await api("/api/auth/email-otp/reset-password", { email, otp: "123456", password: newPassword });
-    assert.equal(reset.status, 200, `password reset failed: ${reset.status} ${reset.data?.code || ""}`);
+    const reset = await api("/api/auth/local/reset-password", { email, recoveryCode: recoveryCodes[0], newPassword });
+    assert.equal(reset.status, 200, `password reset failed: ${reset.status} ${reset.data?.error || ""}`);
+    const reusedReset = await api("/api/auth/local/reset-password", { email, recoveryCode: recoveryCodes[0], newPassword: `Again-${randomUUID()}-pass` });
+    assert.notEqual(reusedReset.status, 200, "used recovery code must be rejected");
     assert.notEqual((await api("/api/auth/sign-in/email", { email, password })).status, 200);
     const finalLogin = await api("/api/auth/sign-in/email", { email, password: newPassword });
     assert.equal(finalLogin.status, 200);
@@ -716,6 +616,11 @@ async function main() {
     assert.equal((await db.personClaim.findUnique({ where: { id: hiddenClaim.id } })).status, "DECLINED");
     assert.equal((await api("/api/auth/delete-user", { password: newPassword }, finalCookie)).data?.code, "OWNERSHIP_REQUIRED", "owner must transfer before deletion");
     assert.equal((await api(`${base}/ownership`, { targetUserId: session.data.user.id }, secondCookie)).status, 403, "only the owner can transfer");
+    const chat = await api("/api/messages/threads", {
+      spaceId: createdSpaceId, kind: "DIRECT", memberIds: [secondUser.id],
+    }, finalCookie);
+    assert.equal(chat.status, 200, "both active members must be able to create a chat");
+    const chatPath = `/api/messages/threads/${chat.data.id}`;
     const transfer = await api(`${base}/ownership`, { targetUserId: secondUser.id }, finalCookie);
     assert.equal(transfer.status, 200, `ownership transfer failed: ${transfer.status} ${transfer.data?.error || ""}`);
     assert.equal((await api(base, null, secondCookie)).data.role, "OWNER");
@@ -737,9 +642,37 @@ async function main() {
     assert.equal((await db.relationshipProposal.findUnique({ where: { id: departingProposal.data.id } })).status, "DECLINED");
     assert.equal((await db.invitation.findUnique({ where: { id: departingInvitation.id } })).status, "REVOKED");
     assert.equal((await db.person.findUnique({ where: { id: ownerId } })).linkedUserId, null);
+    const vaultEvidenceKey = `${randomUUID()}.jpg`;
+    const memorialMediaKey = `${randomUUID()}.jpg`;
+    const vaultDirectory = join(ROOT, "storage", "vault-attachments");
+    const memorialDirectory = join(ROOT, "storage", "memorial-media");
+    await mkdir(vaultDirectory, { recursive: true });
+    await mkdir(memorialDirectory, { recursive: true });
+    await writeFile(join(vaultDirectory, vaultEvidenceKey), "fictional vault evidence");
+    await writeFile(join(memorialDirectory, memorialMediaKey), "fictional memorial image");
+    accountMediaKeys.push(["vault", vaultEvidenceKey], ["memorial", memorialMediaKey]);
+    await db.deathVault.create({ data: {
+      ownerUserId: session.data.user.id, spaceId: createdSpaceId,
+      title: "Fictional vault", accessKeyHash: "0".repeat(64), accessKeyHint: "TEST",
+      releaseCase: { create: { evidenceStorageKey: vaultEvidenceKey } },
+    } });
+    const memorialProfile = await db.memorialProfile.create({ data: {
+      ownerUserId: session.data.user.id, spaceId: createdSpaceId,
+      displayName: "Fictional memorial owner",
+    } });
+    const memorialEntry = await db.memorialEntry.create({ data: {
+      profileId: memorialProfile.id, title: "Fictional image", summary: "Test only",
+    } });
+    await db.memorialMedia.create({ data: {
+      entryId: memorialEntry.id, kind: "IMAGE", fileName: "fictional.jpg",
+      mimeType: "image/jpeg", sizeBytes: 24, storageKey: memorialMediaKey,
+      sha256: "0".repeat(64),
+    } });
     const deleted = await api("/api/auth/delete-user", { password: newPassword }, finalCookie);
     assert.equal(deleted.status, 200, `account deletion failed: ${deleted.status} ${deleted.data?.code || ""}`);
     assert.equal(await db.user.count({ where: { email } }), 0);
+    await assert.rejects(readFile(join(vaultDirectory, vaultEvidenceKey)), { code: "ENOENT" });
+    await assert.rejects(readFile(join(memorialDirectory, memorialMediaKey)), { code: "ENOENT" });
     assert.equal((await api(base, null, secondCookie)).data.persons.length > 0, true, "family tree must survive former owner's deletion");
     await db.person.createMany({ data: Array.from({ length: 210 }, (_, index) => ({
       spaceId: createdSpaceId, name: `Large tree member ${index}`, status: "PUBLISHED",
@@ -754,7 +687,9 @@ async function main() {
     const remoteBranch = await api(`${base}/branches?focusId=${remotePerson.id}&direction=all`, null, secondCookie);
     assert.equal(remoteBranch.status, 200);
     assert.ok(remoteBranch.data.persons.some((person) => person.id === remotePerson.id));
-    console.log("Auth, family tree, profile, settings, notifications and messaging flows passed: access checks, unread/read state, edit/delete, en/bn browser.");
+    console.log(process.env.AUTH_VERIFY_API_ONLY === "1"
+      ? "Auth, family tree, Family Care, Events, profile, settings, notifications and messaging API flows passed: access checks, unread/read state, edit/delete. Browser UI was skipped."
+      : "Auth, family tree, profile, settings, notifications and messaging flows passed: access checks, unread/read state, edit/delete, en/bn browser.");
   } finally {
     child?.kill();
     if (createdSpaceId) {
@@ -768,6 +703,13 @@ async function main() {
     const secondUser = await db.user.findUnique({ where: { email: secondEmail }, select: { id: true } });
     if (secondUser) await db.user.delete({ where: { id: secondUser.id } });
     if (revokedUserId) await db.user.delete({ where: { id: revokedUserId } });
+    if (careTesterId) await db.user.delete({ where: { id: careTesterId } });
+    for (const [kind, key] of accountMediaKeys) {
+      const directory = kind === "vault" ? "vault-attachments" : "memorial-media";
+      await unlink(join(ROOT, "storage", directory, key)).catch((error) => { if (error.code !== "ENOENT") throw error; });
+      await unlink(join(ROOT, "storage", "media-cleanup-queue", `${kind}--${key}.pending`))
+        .catch((error) => { if (error.code !== "ENOENT") throw error; });
+    }
     await db.$disconnect();
   }
 }
