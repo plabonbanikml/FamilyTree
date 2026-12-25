@@ -1,5 +1,6 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
+import { toIsoDate } from "@/lib/dateUtils";
 import { HttpError } from "@/lib/httpError";
 
 const PROFILE_SELECT = {
@@ -8,7 +9,7 @@ const PROFILE_SELECT = {
 };
 
 function dateOnly(value) {
-  return value ? value.toISOString().slice(0, 10) : null;
+  return toIsoDate(value);
 }
 
 function cleanText(value, limit) {
