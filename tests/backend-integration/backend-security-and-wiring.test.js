@@ -73,7 +73,7 @@ function testStaticWiringAndHardening() {
   const vaultItemsSrc = fs.readFileSync(path.join(ROOT, "src/features/death-vault/server/vaultItems.js"), "utf8");
   assert.ok(vaultItemsSrc.includes('acceptanceStatus === "ACCEPTED"'), "Manual release must require ACCEPTED verifier");
 
-  const evSrc = fs.readFileSync(path.join(ROOT, "src/app/api/death-vault/protocol/evidence/[caseId]/route.js"), "utf8");
+  const evSrc = fs.readFileSync(path.join(ROOT, "src/features/death-vault/server/attachments.js"), "utf8");
   assert.ok(evSrc.includes('acceptanceStatus === "ACCEPTED"'), "Evidence download must require ACCEPTED verifier");
 
   const alertSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/server/dispatch.js"), "utf8");
