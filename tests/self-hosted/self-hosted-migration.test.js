@@ -175,7 +175,7 @@ async function testStreamingBodyAbort() {
 }
 
 function testEmergencyBridgeTruthfulDispatch() {
-  const alertSrc = fs.readFileSync(path.join(ROOT, "src/app/api/emergency-bridge/alert/route.js"), "utf8");
+  const alertSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/server/dispatch.js"), "utf8");
   const previewSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/components/ResponderCardPreview.jsx"), "utf8");
   const logSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/components/BridgeScanLogTab.jsx"), "utf8");
 
