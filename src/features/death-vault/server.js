@@ -27,6 +27,7 @@ export {
 export {
   addVaultItemAttachment,
   deleteVaultItemAttachment,
+  getAuthorizedVaultAttachmentFile,
   resolveSafeVaultFilePath,
   removePrivateVaultFile,
   cleanupPrivateVaultFiles,
