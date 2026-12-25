@@ -1,11 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import {
-  ChevronLeft,
-  ChevronRight,
   Heart,
   MessageCircle,
   Pencil,
@@ -26,11 +23,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FeedAvatar } from "@/features/social-feed/components/FeedAvatar";
 import { Comments } from "@/features/social-feed/components/Comments";
 import { ShareDialog } from "@/features/social-feed/components/ShareDialog";
 import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
+import {
+  PostImageLightbox,
+  PostPhotoGrid,
+} from "@/features/social-feed/components/PostMediaGallery";
 
 export function PostCard({
   post,
@@ -79,49 +79,6 @@ export function PostCard({
     if (!draft.trim() && !images.length && post.kind !== "share") return;
     onEdit(post.id, draft);
     setEditing(false);
-  }
-
-  function photoGrid(list, prefix) {
-    if (!list.length) return null;
-    const columns =
-      list.length === 1
-        ? "grid-cols-1"
-        : list.length === 2 || list.length === 4
-          ? "grid-cols-2"
-          : "grid-cols-3";
-    return (
-      <div
-        className={`grid ${columns} gap-1.5 overflow-hidden rounded-xl bg-secondary-surface ${
-          list.length > 1 ? "grid-rows-2" : ""
-        }`}
-      >
-        {list.slice(0, 5).map((image, index) => (
-          <button
-            key={`${prefix}-${index}`}
-            type="button"
-            onClick={() => setViewerIndex(index)}
-            aria-label={t("openImage", { index: format.number(index + 1) })}
-            className={`group relative overflow-hidden focus-visible:outline-2 focus-visible:outline-ring ${
-              list.length === 1 ? "aspect-[16/10] w-full" : "min-h-40"
-            } ${list.length === 3 && index === 0 ? "row-span-2" : ""}`}
-          >
-            <Image
-              src={image.src}
-              alt={image.name || t("postImage")}
-              fill
-              unoptimized
-              sizes="(max-width: 768px) 100vw, 680px"
-              className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-            />
-            {index === 4 && list.length > 5 && (
-              <span className="absolute inset-0 flex items-center justify-center bg-foreground/60 text-section font-semibold text-background">
-                +{format.number(list.length - 5)}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-    );
   }
 
   return (
@@ -264,7 +221,7 @@ export function PostCard({
           )
         )}
 
-        {photoGrid(images, post.id)}
+        <PostPhotoGrid images={images} prefix={post.id} onOpenImage={setViewerIndex} />
 
         {hasOriginal && (
           <div className="space-y-3 rounded-xl border border-border bg-secondary-surface/60 p-3 sm:p-4">
@@ -293,7 +250,11 @@ export function PostCard({
                 {post.original.content}
               </p>
             )}
-            {photoGrid(originalImages, `original-${post.id}`)}
+            <PostPhotoGrid
+              images={originalImages}
+              prefix={`original-${post.id}`}
+              onOpenImage={setViewerIndex}
+            />
           </div>
         )}
       </div>
@@ -374,60 +335,11 @@ export function PostCard({
         </div>
       )}
 
-      <Dialog
-        open={viewerIndex !== null}
-        onOpenChange={(open) => {
-          if (!open) setViewerIndex(null);
-        }}
-      >
-        <DialogContent
-          showCloseButton={false}
-          className="max-w-5xl border-0 bg-foreground/95 p-2 text-background sm:p-4"
-        >
-          <DialogTitle className="sr-only">{t("imageViewer")}</DialogTitle>
-          {viewerIndex !== null && images[viewerIndex] && (
-            <div className="relative flex min-h-[60vh] items-center justify-center">
-              <Image
-                src={images[viewerIndex].src}
-                alt={images[viewerIndex].name || t("postImage")}
-                fill
-                unoptimized
-                className="object-contain"
-              />
-              {images.length > 1 && (
-                <>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon"
-                    aria-label={t("previousImage")}
-                    onClick={() =>
-                      setViewerIndex(
-                        (viewerIndex + images.length - 1) % images.length
-                      )
-                    }
-                    className="absolute left-2 top-1/2 -translate-y-1/2"
-                  >
-                    <ChevronLeft aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon"
-                    aria-label={t("nextImage")}
-                    onClick={() =>
-                      setViewerIndex((viewerIndex + 1) % images.length)
-                    }
-                    className="absolute right-2 top-1/2 -translate-y-1/2"
-                  >
-                    <ChevronRight aria-hidden="true" />
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PostImageLightbox
+        images={images}
+        viewerIndex={viewerIndex}
+        onViewerIndexChange={setViewerIndex}
+      />
     </article>
   );
 }
