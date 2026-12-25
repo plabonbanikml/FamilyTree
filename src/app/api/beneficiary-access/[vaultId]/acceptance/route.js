@@ -1,6 +1,7 @@
 import { getPrisma } from "@/lib/prisma";
 import { protectedJson, readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
+import { isActiveSpaceMember } from "@/lib/activeSpaces";
 import {
   createFamilyNotifications,
   resolveFamilyNotifications,
@@ -24,13 +25,7 @@ export async function PATCH(request, context) {
       if (!role || role.role !== "BENEFICIARY") {
         throw new HttpError("notFound", 404);
       }
-      const membership = await tx.membership.findUnique({
-        where: {
-          spaceId_userId: { spaceId: role.vault.spaceId, userId },
-        },
-        select: { status: true },
-      });
-      if (membership?.status !== "ACTIVE") {
+      if (!(await isActiveSpaceMember(tx, role.vault.spaceId, userId))) {
         throw new HttpError("forbidden", 403);
       }
 
