@@ -228,3 +228,23 @@ export async function deleteChatMessage(userId, threadId, messageId) {
     return { id: messageId, deleted: true };
   }, { isolationLevel: "Serializable" });
 }
+
+export async function toggleMessageKeepsake(userId, threadId, messageId) {
+  const db = getPrisma();
+
+  const participant = await db.chatParticipant.findUnique({
+    where: { threadId_userId: { threadId, userId } },
+  });
+  if (!participant || !participant.active) throw new HttpError("forbidden", 403);
+
+  const msg = await db.chatMessage.findFirst({ where: { id: messageId, threadId } });
+  if (!msg) throw new HttpError("notFound", 404);
+
+  const updated = await db.chatMessage.update({
+    where: { id: msg.id },
+    data: { isKeepsake: !msg.isKeepsake },
+    select: { id: true, isKeepsake: true },
+  });
+
+  return { message: updated };
+}
