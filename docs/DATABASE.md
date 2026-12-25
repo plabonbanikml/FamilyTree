@@ -2,7 +2,9 @@
 
 This is a source-grounded ERD snapshot of prisma/schema.prisma, split by domain for readability. Shared identity and family-space tables repeat where a domain needs them.
 
-**Schema coverage:** 46 models and 78 declared foreign-key relationships. Fields show database types, PK/FK/UK markers, and nullability. Composite foreign keys list all participating columns.
+**Schema coverage:** 69 models, 21 applied migrations, and 113+ foreign-key relationships (see `prisma/schema.prisma` for authoritative definitions). Fields show database types, PK/FK/UK markers, and nullability.
+
+> **Linux case-sensitive MySQL/MariaDB (`lower_case_table_names=0`) note:** Earlier applied migrations contain mixed-case table references (e.g., `FamilyEvent`/`familyevent`, `EmergencyBridgeCard`/`emergencybridgecard`) masked on Windows XAMPP (`lower_case_table_names=1`). Do **not** alter applied migration checksums. For fresh Linux installations, execute `prisma/linux-deploy/schema-bootstrap.sql` (generated and checked by `node scripts/generate-linux-bootstrap-sql.mjs --verify-replay` with zero case mismatches) and mark each folder under `prisma/migrations/` as applied via `npx prisma migrate resolve --applied <migration_name>`.
 
 > This is a schema diagram, not a copy of database rows. prisma/schema.prisma remains authoritative if this generated snapshot becomes stale.
 
@@ -730,3 +732,23 @@ erDiagram
   CareTask ||--o{ CareOccurrence : task
   User o|--o{ CareOccurrence : actor
 ```
+
+## Case-sensitive table compatibility
+
+Existing migrations created `FamilyEvent` with the canonical PascalCase name, while
+two later migrations use lowercase `familyevent` in SQL. This is compatible with
+MariaDB/MySQL configurations that treat table names case-insensitively, but may
+fail on case-sensitive Linux hosts. Do not rewrite or delete the checksums of
+already-applied migrations. Before deploying to a case-sensitive database:
+
+1. Confirm the exact physical table name with `SHOW TABLES`.
+2. Add a new compatibility migration that targets the exact existing table name.
+3. Preserve the original migration history and checksums.
+4. Run migrations only in a backup/restore-tested environment.
+
+## Additive uniqueness pending migration
+
+The schema now defines `@@unique([eventId, userId])` for `EventGuest` to prevent
+duplicate RSVP rows. Existing databases must deduplicate conflicting rows before
+this constraint is deployed. The migration should be additive and should not
+rewrite existing `FamilyEvent` table names.
