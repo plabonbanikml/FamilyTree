@@ -1,77 +1,82 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
+import { toast } from "sonner";
 import {
+  AlertCircle,
   AlertTriangle,
   CalendarClock,
   Car,
   Droplet,
   ListFilter,
   Pill,
+  RefreshCw,
   Search,
   Stethoscope,
   UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useFamilySpaceMembers } from "@/features/family-management/client";
 import { EmergencyCard } from "@/features/emergency/components/EmergencyCard";
 import { EmergencyFormDialog } from "@/features/emergency/components/EmergencyFormDialog";
 import { EmergencyWorkspace } from "@/features/emergency/components/EmergencyWorkspace";
 import { useEmergency } from "@/features/emergency/context/EmergencyContext";
-import { EMERGENCY_MEMBERS } from "@/mocks/emergency";
 import { canViewEmergency } from "@/features/emergency/utils/emergency";
 
 const PRIORITY_ORDER = { critical: 0, urgent: 1, high: 2, normal: 3 };
 
 const QUICK_CATEGORY_PILLS = [
   { key: "all", icon: ListFilter, color: "text-primary" },
-  { key: "hospital", icon: Stethoscope, color: "text-red-600" },
-  { key: "accident", icon: Car, color: "text-amber-600" },
-  { key: "blood", icon: Droplet, color: "text-rose-600" },
-  { key: "medicine", icon: Pill, color: "text-sky-600" },
-  { key: "transport", icon: Car, color: "text-indigo-600" },
-  { key: "manpower", icon: UsersRound, color: "text-emerald-600" },
+  { key: "hospital", icon: Stethoscope, color: "text-destructive" },
+  { key: "accident", icon: Car, color: "text-warning" },
+  { key: "blood", icon: Droplet, color: "text-destructive" },
+  { key: "medicine", icon: Pill, color: "text-primary" },
+  { key: "transport", icon: Car, color: "text-primary" },
+  { key: "manpower", icon: UsersRound, color: "text-success" },
 ];
 
 export function EmergencyFeedPage() {
   const t = useTranslations("EmergencyFeed");
-  const locale = useLocale();
-  const { emergencies, setEmergencies, currentMemberId, setCurrentMemberId } =
-    useEmergency();
+  const format = useFormatter();
+  const { emergencies, currentUserId, loading, error, refresh } = useEmergency();
+  const { spaces, sessionUserName, getMembersForSpace } =
+    useFamilySpaceMembers();
+
   const [selectedId, setSelectedId] = useState(null);
   const [view, setView] = useState("active");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
-  const [notice, setNotice] = useState("");
+
+  const familyMembers = useMemo(() => {
+    const map = new Map();
+    for (const sp of spaces) {
+      for (const m of getMembersForSpace(sp.id)) {
+        if (!map.has(m.id)) map.set(m.id, m);
+      }
+    }
+    return Array.from(map.values());
+  }, [spaces, getMembersForSpace]);
 
   const selected = emergencies.find((item) => item.id === selectedId);
   const visible = emergencies.filter((item) =>
-    canViewEmergency(item, currentMemberId)
+    canViewEmergency(item, currentUserId)
   );
   const active = visible
     .filter((item) => item.lifecycle === "active")
     .sort(
       (a, b) =>
-        PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] ||
+        (PRIORITY_ORDER[a.priority] ?? 3) - (PRIORITY_ORDER[b.priority] ?? 3) ||
         new Date(b.updatedAt) - new Date(a.updatedAt)
     );
   const responsibilities = visible.filter(
     (item) =>
       item.lifecycle === "active" &&
-      (item.slots.some((slot) =>
-        slot.volunteers.some((person) => person.id === currentMemberId)
+      ((item.slots || []).some((slot) =>
+        (slot.volunteers || []).some((v) => v.userId === currentUserId)
       ) ||
-        item.tasks.some((task) =>
-          task.volunteers.some((person) => person.id === currentMemberId)
-        ))
+        (item.tasks || []).some((task) => task.volunteerId === currentUserId))
   );
   const history = visible.filter((item) => item.lifecycle !== "active");
 
@@ -86,27 +91,24 @@ export function EmergencyFeedPage() {
         (item) =>
           (category === "all" || item.category === category) &&
           (!query.trim() ||
-            [item.title, item.description, item.location].some((value) =>
-              value
-                .toLocaleLowerCase()
-                .includes(query.trim().toLocaleLowerCase())
-            ))
+            [item.title, item.description, item.location]
+              .filter(Boolean)
+              .some((value) =>
+                value
+                  .toLocaleLowerCase()
+                  .includes(query.trim().toLocaleLowerCase())
+              ))
       ),
     [view, history, responsibilities, active, category, query]
   );
 
   const myDuties = responsibilities
     .flatMap((item) => [
-      ...item.slots
+      ...(item.slots || [])
         .filter(
           (slot) =>
             slot.status !== "cancelled" &&
-            slot.volunteers.some(
-              (person) =>
-                person.id === currentMemberId &&
-                person.status === "accepted" &&
-                person.duty !== "completed"
-            )
+            (slot.volunteers || []).some((v) => v.userId === currentUserId)
         )
         .map((slot) => ({
           id: slot.id,
@@ -115,84 +117,58 @@ export function EmergencyFeedPage() {
           when: slot.start,
           kind: "slot",
         })),
-      ...item.tasks
+      ...(item.tasks || [])
         .filter(
-          (task) =>
-            task.volunteers.some(
-              (person) =>
-                person.id === currentMemberId && person.status === "accepted"
-            ) && !["completed", "cancelled"].includes(task.status)
+          (task) => task.volunteerId === currentUserId && task.status !== "done"
         )
         .map((task) => ({
           id: task.id,
           emergencyId: item.id,
           title: task.title,
-          when: task.deadline,
+          when: item.updatedAt,
           kind: "task",
         })),
     ])
     .sort((a, b) => new Date(a.when) - new Date(b.when));
 
-  const fmt = (value) =>
-    new Intl.DateTimeFormat(locale, {
-      weekday: "short",
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(new Date(value));
-
-  function save(emergency) {
-    setEmergencies((items) =>
-      items.some((item) => item.id === emergency.id)
-        ? items.map((item) => (item.id === emergency.id ? emergency : item))
-        : [emergency, ...items]
-    );
-    setNotice(t("savedLocal"));
-  }
-
-  function change(id, updater) {
-    setEmergencies((items) =>
-      items.map((item) => (item.id === id ? updater(item) : item))
-    );
-  }
-
-  function finish(id, lifecycle, summary) {
-    change(id, (item) => ({
-      ...item,
-      lifecycle,
-      resolutionSummary:
-        lifecycle === "resolved" ? summary : item.resolutionSummary,
-      updatedAt: new Date().toISOString(),
-      history: [
+  async function patchCard(alertId, payload, successKey = null) {
+    try {
+      const res = await fetch(
+        `/api/emergencies/${encodeURIComponent(alertId)}`,
         {
-          id: "history-" + Math.random().toString(36).slice(2, 8),
-          action: lifecycle,
-          note: summary,
-          actorId: currentMemberId,
-          time: new Date().toISOString(),
-        },
-        ...item.history,
-      ],
-    }));
-    setSelectedId(null);
-    setNotice(t(lifecycle === "resolved" ? "resolvedLocal" : "cancelledLocal"));
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      if (!res.ok) {
+        toast.error(t("actionError"));
+        return;
+      }
+      await refresh();
+      if (successKey) toast.success(t(successKey));
+    } catch {
+      toast.error(t("actionError"));
+    }
   }
 
-  if (selected && !selectedId?.startsWith("edit:")) {
+  if (selected) {
     return (
       <EmergencyWorkspace
         emergency={selected}
-        emergencies={emergencies}
-        memberId={currentMemberId}
-        onChange={change}
+        currentUserId={currentUserId}
+        members={familyMembers}
+        onRefresh={refresh}
         onBack={() => setSelectedId(null)}
-        onFinish={finish}
       />
     );
   }
 
   return (
     <main id="main-content" className="mx-auto min-w-0 max-w-6xl space-y-4 pb-10">
-      {/* Compact Top Filter & Action Bar */}
+      <h1 className="sr-only">{t("title")}</h1>
+
+      {/* Filter & Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {QUICK_CATEGORY_PILLS.map(({ key, icon: Icon, color }) => {
@@ -218,41 +194,34 @@ export function EmergencyFeedPage() {
           })}
         </div>
 
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <Select value={currentMemberId} onValueChange={setCurrentMemberId}>
-            <SelectTrigger
-              className="h-9 w-40 rounded-xl bg-surface text-xs"
-              aria-label={t("demoRole")}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {EMERGENCY_MEMBERS.map((person) => (
-                <SelectItem key={person.id} value={person.id}>
-                  {person.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <EmergencyFormDialog memberId={currentMemberId} onSave={save} />
-        </div>
+        <EmergencyFormDialog
+          members={familyMembers}
+          currentUserName={sessionUserName}
+          onCreated={refresh}
+        />
       </div>
 
-      {notice && (
-        <p
-          role="status"
-          className="rounded-xl bg-success-soft px-4 py-2.5 text-caption font-medium text-success"
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-caption text-destructive"
         >
-          {notice}
-        </p>
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+            {t("loadError")}
+          </span>
+          <Button type="button" size="sm" variant="outline" onClick={refresh}>
+            <RefreshCw aria-hidden="true" className="size-3.5" />
+            {t("retry")}
+          </Button>
+        </div>
       )}
 
-      {/* Main Split: Feed Cards + Quiet Right Sidebar */}
+      {/* Main Split */}
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18.5rem]">
         <section className="min-w-0 space-y-4">
-          {/* View Tabs + Compact Search */}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {["active", "responsibilities", "history"].map((key) => (
                 <Button
                   key={key}
@@ -284,20 +253,33 @@ export function EmergencyFeedPage() {
           </div>
 
           <div className="space-y-4">
-            {shown.length ? (
+            {loading && emergencies.length === 0 ? (
+              <div className="space-y-4">
+                {[0, 1].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-44 animate-pulse rounded-2xl border border-border bg-card"
+                  />
+                ))}
+              </div>
+            ) : shown.length ? (
               shown.map((item) => (
                 <EmergencyCard
                   key={item.id}
                   emergency={item}
-                  memberId={currentMemberId}
+                  currentUserId={currentUserId}
                   onOpen={() => setSelectedId(item.id)}
-                  onEdit={() => setSelectedId("edit:" + item.id)}
-                  onCancel={() => finish(item.id, "cancelled", "")}
                   onResolve={() => setSelectedId(item.id)}
+                  onCancel={(id) =>
+                    patchCard(id, { action: "cancel" }, "cancelledLocal")
+                  }
+                  onBoostUrgency={(id, delta) =>
+                    patchCard(id, { action: "boostUrgency", delta })
+                  }
                 />
               ))
             ) : (
-              <div className="rounded-2xl border border-dashed bg-surface p-10 text-center">
+              <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
                 <AlertTriangle
                   aria-hidden="true"
                   className="mx-auto size-8 text-muted-foreground"
@@ -310,9 +292,9 @@ export function EmergencyFeedPage() {
           </div>
         </section>
 
-        {/* Quiet Right Rail: My Responsibilities + Recent History */}
+        {/* Right Rail */}
         <aside className="space-y-4 xl:sticky xl:top-20">
-          <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+          <section className="rounded-2xl border border-border bg-card p-4 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-caption font-semibold text-foreground">
@@ -333,11 +315,12 @@ export function EmergencyFeedPage() {
                     onClick={() => setSelectedId(duty.emergencyId)}
                     className="block w-full rounded-xl bg-secondary-surface/70 px-3 py-2 text-left transition-colors hover:bg-secondary-surface"
                   >
-                    <span className="block truncate text-caption font-semibold text-foreground hover:text-primary">
+                    <span className="block truncate text-caption font-semibold text-foreground">
                       {duty.title}
                     </span>
                     <span className="mt-0.5 block text-timestamp text-muted-foreground">
-                      {fmt(duty.when)} · {t(`kind.${duty.kind}`)}
+                      {format.dateTime(new Date(duty.when), "short")} ·{" "}
+                      {t(`kind.${duty.kind}`)}
                     </span>
                   </button>
                 ))}
@@ -349,7 +332,7 @@ export function EmergencyFeedPage() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+          <section className="rounded-2xl border border-border bg-card p-4 shadow-xs">
             <h2 className="text-caption font-semibold text-foreground">
               {t("recentHistory")}
             </h2>
@@ -379,25 +362,6 @@ export function EmergencyFeedPage() {
           </section>
         </aside>
       </div>
-
-      {selectedId?.startsWith("edit:") && (
-        <EmergencyFormDialog
-          emergency={emergencies.find(
-            (item) => item.id === selectedId.slice(5)
-          )}
-          memberId={currentMemberId}
-          open
-          onOpenChange={(open) => {
-            if (!open) setSelectedId(null);
-          }}
-          onSave={(item) => {
-            save(item);
-            setSelectedId(null);
-          }}
-        >
-          <span className="hidden" />
-        </EmergencyFormDialog>
-      )}
     </main>
   );
 }
