@@ -60,14 +60,44 @@ export async function listChatThreads(userId) {
         space: { select: { id: true, name: true, lang: true } },
         participants: { where: { active: true }, select: { userId: true, user: { select: { displayName: true } } } },
         messages: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: MESSAGE_SELECT } } } } });
-  const items = await Promise.all(rows.map(async (row) => {
+  const threadIds = rows.map((row) => row.thread.id);
+  const unreadCandidates = threadIds.length
+    ? await db.chatMessage.findMany({
+        where: {
+          threadId: { in: threadIds },
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          threadId: true,
+          senderId: true,
+          createdAt: true,
+        },
+      })
+    : [];
+  const candidatesByThread = new Map();
+  for (const candidate of unreadCandidates) {
+    if (!candidatesByThread.has(candidate.threadId)) {
+      candidatesByThread.set(candidate.threadId, []);
+    }
+    candidatesByThread.get(candidate.threadId).push(candidate);
+  }
+  const items = rows.map((row) => {
     const item = threadSummary(row.thread, userId, row, row.thread.messages[0]);
-    item.unreadCount = await db.chatMessage.count({ where: { threadId: row.thread.id,
-      senderId: { not: userId }, deletedAt: null,
-      ...(row.lastReadAt ? { OR: [{ createdAt: { gt: row.lastReadAt } },
-        { createdAt: row.lastReadAt, id: { gt: row.lastReadMessageId || "" } }] } : {}) } });
+    item.unreadCount = (candidatesByThread.get(row.thread.id) || []).filter(
+      (message) =>
+        message.senderId !== userId &&
+        (
+          !row.lastReadAt ||
+          message.createdAt > row.lastReadAt ||
+          (
+            message.createdAt.getTime() === row.lastReadAt.getTime() &&
+            (!row.lastReadMessageId || message.id > row.lastReadMessageId)
+          )
+        )
+    ).length;
     return item;
-  }));
+  });
   items.sort((a, b) => Number(b.pinned) - Number(a.pinned) ||
     new Date(b.lastMessage?.createdAt || b.createdAt) - new Date(a.lastMessage?.createdAt || a.createdAt));
   return { items };
