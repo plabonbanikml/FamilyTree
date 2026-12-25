@@ -8,3 +8,12 @@ export async function getActiveSpaceIds(db, userId) {
   });
   return rows.map((r) => r.spaceId);
 }
+
+export async function isActiveSpaceMember(db, spaceId, userId) {
+  if (!spaceId || !userId) return false;
+  const membership = await db.membership.findUnique({
+    where: { spaceId_userId: { spaceId, userId } },
+    select: { status: true },
+  });
+  return membership?.status === "ACTIVE";
+}
