@@ -1,3 +1,7 @@
+import { todayIso, addDaysIso } from "../../../lib/dateUtils.js";
+
+export { todayIso, addDaysIso };
+
 export const CARE_CATEGORIES = [
   "medical",
   "nutrition",
@@ -43,16 +47,6 @@ export function canReadCarePrescription(context, prescription) {
 }
 
 const DAY_MS = 86400000;
-
-export function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-export function addDaysIso(baseIso, days) {
-  return new Date(new Date(`${baseIso}T00:00:00Z`).getTime() + days * DAY_MS)
-    .toISOString()
-    .slice(0, 10);
-}
 
 export function isValidCareRange(start, end) {
   const first = new Date(`${start}T00:00:00`).getTime();
