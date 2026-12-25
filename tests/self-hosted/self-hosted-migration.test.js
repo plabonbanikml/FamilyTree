@@ -136,8 +136,9 @@ async function testLocalSecurityCryptoAndBetterAuth() {
   assert.deepEqual(pt, secret);
 
   const localSecSrc = fs.readFileSync(path.join(ROOT, "src/features/auth/server/localSecurity.js"), "utf8");
+  const totpCryptoSrc = fs.readFileSync(path.join(ROOT, "src/features/auth/server/totpCrypto.js"), "utf8");
   assert.ok(localSecSrc.includes("lastUsedStep"), "TOTP replay protection missing");
-  assert.ok(localSecSrc.includes("aes-256-gcm"), "AES-256-GCM secret encryption missing");
+  assert.ok(totpCryptoSrc.includes("aes-256-gcm"), "AES-256-GCM secret encryption missing");
   console.log("PASS 2/6: Local security crypto & better-auth password compatibility");
 }
 
@@ -177,6 +178,7 @@ async function testStreamingBodyAbort() {
 function testEmergencyBridgeTruthfulDispatch() {
   const alertSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/server/dispatch.js"), "utf8");
   const previewSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/components/ResponderCardPreview.jsx"), "utf8");
+  const dispatchPanelSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/components/ResponderDispatchPanel.jsx"), "utf8");
   const logSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/components/BridgeScanLogTab.jsx"), "utf8");
 
   assert.ok(alertSrc.includes("EMERGENCY_BRIDGE_ALERT"), "Must emit in-app notification");
@@ -184,6 +186,7 @@ function testEmergencyBridgeTruthfulDispatch() {
   assert.ok(alertSrc.includes("manual_device_dialer_only"), "Must label calls manual");
   assert.equal(/23\.8103|90\.4125|smsStatus:\s*"sent"|callStatus:\s*"ringing"/.test(alertSrc), false, "No fake coordinates or delivery status");
   assert.equal(/dispatch\.smsSent|dispatch\.callRinging/.test(previewSrc), false, "Preview must not display fake SMS/call status");
+  assert.equal(/dispatch\.smsSent|dispatch\.callRinging/.test(dispatchPanelSrc), false, "Dispatch panel must not display fake SMS/call status");
   assert.ok(logSrc.includes("externalSms") && logSrc.includes("externalPhoneCall"), "Scan log must read truthful channel receipt fields");
   console.log("PASS 4/6: Emergency Bridge truthful self-hosted dispatch contract");
 }
