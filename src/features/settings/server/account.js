@@ -1,5 +1,6 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
+import { toIsoDate } from "@/lib/dateUtils";
 import { HttpError } from "@/lib/httpError";
 
 const DEFAULT_ALERTS = { familyInvitationAlerts: true, familyReviewAlerts: true, revision: 0 };
@@ -51,7 +52,7 @@ export async function exportAccountData(userId) {
     version: 1, exportedAt: new Date().toISOString(),
     scope: "account-owned-data",
     account: { id: user.id, email: user.email, displayName: user.displayName,
-      dateOfBirth: user.dateOfBirth?.toISOString().slice(0, 10) || null,
+      dateOfBirth: toIsoDate(user.dateOfBirth),
       emailVerified: user.emailVerified, createdAt: user.createdAt },
     profile: user.profile,
     settings: user.settings || { familyInvitationAlerts: true, familyReviewAlerts: true },
