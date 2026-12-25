@@ -130,12 +130,17 @@ async function main() {
   assert.equal(ownerExport.count, 3);
 
   const workspaceSource = fs.readFileSync(path.join(__dirname, "../src/features/family-tree/hooks/useFamilyTreeWorkspace.js"), "utf8");
-  const identitySource = workspaceSource.slice(
-    workspaceSource.indexOf("function dbSpaceFromResponse(data)"),
-    workspaceSource.indexOf("async function refreshDbSpaceFromServer"),
+  const spaceSource = fs.readFileSync(path.join(__dirname, "../src/features/family-tree/hooks/useFamilyTreeSpace.js"), "utf8");
+  const displaySource = workspaceSource.slice(
+    workspaceSource.indexOf("function displayTreeSpaces(state)"),
+    workspaceSource.indexOf("export function useFamilyTreeWorkspace"),
   );
+  const helperSource = spaceSource.slice(
+    spaceSource.indexOf("export function dbSpaceFromResponse(data)"),
+    spaceSource.indexOf("async function refreshDbSpaceFromServer"),
+  ).replaceAll("export function ", "function ");
   const identityModule = { exports: {} };
-  vm.runInNewContext(`${identitySource}\nmodule.exports = { dbSpaceFromResponse, displayTreeSpaces, selfPersonId };`, {
+  vm.runInNewContext(`${helperSource}\n${displaySource}\nmodule.exports = { dbSpaceFromResponse, displayTreeSpaces, selfPersonId };`, {
     module: identityModule,
     DEMO_ACCOUNT_ID: "demo-user-001",
     activeSpaces: (state, accountId) => state.spaces.filter((space) => space.memberships.some((member) => member.accountId === accountId && member.status === "active")),
