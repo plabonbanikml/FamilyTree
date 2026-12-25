@@ -26,8 +26,7 @@ export const INITIAL_BRIDGE_PROFILES = [
     },
     automation: {
       autoCaptureGpsOnScan: true,
-      autoSmsContacts: true,
-      autoVoiceCallContacts: true,
+      autoNotifyFamilyInApp: true,
       autoPostEmergencyFeed: true,
     },
     photoId: {
@@ -45,11 +44,11 @@ export const INITIAL_BRIDGE_PROFILES = [
         lat: 23.7509,
         lng: 90.3776,
         accuracyMeters: 22,
-        mapsUrl: "https://www.google.com/maps?q=23.7509,90.3776",
+        mapsUrl: "geo:23.750900,90.377600?q=23.750900,90.377600",
         notified: true,
         channels: [
-          { contactName: "Rafiq Hasan", phone: "+8801711000201", smsStatus: "sent", callStatus: "completed" },
-          { contactName: "Amina Rahman", phone: "+8801711000202", smsStatus: "sent", callStatus: "ringing" },
+          { contactName: "Rafiq Hasan", phone: "+8801711000201", inAppStatus: "delivered", externalSms: "not_supported_self_hosted", externalPhoneCall: "manual_device_dialer_only" },
+          { contactName: "Amina Rahman", phone: "+8801711000202", inAppStatus: "delivered", externalSms: "not_supported_self_hosted", externalPhoneCall: "manual_device_dialer_only" },
         ],
       },
     ],
@@ -81,8 +80,7 @@ export const INITIAL_BRIDGE_PROFILES = [
     },
     automation: {
       autoCaptureGpsOnScan: true,
-      autoSmsContacts: true,
-      autoVoiceCallContacts: true,
+      autoNotifyFamilyInApp: true,
       autoPostEmergencyFeed: true,
     },
     photoId: {
@@ -119,8 +117,7 @@ export const INITIAL_BRIDGE_PROFILES = [
     },
     automation: {
       autoCaptureGpsOnScan: true,
-      autoSmsContacts: true,
-      autoVoiceCallContacts: false,
+      autoNotifyFamilyInApp: true,
       autoPostEmergencyFeed: true,
     },
     photoId: {
@@ -142,9 +139,17 @@ export function findBridgeProfileByToken(token, profiles = INITIAL_BRIDGE_PROFIL
   return profiles.find((profile) => profile.token === token) || null;
 }
 
-export function buildGoogleMapsUrl(lat, lng) {
+export function buildLocationUri(lat, lng) {
   if (typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
     return null;
   }
-  return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  const latStr = lat.toFixed(6);
+  const lngStr = lng.toFixed(6);
+  const template = process.env.NEXT_PUBLIC_SELF_HOSTED_MAP_URL || "";
+  if (template && template.includes("{lat}") && template.includes("{lng}")) {
+    return template
+      .replaceAll("{lat}", encodeURIComponent(latStr))
+      .replaceAll("{lng}", encodeURIComponent(lngStr));
+  }
+  return `geo:${latStr},${lngStr}?q=${latStr},${lngStr}`;
 }
