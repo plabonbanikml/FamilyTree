@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { todayIso } from "@/lib/dateUtils";
 import { Switch } from "@/components/ui/switch";
 
 const AUTOMATION_KEYS = [
@@ -125,7 +126,7 @@ export function BridgeAutomationTab({
               onUpdateCard({
                 aiPhotoIdEnabled: !card.aiPhotoIdEnabled,
                 aiPhotoIdConsentDate: !card.aiPhotoIdEnabled
-                  ? new Date().toISOString().slice(0, 10)
+                  ? todayIso()
                   : null,
               })
             }
