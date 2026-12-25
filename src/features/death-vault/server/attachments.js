@@ -202,3 +202,36 @@ export async function getAuthorizedVaultAttachmentFile(userId, attachmentId) {
     throw new HttpError("notFound", 404);
   }
 }
+
+export async function getAuthorizedVaultEvidenceFile(userId, caseId) {
+  const db = getPrisma();
+  const rc = await db.vaultReleaseCase.findUnique({
+    where: { id: caseId },
+    include: { vault: { include: { roles: true } } },
+  });
+  if (!rc || !rc.evidenceStorageKey) {
+    throw new HttpError("notFound", 404);
+  }
+
+  const isOwner = rc.vault.ownerUserId === userId;
+  const isReporter = rc.reporterUserId === userId;
+  const isVerifier =
+    rc.vault.roles.some(
+      (r) =>
+        r.userId === userId &&
+        r.role === "TRUSTED_VERIFIER" &&
+        r.acceptanceStatus === "ACCEPTED"
+    ) && (await isActiveSpaceMember(db, rc.vault.spaceId, userId));
+
+  if (!isOwner && !isReporter && !isVerifier) {
+    throw new HttpError("forbidden", 403);
+  }
+
+  try {
+    const bytes = await readFile(resolveSafeVaultFilePath(rc.evidenceStorageKey));
+    const safeName = String(rc.evidenceName || "evidence").replace(/["\r\n]/g, "_");
+    return { bytes, safeName };
+  } catch {
+    throw new HttpError("notFound", 404);
+  }
+}
