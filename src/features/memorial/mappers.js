@@ -1,6 +1,8 @@
+import { todayIso } from "../../lib/dateUtils.js";
+
 export function mapMemorialPayload(
   payload,
-  today = new Date().toISOString().slice(0, 10)
+  today = todayIso()
 ) {
   if (!payload?.memorialCreated || !payload.memorial) {
     return null;
