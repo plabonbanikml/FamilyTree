@@ -4,9 +4,10 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { getPrisma } from "@/lib/prisma";
-import { cleanupPrivateVaultFiles, queuePrivateVaultFiles } from "@/features/death-vault/server/attachments";
-import { cleanupMemorialMediaFiles, queueMemorialMediaFiles } from "@/features/memorial/server/media";
-import { cleanupBridgePhotoFiles } from "@/features/emergency-bridge/server/localPhotoId";
+import { todayIso, toIsoDate } from "@/lib/dateUtils";
+import { cleanupPrivateVaultFiles, queuePrivateVaultFiles } from "@/features/death-vault/server";
+import { cleanupMemorialMediaFiles, queueMemorialMediaFiles } from "@/features/memorial/server";
+import { cleanupBridgePhotoFiles } from "@/features/emergency-bridge/server";
 
 const pendingAccountMedia = new Map();
 
@@ -97,13 +98,13 @@ export const auth = betterAuth({
       create: {
         before: async (user) => {
           const birth = user.dateOfBirth ? new Date(user.dateOfBirth) : null;
-          const todayDate = new Date().toISOString().slice(0, 10);
+          const todayDate = todayIso();
           if (
             !user.name?.trim() ||
             user.name.length > 120 ||
             !birth ||
             Number.isNaN(birth.getTime()) ||
-            birth.toISOString().slice(0, 10) > todayDate
+            toIsoDate(birth) > todayDate
           ) {
             throw new APIError("BAD_REQUEST", { message: "invalidInput" });
           }
