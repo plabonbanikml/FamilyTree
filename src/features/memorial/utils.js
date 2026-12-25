@@ -27,18 +27,14 @@ export const ALLOWED_IMAGE_ACCEPT = ".png,.jpg,.jpeg,.webp";
 export const ALLOWED_VIDEO_ACCEPT = ".mp4,.webm,.mov";
 
 import { todayIso, addDaysIso } from "../../lib/dateUtils.js";
-import { derivePersonInitials } from "../../lib/personInitials.js";
+import { getInitials } from "../../lib/personInitials.js";
+import {
+  countEligibleQuorumAcceptances,
+  getPersonFromMembers,
+  isReportExpired,
+} from "../../lib/protocolUtils.js";
 
-export { todayIso, addDaysIso };
-
-export function getInitials(name) {
-  return derivePersonInitials({ name }, "?");
-}
-
-export function getPersonFromMembers(members, id) {
-  if (!Array.isArray(members) || !id) return null;
-  return members.find((person) => person.id === id || person.personId === id) || null;
-}
+export { todayIso, addDaysIso, getInitials, getPersonFromMembers, isReportExpired };
 
 export function formatNumber(value, locale) {
   const num = Number(value ?? 0);
@@ -112,11 +108,6 @@ export function createEmptyMemorialState(ownerName = "", ownerPortrait = null) {
   };
 }
 
-export function isReportExpired(protocol, nowDateStr = todayIso()) {
-  if (!protocol?.reportSubmitted || !protocol.expiresAt) return false;
-  return nowDateStr > protocol.expiresAt;
-}
-
 export function isEligibleVerifier(personId, reporterId, verifierIds = []) {
   if (!personId) return false;
   if (!verifierIds.includes(personId)) return false;
@@ -125,15 +116,9 @@ export function isEligibleVerifier(personId, reporterId, verifierIds = []) {
 }
 
 export function getAcceptedQuorumCount(confirmations = [], reporterId = null, verifierIds = []) {
-  return new Set(
-    confirmations
-      .filter(
-        (entry) =>
-          entry.status === "accepted" &&
-          isEligibleVerifier(entry.personId, reporterId, verifierIds),
-      )
-      .map((entry) => entry.personId),
-  ).size;
+  return countEligibleQuorumAcceptances(confirmations, (personId) =>
+    isEligibleVerifier(personId, reporterId, verifierIds),
+  );
 }
 
 export function hasQuorum(confirmations = [], reporterId = null, verifierIds = []) {
