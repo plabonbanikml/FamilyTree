@@ -1,6 +1,6 @@
-import { todayIso, addDaysIso } from "../../../lib/dateUtils.js";
+import { toIsoDate, todayIso, addDaysIso } from "../../../lib/dateUtils.js";
 
-export { todayIso, addDaysIso };
+export { toIsoDate, todayIso, addDaysIso };
 
 export const CARE_CATEGORIES = [
   "medical",
@@ -69,13 +69,11 @@ export function listOccurrences(tasks, from, days = 1) {
   const result = [];
   const first = new Date(`${from}T00:00:00Z`);
   const now = new Date();
-  const todayIso = now.toISOString().slice(0, 10);
+  const today = toIsoDate(now);
   const nowTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   for (let offset = 0; offset < days; offset += 1) {
-    const date = new Date(first.getTime() + offset * DAY_MS)
-      .toISOString()
-      .slice(0, 10);
+    const date = toIsoDate(new Date(first.getTime() + offset * DAY_MS));
     for (const task of tasks || []) {
       if (task.cancelled || date < task.startDate || date > task.endDate) continue;
       const deltaDays = Math.floor(
@@ -96,7 +94,7 @@ export function listOccurrences(tasks, from, days = 1) {
         );
         const status =
           existing?.status ||
-          (date < todayIso || (date === todayIso && time <= nowTime)
+          (date < today || (date === today && time <= nowTime)
             ? "due"
             : "upcoming");
         result.push({
