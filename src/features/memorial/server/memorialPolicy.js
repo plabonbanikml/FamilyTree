@@ -22,7 +22,9 @@ export async function assertMemorialAudience(db, profile, viewerUserId, inviteTo
     if (!validToken && !isMember) {
       throw new HttpError("forbidden", 403);
     }
+    return;
   }
+  throw new HttpError("forbidden", 403);
 }
 
 export function assertMutableProfile(profile) {
