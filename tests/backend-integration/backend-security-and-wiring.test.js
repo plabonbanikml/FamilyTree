@@ -57,13 +57,13 @@ function testStaticWiringAndHardening() {
   }
 
   // Verify security hardening source contracts
-  const dashSrc = fs.readFileSync(path.join(ROOT, "src/app/api/dashboard/overview/route.js"), "utf8");
+  const dashSrc = fs.readFileSync(path.join(ROOT, "src/features/dashboard/server/overview.js"), "utf8");
   assert.ok(dashSrc.includes("RESTRICTED"), "Dashboard must filter RESTRICTED people");
 
   const eventsSrc = fs.readFileSync(path.join(ROOT, "src/features/events/server/events.js"), "utf8");
   assert.ok(eventsSrc.includes("RESTRICTED") && eventsSrc.includes("take: 200"), "Events must filter RESTRICTED people and bound query");
 
-  const friendsSrc = fs.readFileSync(path.join(ROOT, "src/app/api/friends/route.js"), "utf8");
+  const friendsSrc = fs.readFileSync(path.join(ROOT, "src/features/friends/server/friends.js"), "utf8");
   assert.ok(friendsSrc.includes("verifiedTier: true"), "Friends must select real verifiedTier");
   assert.ok(friendsSrc.includes("getActiveSpaceIds"), "Friends discovery must be scoped to shared spaces");
 
@@ -76,10 +76,12 @@ function testStaticWiringAndHardening() {
   const evSrc = fs.readFileSync(path.join(ROOT, "src/app/api/death-vault/protocol/evidence/[caseId]/route.js"), "utf8");
   assert.ok(evSrc.includes('acceptanceStatus === "ACCEPTED"'), "Evidence download must require ACCEPTED verifier");
 
-  const alertSrc = fs.readFileSync(path.join(ROOT, "src/app/api/emergency-bridge/alert/route.js"), "utf8");
+  const alertSrc = fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/server/dispatch.js"), "utf8");
   assert.ok(alertSrc.includes("rate_limited") && alertSrc.includes("429"), "Bridge alert must enforce durable 429 rate limit");
 
-  const pubSrc = fs.readFileSync(path.join(ROOT, "src/app/api/emergency-bridge/public/[token]/route.js"), "utf8");
+  const pubSrc = fs.readFileSync(path.join(ROOT, "src/app/api/emergency-bridge/public/[token]/route.js"), "utf8")
+    + "\n"
+    + fs.readFileSync(path.join(ROOT, "src/features/emergency-bridge/server/dispatch.js"), "utf8");
   assert.ok(pubSrc.includes("readJsonObject") && pubSrc.includes("rate_limited"), "Public bridge route must stream-limit and rate-limit");
 
   const notifSrc = fs.readFileSync(path.join(ROOT, "src/features/notifications/components/NotificationCenter.jsx"), "utf8");
