@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -10,36 +10,21 @@ import {
   FileVideo,
   Flame,
   Image as ImageIcon,
-  Send,
   ShieldCheck,
   Sparkles,
-  Trash2,
   Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
-  answerFromDataset,
   buildAiBiography,
   formatNumber,
   formatYear,
   normalizeEntryMedia,
   sortTimelineChronologically,
-  todayIso,
 } from "@/features/memorial/utils";
 import { MemorialMemberAvatar } from "@/features/memorial/components/MemorialMemberAvatar";
+import { MemorialAiCompanionCard } from "@/features/memorial/components/MemorialAiCompanionCard";
+import { MemorialTributeWall } from "@/features/memorial/components/MemorialTributeWall";
 
 const CATEGORY_ICONS = {
   notes: FileText,
@@ -61,13 +46,6 @@ export function FamilyMemorialView({
   const t = useTranslations("Memorial");
   const locale = useLocale();
 
-  const [tributeAuthor, setTributeAuthor] = useState(sessionUserName || "");
-  const [tributeRelation, setTributeRelation] = useState("");
-  const [tributeMessage, setTributeMessage] = useState("");
-  const [question, setQuestion] = useState("");
-  const [aiResponse, setAiResponse] = useState(null);
-  const [pendingDeleteTribute, setPendingDeleteTribute] = useState(null);
-
   const consentedDataset = useMemo(
     () =>
       sortTimelineChronologically(
@@ -84,27 +62,6 @@ export function FamilyMemorialView({
   const candleUserKey = sessionUserId || "guest";
   const hasLitCandle = Boolean(memorial.candlesByUser?.[candleUserKey]);
   const candleCount = Object.values(memorial.candlesByUser || {}).filter(Boolean).length;
-
-  function handleTributeSubmit(event) {
-    event.preventDefault();
-    if (!tributeMessage.trim()) return;
-    onAddTribute({
-      id: globalThis.crypto?.randomUUID?.() || `trib-${Date.now()}`,
-      authorId: sessionUserId || "guest",
-      author: tributeAuthor.trim() || sessionUserName || t("family.defaultAuthor"),
-      relation: tributeRelation.trim() || t("family.defaultRelation"),
-      date: todayIso(),
-      message: tributeMessage.trim(),
-    });
-    setTributeRelation("");
-    setTributeMessage("");
-  }
-
-  function handleAskAi(event) {
-    event.preventDefault();
-    if (!question.trim() || !memorial.consent?.allowAiCompanion) return;
-    setAiResponse(answerFromDataset(question, consentedDataset, locale));
-  }
 
   return (
     <div className="space-y-6">
@@ -272,189 +229,19 @@ export function FamilyMemorialView({
         {/* Right: Grounded AI Companion + Tribute Wall */}
         <aside className="space-y-5">
           {memorial.consent?.allowAiCompanion && consentedDataset.some((i) => i.allowAi) && (
-            <section className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-2xs">
-              <div className="flex items-center gap-2">
-                <Sparkles aria-hidden="true" className="size-4 text-primary" />
-                <h3 className="text-card-heading font-semibold text-foreground">
-                  {t("ai.companionTitle")}
-                </h3>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {t("ai.companionDescription")}
-              </p>
-
-              {/* Dynamic grounded prompt chips built ONLY from actual AI-opted categories */}
-              <div className="flex flex-wrap gap-1.5">
-                {["chapters", "achievements", "notes"]
-                  .filter((cat) => consentedDataset.some((item) => item.allowAi && item.category === cat))
-                  .map((cat) => {
-                    const chipText = t(`ai.dynamicPrompts.${cat}`);
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => {
-                          setQuestion(chipText);
-                          setAiResponse(answerFromDataset(chipText, consentedDataset, locale));
-                        }}
-                        className="rounded-full border border-border bg-secondary-surface/70 px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50"
-                      >
-                        {chipText}
-                      </button>
-                    );
-                  })}
-              </div>
-
-              <form onSubmit={handleAskAi} className="space-y-2">
-                <Label htmlFor="memorial-ai-question" className="sr-only">
-                  {t("ai.askPlaceholder")}
-                </Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="memorial-ai-question"
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    placeholder={t("ai.askPlaceholderShort")}
-                    className="rounded-xl text-xs"
-                  />
-                  <Button type="submit" size="icon" className="shrink-0 rounded-xl" aria-label={t("ai.askButton")}>
-                    <Send aria-hidden="true" className="size-4" />
-                  </Button>
-                </div>
-              </form>
-
-              <p className="text-[11px] text-muted-foreground">{t("ai.nonImpersonationNote")}</p>
-
-              {aiResponse && (
-                <div className="rounded-xl border border-primary/20 bg-primary-soft/35 p-3.5 text-xs">
-                  <p className="leading-relaxed text-foreground">{aiResponse.answer}</p>
-                  <p className="mt-2 text-[11px] text-muted-foreground">
-                    {t("ai.citedFrom")}: {aiResponse.sources.map((src) => src.title).join(" · ")}
-                  </p>
-                </div>
-              )}
-            </section>
+            <MemorialAiCompanionCard consentedDataset={consentedDataset} />
           )}
 
-          <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-2xs">
-            <div>
-              <h3 className="text-card-heading font-semibold text-foreground">
-                {t("family.tributeWallTitle")}
-              </h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t("family.tributeWallSubtitle")}</p>
-            </div>
-
-            <form onSubmit={handleTributeSubmit} className="space-y-3">
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="tribute-author" className="text-[11px] font-semibold text-foreground">
-                    {t("family.yourName")}
-                  </Label>
-                  <Input
-                    id="tribute-author"
-                    value={tributeAuthor}
-                    onChange={(e) => setTributeAuthor(e.target.value)}
-                    placeholder={t("family.yourName")}
-                    className="rounded-xl text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="tribute-relation" className="text-[11px] font-semibold text-foreground">
-                    {t("family.yourRelation")}
-                  </Label>
-                  <Input
-                    id="tribute-relation"
-                    value={tributeRelation}
-                    onChange={(e) => setTributeRelation(e.target.value)}
-                    placeholder={t("family.yourRelation")}
-                    className="rounded-xl text-xs"
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="tribute-message" className="text-[11px] font-semibold text-foreground">
-                  {t("family.tributeLabel")}
-                </Label>
-                <Textarea
-                  id="tribute-message"
-                  value={tributeMessage}
-                  onChange={(e) => setTributeMessage(e.target.value)}
-                  placeholder={t("family.tributePlaceholder")}
-                  className="min-h-20 rounded-xl text-xs"
-                  required
-                />
-              </div>
-              <Button type="submit" size="sm" className="w-full rounded-xl">
-                {t("family.postTribute")}
-              </Button>
-            </form>
-
-            {!memorial.tributes?.length ? (
-              <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                {t("family.noTributesYet")}
-              </p>
-            ) : (
-              <div className="space-y-3 pt-1">
-                {memorial.tributes.map((tribute) => {
-                  const canDelete = canModerate || (sessionUserId && tribute.authorId === sessionUserId);
-                  return (
-                    <article key={tribute.id} className="rounded-xl border border-border bg-secondary-surface/50 p-3.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-foreground">
-                            {tribute.author}
-                            <span className="font-normal text-muted-foreground"> · {tribute.relation}</span>
-                          </p>
-                          <time className="text-[11px] text-muted-foreground">{tribute.date}</time>
-                        </div>
-                        {canDelete && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t("family.deleteTribute")}
-                            onClick={() => setPendingDeleteTribute(tribute)}
-                            className="text-muted-foreground hover:text-destructive"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-foreground/90">{tribute.message}</p>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          <MemorialTributeWall
+            tributes={memorial.tributes}
+            sessionUserId={sessionUserId}
+            sessionUserName={sessionUserName}
+            canModerate={canModerate}
+            onAddTribute={onAddTribute}
+            onDeleteTribute={onDeleteTribute}
+          />
         </aside>
       </div>
-
-      <AlertDialog
-        open={Boolean(pendingDeleteTribute)}
-        onOpenChange={(open) => {
-          if (!open) setPendingDeleteTribute(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("family.deleteTributeTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("family.deleteTributeDesc")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("actions.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (pendingDeleteTribute) onDeleteTribute(pendingDeleteTribute.id);
-                setPendingDeleteTribute(null);
-              }}
-            >
-              {t("reader.deleteBtn")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
