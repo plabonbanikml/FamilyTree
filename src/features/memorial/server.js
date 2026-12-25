@@ -28,4 +28,5 @@ export {
 export {
   cleanupMemorialMediaFiles,
   queueMemorialMediaFiles,
+  getAuthorizedMemorialMediaFile,
 } from "./server/media";
