@@ -24,3 +24,8 @@ export {
   voteOnMemorialReport,
   disputeMemorialReport,
 } from "./server/protocol";
+
+export {
+  cleanupMemorialMediaFiles,
+  queueMemorialMediaFiles,
+} from "./server/media";
