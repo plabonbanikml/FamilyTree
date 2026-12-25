@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createWebRtcPeerManager } from "@/features/messaging/hooks/webrtcPeerManager";
 
 const POLL_INTERVAL_MS = 1500;
 const HEARTBEAT_INTERVAL_MS = 8000;
@@ -48,179 +49,21 @@ export function useWebRtcRoom({ roomId, myUserId }) {
     [callEndpoint]
   );
 
-  const closePeerConnection = useCallback((remoteUserId) => {
-    const pc = pcMapRef.current.get(remoteUserId);
-    if (pc) {
-      pc.onicecandidate = null;
-      pc.ontrack = null;
-      pc.onconnectionstatechange = null;
-      try {
-        pc.close();
-      } catch {
-        // Ignore close races
-      }
-      pcMapRef.current.delete(remoteUserId);
-    }
-    pendingIceRef.current.delete(remoteUserId);
-    setRemoteStreams((prev) => {
-      if (!(remoteUserId in prev)) return prev;
-      const next = { ...prev };
-      delete next[remoteUserId];
-      return next;
+  const peerManagerRef = useRef(null);
+
+  useEffect(() => {
+    peerManagerRef.current = createWebRtcPeerManager({
+      myUserId,
+      localStreamRef,
+      pcMapRef,
+      pendingIceRef,
+      iceServersRef,
+      joinedRef,
+      postCallAction,
+      setRemoteStreams,
+      setPeers,
     });
-  }, []);
-
-  const ensurePeerConnection = useCallback(
-    (remoteUserId) => {
-      const existing = pcMapRef.current.get(remoteUserId);
-      if (existing) return existing;
-
-      const pc = new RTCPeerConnection({
-        iceServers: iceServersRef.current,
-      });
-
-      const stream = localStreamRef.current;
-      if (stream) {
-        for (const track of stream.getTracks()) {
-          pc.addTrack(track, stream);
-        }
-      }
-
-      pc.onicecandidate = (event) => {
-        if (!event.candidate || !joinedRef.current) return;
-        postCallAction({
-          action: "signal",
-          toUserId: remoteUserId,
-          kind: "ice",
-          payload: event.candidate.toJSON
-            ? event.candidate.toJSON()
-            : event.candidate,
-        }).catch(() => {});
-      };
-
-      pc.ontrack = (event) => {
-        const [streamFromTrack] = event.streams || [];
-        if (streamFromTrack) {
-          setRemoteStreams((prev) => ({
-            ...prev,
-            [remoteUserId]: streamFromTrack,
-          }));
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (
-          pc.connectionState === "closed" ||
-          pc.connectionState === "failed"
-        ) {
-          closePeerConnection(remoteUserId);
-        }
-      };
-
-      pcMapRef.current.set(remoteUserId, pc);
-      return pc;
-    },
-    [closePeerConnection, postCallAction]
-  );
-
-  const flushPendingIce = useCallback(async (remoteUserId, pc) => {
-    const queued = pendingIceRef.current.get(remoteUserId);
-    if (!queued?.length) return;
-    pendingIceRef.current.delete(remoteUserId);
-    for (const candidate of queued) {
-      try {
-        await pc.addIceCandidate(new RTCIceCandidate(candidate));
-      } catch {
-        // Ignore stale ICE candidates
-      }
-    }
-  }, []);
-
-  const handleSignal = useCallback(
-    async (signal) => {
-      const remoteUserId = signal.fromUserId;
-      if (!remoteUserId || remoteUserId === myUserId) return;
-
-      if (signal.kind === "bye") {
-        closePeerConnection(remoteUserId);
-        return;
-      }
-
-      if (signal.kind === "offer") {
-        const pc = ensurePeerConnection(remoteUserId);
-        await pc.setRemoteDescription(new RTCSessionDescription(signal.payload));
-        await flushPendingIce(remoteUserId, pc);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        await postCallAction({
-          action: "signal",
-          toUserId: remoteUserId,
-          kind: "answer",
-          payload: { type: answer.type, sdp: answer.sdp },
-        });
-        return;
-      }
-
-      if (signal.kind === "answer") {
-        const pc = pcMapRef.current.get(remoteUserId);
-        if (!pc) return;
-        await pc.setRemoteDescription(new RTCSessionDescription(signal.payload));
-        await flushPendingIce(remoteUserId, pc);
-        return;
-      }
-
-      if (signal.kind === "ice") {
-        const pc = pcMapRef.current.get(remoteUserId);
-        if (!pc || !pc.remoteDescription) {
-          const queue = pendingIceRef.current.get(remoteUserId) || [];
-          queue.push(signal.payload);
-          pendingIceRef.current.set(remoteUserId, queue);
-          return;
-        }
-        try {
-          await pc.addIceCandidate(new RTCIceCandidate(signal.payload));
-        } catch {
-          // Ignore malformed/stale candidates
-        }
-      }
-    },
-    [closePeerConnection, ensurePeerConnection, flushPendingIce, myUserId, postCallAction]
-  );
-
-  const syncPeers = useCallback(
-    async (activePeers) => {
-      setPeers(activePeers);
-      const activeIds = new Set(activePeers.map((p) => p.userId));
-      for (const existingId of Array.from(pcMapRef.current.keys())) {
-        if (!activeIds.has(existingId)) {
-          closePeerConnection(existingId);
-        }
-      }
-      if (!myUserId || !joinedRef.current) return;
-
-      for (const peer of activePeers) {
-        if (peer.userId === myUserId) continue;
-        if (pcMapRef.current.has(peer.userId)) continue;
-        // Deterministic offerer avoids glare between two peers joining simultaneously.
-        if (myUserId < peer.userId) {
-          const pc = ensurePeerConnection(peer.userId);
-          try {
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            await postCallAction({
-              action: "signal",
-              toUserId: peer.userId,
-              kind: "offer",
-              payload: { type: offer.type, sdp: offer.sdp },
-            });
-          } catch {
-            closePeerConnection(peer.userId);
-          }
-        }
-      }
-    },
-    [closePeerConnection, ensurePeerConnection, myUserId, postCallAction]
-  );
+  }, [myUserId, postCallAction]);
 
   const stopTimers = useCallback(() => {
     if (pollTimerRef.current) {
@@ -235,19 +78,11 @@ export function useWebRtcRoom({ roomId, myUserId }) {
 
   const teardownLocal = useCallback(() => {
     stopTimers();
-    for (const peerId of Array.from(pcMapRef.current.keys())) {
-      closePeerConnection(peerId);
-    }
-    if (localStreamRef.current) {
-      for (const track of localStreamRef.current.getTracks()) {
-        track.stop();
-      }
-      localStreamRef.current = null;
-    }
+    peerManagerRef.current?.teardownMediaAndPeers();
     setLocalStream(null);
     joinedRef.current = false;
     setJoined(false);
-  }, [closePeerConnection, stopTimers]);
+  }, [stopTimers]);
 
   const leave = useCallback(async () => {
     const wasJoined = joinedRef.current;
@@ -282,11 +117,11 @@ export function useWebRtcRoom({ roomId, myUserId }) {
         if (data?.iceStatus) setIceStatus(data.iceStatus);
         if (Array.isArray(data?.signals)) {
           for (const sig of data.signals) {
-            await handleSignal(sig);
+            await peerManagerRef.current?.handleSignal(sig);
           }
         }
         if (Array.isArray(data?.peers)) {
-          await syncPeers(data.peers);
+          await peerManagerRef.current?.syncPeers(data.peers);
         }
       } catch {
         // Transient poll error; retry on next tick
@@ -301,7 +136,7 @@ export function useWebRtcRoom({ roomId, myUserId }) {
         videoEnabled: videoRef.current,
       }).catch(() => {});
     }, HEARTBEAT_INTERVAL_MS);
-  }, [callEndpoint, handleSignal, postCallAction, stopTimers, syncPeers]);
+  }, [callEndpoint, postCallAction, stopTimers]);
 
   const join = useCallback(
     async ({ withVideo = false } = {}) => {
@@ -340,7 +175,7 @@ export function useWebRtcRoom({ roomId, myUserId }) {
         }
         if (data?.iceStatus) setIceStatus(data.iceStatus);
         if (Array.isArray(data?.peers)) {
-          await syncPeers(data.peers);
+          await peerManagerRef.current?.syncPeers(data.peers);
         }
         startPollAndHeartbeat();
       } catch (err) {
@@ -354,7 +189,7 @@ export function useWebRtcRoom({ roomId, myUserId }) {
         setJoining(false);
       }
     },
-    [callEndpoint, myUserId, postCallAction, startPollAndHeartbeat, syncPeers, teardownLocal]
+    [callEndpoint, myUserId, postCallAction, startPollAndHeartbeat, teardownLocal]
   );
 
   const toggleAudio = useCallback(() => {
