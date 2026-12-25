@@ -1,13 +1,8 @@
 import "server-only";
 import { HttpError } from "@/lib/httpError";
+import { isActiveSpaceMember } from "@/lib/activeSpaces";
 
-export async function isActiveSpaceMember(db, spaceId, userId) {
-  const m = await db.membership.findUnique({
-    where: { spaceId_userId: { spaceId, userId } },
-    select: { status: true },
-  });
-  return m?.status === "ACTIVE";
-}
+export { isActiveSpaceMember };
 
 export async function assertMemorialAudience(db, profile, viewerUserId, inviteToken = null) {
   const isOwner = viewerUserId && profile.ownerUserId === viewerUserId;
