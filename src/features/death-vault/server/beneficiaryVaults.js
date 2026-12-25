@@ -1,7 +1,109 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
+import { HttpError } from "@/lib/httpError";
+import { verifyAccessKey } from "@/lib/vaultCrypto";
+import {
+  createFamilyNotifications,
+  resolveFamilyNotifications,
+} from "@/features/notifications/server";
 import { serializeItem } from "@/features/death-vault/server/serialize";
 import { isActiveSpaceMember, syncVaultProtocolState } from "@/features/death-vault/server/protocol";
+
+async function requireBeneficiaryRole(
+  db,
+  vaultId,
+  userId,
+  { requireAccepted = false, vaultSelect = { id: true, spaceId: true } } = {}
+) {
+  const role = await db.vaultRoleAssignment.findUnique({
+    where: { vaultId_userId: { vaultId, userId } },
+    include: { vault: { select: vaultSelect } },
+  });
+  if (
+    !role ||
+    role.role !== "BENEFICIARY" ||
+    (requireAccepted && role.acceptanceStatus !== "ACCEPTED")
+  ) {
+    throw new HttpError("notFound", 404);
+  }
+  if (!(await isActiveSpaceMember(db, role.vault.spaceId, userId))) {
+    throw new HttpError("forbidden", 403);
+  }
+  return role;
+}
+
+export async function respondToBeneficiaryAssignment(userId, vaultId, rawStatus) {
+  const status = String(rawStatus || "").toUpperCase();
+  if (status !== "ACCEPTED" && status !== "DECLINED") {
+    throw new HttpError("invalidInput", 400);
+  }
+
+  const db = getPrisma();
+  return db.$transaction(async (tx) => {
+    const role = await requireBeneficiaryRole(tx, vaultId, userId, {
+      requireAccepted: false,
+      vaultSelect: { id: true, ownerUserId: true, spaceId: true },
+    });
+
+    await tx.vaultRoleAssignment.update({
+      where: { id: role.id },
+      data: {
+        acceptanceStatus: status,
+        acceptedAt: status === "ACCEPTED" ? new Date() : null,
+      },
+    });
+
+    if (status === "DECLINED") {
+      await createFamilyNotifications(tx, {
+        recipientIds: [role.vault.ownerUserId],
+        spaceId: role.vault.spaceId,
+        kind: "VAULT_ROLE_DECLINED",
+        subjectId: role.vault.id,
+        actionRequired: false,
+      });
+    }
+    await resolveFamilyNotifications(tx, {
+      spaceId: role.vault.spaceId,
+      kind: "VAULT_ROLE_ASSIGNED",
+      subjectId: role.vault.id,
+    });
+
+    return { ok: true, acceptanceStatus: status };
+  });
+}
+
+export async function verifyBeneficiaryAccessKey(userId, vaultId, accessKey) {
+  const db = getPrisma();
+  const role = await requireBeneficiaryRole(db, vaultId, userId, {
+    requireAccepted: true,
+    vaultSelect: { id: true, accessKeyHash: true, spaceId: true },
+  });
+  if (!verifyAccessKey(accessKey, role.vault.accessKeyHash)) {
+    throw new HttpError("invalidAccessKey", 403);
+  }
+  await db.vaultRoleAssignment.update({
+    where: { id: role.id },
+    data: { accessKeyVerifiedAt: new Date() },
+  });
+  return { ok: true, verified: true };
+}
+
+export async function updateBeneficiaryTriage(userId, vaultId, completedSteps) {
+  const steps = Array.isArray(completedSteps)
+    ? completedSteps.map((s) => String(s).slice(0, 64)).slice(0, 50)
+    : [];
+
+  const db = getPrisma();
+  const role = await requireBeneficiaryRole(db, vaultId, userId, {
+    requireAccepted: true,
+    vaultSelect: { spaceId: true },
+  });
+  await db.vaultRoleAssignment.update({
+    where: { id: role.id },
+    data: { triageCompletedJson: steps },
+  });
+  return { ok: true, completedSteps: steps };
+}
 
 export async function listBeneficiaryVaults(userId) {
   const db = getPrisma();
