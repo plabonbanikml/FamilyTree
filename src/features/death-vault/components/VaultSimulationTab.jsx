@@ -1,53 +1,29 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Clock3,
-  FileCheck2,
-  FileText,
-  FlaskConical,
-  Paperclip,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowRight, Clock3, FlaskConical, RotateCcw } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  ALLOWED_ATTACHMENT_ACCEPT,
   MAX_ATTACHMENT_BYTES,
-  REPORT_EXPIRY_DAYS,
-  addDaysIso,
   getAcceptedQuorumCount,
   getPersonFromMembers,
   getProtocolStage,
   isEligibleQuorumVerifier,
   isReportExpired,
   quorumStatus,
-  todayIso,
 } from "@/features/death-vault/utils";
-import { VaultMemberAvatar } from "@/features/death-vault/components/VaultMemberAvatar";
+import {
+  applySimulatedAliveFreeze,
+  applySimulatedCoolingRelease,
+  applySimulatedManualVote,
+  applySimulatedReport,
+  applySimulatedVerifierVote,
+} from "@/features/death-vault/domain/simulationProtocol";
+import { VaultSimulationReportCard } from "@/features/death-vault/components/VaultSimulationReportCard";
 import { VaultSimulationQuorumPanel } from "@/features/death-vault/components/VaultSimulationQuorumPanel";
-
-function logEntry(actionKey, actor) {
-  return {
-    id: globalThis.crypto?.randomUUID?.() || `log-${Date.now()}-${Math.random()}`,
-    date: todayIso(),
-    actionKey,
-    actor,
-  };
-}
 
 export function VaultSimulationTab({
   state,
@@ -108,147 +84,52 @@ export function VaultSimulationTab({
   function submitReport() {
     if (!effectiveReporterId) return;
     const reporter = getPersonFromMembers(members, effectiveReporterId);
-    const today = todayIso();
-    onUpdateProtocol((current) => ({
-      ...current,
-      reportSubmitted: true,
-      reporterId: effectiveReporterId,
-      reportedAt: today,
-      expiresAt: addDaysIso(today, REPORT_EXPIRY_DAYS),
-      evidence: evidenceFile || {
-        name: "Family-Report-Note.txt",
-        type: "text/plain",
-        size: 0,
-        url: null,
-      },
-      confirmations: [],
-      disputed: false,
-      coolingStartsAt: null,
-      coolingEndsAt: null,
-      coolingComplete: false,
-      simulatedDate: today,
-      auditLog: [
-        logEntry("audit.reportSubmitted", reporter?.name || "Family member"),
-        ...current.auditLog,
-      ],
-    }));
+    onUpdateProtocol((current) =>
+      applySimulatedReport(current, {
+        reporterId: effectiveReporterId,
+        reporterName: reporter?.name,
+        evidenceFile,
+      })
+    );
   }
 
   function voteVerifier(personId, decision) {
     if (!protocol.reportSubmitted || expired) return;
     const person = getPersonFromMembers(members, personId);
-    onUpdateProtocol((current) => {
-      const rest = (current.confirmations || []).filter(
-        (entry) => entry.personId !== personId
-      );
-      const nextConfirmations =
-        decision === "withdraw"
-          ? rest
-          : [...rest, { personId, status: decision, votedAt: todayIso() }];
-
-      const nextHasQuorum = quorumStatus(
-        nextConfirmations,
-        current.reporterId,
+    onUpdateProtocol((current) =>
+      applySimulatedVerifierVote(current, {
+        personId,
+        personName: person?.name,
+        decision,
         trustedVerifierIds,
-        beneficiaryIds
-      );
-      const prevHadQuorum = quorumStatus(
-        current.confirmations,
-        current.reporterId,
-        trustedVerifierIds,
-        beneficiaryIds
-      );
-
-      let coolingStartsAt = current.coolingStartsAt;
-      let coolingEndsAt = current.coolingEndsAt;
-      let coolingComplete = current.coolingComplete;
-      const newLogs = [];
-
-      const actionKey =
-        decision === "accepted"
-          ? "audit.verifierConfirmed"
-          : decision === "rejected"
-            ? "audit.verifierRejected"
-            : "audit.verifierWithdrawn";
-      newLogs.push(logEntry(actionKey, person?.name || personId));
-
-      if (nextHasQuorum && !prevHadQuorum) {
-        const start = current.simulatedDate || todayIso();
-        coolingStartsAt = start;
-        coolingEndsAt = addDaysIso(start, coolingDays);
-        coolingComplete = false;
-        newLogs.unshift(logEntry("audit.coolingStarted", "Protocol Engine"));
-      } else if (!nextHasQuorum && prevHadQuorum && !current.coolingComplete) {
-        coolingStartsAt = null;
-        coolingEndsAt = null;
-        coolingComplete = false;
-        newLogs.unshift(logEntry("audit.revertedToVerifying", "Protocol Engine"));
-      }
-
-      return {
-        ...current,
-        confirmations: nextConfirmations,
-        coolingStartsAt,
-        coolingEndsAt,
-        coolingComplete,
-        auditLog: [...newLogs, ...current.auditLog],
-      };
-    });
+        beneficiaryIds,
+        coolingDays,
+      })
+    );
   }
 
   function completeCoolingAndRelease() {
     if (!hasQuorum || protocol.disputed) return;
-    onUpdateProtocol((current) => {
-      const releaseDate =
-        current.coolingEndsAt ||
-        addDaysIso(current.simulatedDate || todayIso(), coolingDays);
-      return {
-        ...current,
-        coolingComplete: true,
-        disputed: false,
-        simulatedDate: releaseDate,
-        auditLog: [
-          logEntry("audit.releasedToBeneficiaries", "Protocol Engine"),
-          ...current.auditLog,
-        ],
-      };
-    });
+    onUpdateProtocol((current) =>
+      applySimulatedCoolingRelease(current, { coolingDays })
+    );
   }
 
   function toggleManualItemVote(itemId, verifierId) {
     const verifier = getPersonFromMembers(members, verifierId);
-    onUpdateProtocol((current) => {
-      const map = { ...(current.manualItemVotes || {}) };
-      const existing = Array.isArray(map[itemId]) ? map[itemId] : [];
-      const hasVoted = existing.includes(verifierId);
-      const nextVotes = hasVoted
-        ? existing.filter((id) => id !== verifierId)
-        : [...existing, verifierId];
-      map[itemId] = nextVotes;
-      return {
-        ...current,
-        manualItemVotes: map,
-        auditLog: [
-          logEntry(
-            hasVoted ? "audit.manualVoteWithdrawn" : "audit.manualVoteApproved",
-            verifier?.name || verifierId
-          ),
-          ...current.auditLog,
-        ],
-      };
-    });
+    onUpdateProtocol((current) =>
+      applySimulatedManualVote(current, {
+        itemId,
+        verifierId,
+        verifierName: verifier?.name,
+      })
+    );
   }
 
   function triggerOwnerAliveFreeze() {
-    onUpdateProtocol((current) => ({
-      ...current,
-      disputed: true,
-      coolingComplete: false,
-      auditLog: [
-        logEntry("audit.ownerAliveFreeze", ownerName),
-        ...current.auditLog,
-      ],
-    }));
+    onUpdateProtocol((current) =>
+      applySimulatedAliveFreeze(current, { ownerName })
+    );
   }
 
   const reporter = getPersonFromMembers(members, protocol.reporterId);
@@ -295,140 +176,18 @@ export function VaultSimulationTab({
       ) : (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.85fr)]">
           <div className="space-y-4">
-            <Card className="rounded-2xl border border-border bg-surface shadow-2xs">
-              <CardContent className="space-y-3 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                    <span className="flex size-6 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary">
-                      1
-                    </span>
-                    {t("simTab.step1Title")}
-                  </h3>
-                  {protocol.reportSubmitted && (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        expired
-                          ? "bg-destructive/10 text-destructive"
-                          : "bg-success-soft text-success"
-                      }`}
-                    >
-                      <CheckCircle2 className="size-3" />
-                      {expired ? t("simTab.expiredBadge") : t("simTab.submitted")}
-                    </span>
-                  )}
-                </div>
-
-                {!protocol.reportSubmitted ? (
-                  <div className="space-y-3">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <Label className="text-xs font-medium text-muted-foreground">
-                          {t("reporter")}
-                        </Label>
-                        <Select
-                          value={effectiveReporterId}
-                          onValueChange={setSelectedReporterId}
-                        >
-                          <SelectTrigger className="w-full rounded-xl">
-                            <SelectValue placeholder={t("simTab.selectReporter")} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {members.map((person) => (
-                              <SelectItem key={person.id} value={person.id}>
-                                {person.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label className="text-xs font-medium text-muted-foreground">
-                          {t("evidence")}
-                        </Label>
-                        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border bg-secondary-surface/50 px-3 text-xs text-foreground transition-colors hover:border-primary/50">
-                          <Paperclip aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-                          <span className="truncate">
-                            {evidenceFile
-                              ? evidenceFile.name
-                              : t("simTab.attachEvidenceBtn")}
-                          </span>
-                          <input
-                            type="file"
-                            accept={ALLOWED_ATTACHMENT_ACCEPT}
-                            className="sr-only"
-                            onChange={handleEvidenceSelect}
-                          />
-                        </label>
-                      </div>
-                    </div>
-                    {evidenceError && (
-                      <p className="text-xs font-medium text-destructive">
-                        {evidenceError}
-                      </p>
-                    )}
-                    <p className="text-[11px] text-muted-foreground">
-                      {t("simTab.expiryNote", { days: REPORT_EXPIRY_DAYS })}
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={submitReport}
-                      className="gap-1.5 rounded-xl"
-                    >
-                      <FileCheck2 aria-hidden="true" className="size-3.5" />
-                      {t("submitReport")}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-3 rounded-xl border border-border bg-secondary-surface/50 p-3.5 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <VaultMemberAvatar
-                          person={reporter || { name: "?" }}
-                          sizeClass="size-7"
-                          sizes="28px"
-                        />
-                        <span className="font-semibold text-foreground">
-                          {reporter?.name || t("unknownMember")}
-                        </span>
-                      </div>
-                      <span className="text-[11px] text-muted-foreground">
-                        {t("simTab.expiresOn", { date: protocol.expiresAt || "—" })}
-                      </span>
-                    </div>
-
-                    {protocol.evidence && (
-                      <div className="overflow-hidden rounded-lg border border-border bg-surface">
-                        {protocol.evidence.type?.startsWith("image/") &&
-                        protocol.evidence.url ? (
-                          <div className="relative h-36 w-full">
-                            <Image
-                              src={protocol.evidence.url}
-                              alt={protocol.evidence.name}
-                              fill
-                              sizes="420px"
-                              className="object-cover"
-                              unoptimized
-                            />
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2 px-3 py-2">
-                            <FileText aria-hidden="true" className="size-4 shrink-0 text-primary" />
-                            <span className="truncate font-medium text-foreground">
-                              {protocol.evidence.name}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    <p className="text-[11px] text-muted-foreground">
-                      {t("simTab.evidenceVisibilityNote")}
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <VaultSimulationReportCard
+              protocol={protocol}
+              members={members}
+              reporter={reporter}
+              expired={expired}
+              effectiveReporterId={effectiveReporterId}
+              onSelectReporter={setSelectedReporterId}
+              evidenceFile={evidenceFile}
+              evidenceError={evidenceError}
+              onEvidenceSelect={handleEvidenceSelect}
+              onSubmitReport={submitReport}
+            />
 
             <VaultSimulationQuorumPanel
               state={state}
