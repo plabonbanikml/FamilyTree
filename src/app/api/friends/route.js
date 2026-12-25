@@ -1,6 +1,7 @@
 import { getPrisma } from "@/lib/prisma";
 import { protectedJson, readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
+import { getActiveSpaceIds } from "@/lib/activeSpaces";
 
 export async function GET() {
   return protectedJson(async (userId) => {
@@ -8,10 +9,10 @@ export async function GET() {
     const userSelect = {
       id: true,
       displayName: true,
-      email: true,
-      profile: { select: { verifiedTier: true, trustPoints: true } },
+      profile: { select: { trustPoints: true, verifiedTier: true } },
     };
-    const [connections, users] = await Promise.all([
+    const spaceIds = await getActiveSpaceIds(db, userId);
+    const [connections, spaceMembers] = await Promise.all([
       db.friendConnection.findMany({
         where: { OR: [{ requesterId: userId }, { addresseeId: userId }] },
         include: {
@@ -20,13 +21,27 @@ export async function GET() {
         },
         orderBy: { updatedAt: "desc" },
       }),
-      db.user.findMany({
-        where: { id: { not: userId } },
-        select: userSelect,
-        take: 40,
-        orderBy: { createdAt: "desc" },
-      }),
+      spaceIds.length
+        ? db.membership.findMany({
+            where: {
+              spaceId: { in: spaceIds },
+              status: "ACTIVE",
+              userId: { not: userId },
+            },
+            select: { user: { select: userSelect } },
+            take: 40,
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve([]),
     ]);
+    const seenCandidateIds = new Set();
+    const users = [];
+    for (const row of spaceMembers) {
+      if (row.user && !seenCandidateIds.has(row.user.id)) {
+        seenCandidateIds.add(row.user.id);
+        users.push(row.user);
+      }
+    }
 
     const friends = [];
     const incoming = [];
@@ -36,9 +51,8 @@ export async function GET() {
     const formatUser = (u) => ({
       userId: u.id,
       name: u.displayName,
-      email: u.email,
       avatar: null,
-      badge: u.profile?.verifiedTier === "golden" ? "golden" : "blue",
+      verificationStatus: u.profile?.verifiedTier || "none",
       points: u.profile?.trustPoints ?? 70,
       initials: u.displayName.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase(),
     });
@@ -71,6 +85,26 @@ export async function POST(request) {
     if (action === "request") {
       const targetId = String(body.targetUserId || "");
       if (!targetId || targetId === userId) throw new HttpError("invalidInput", 400);
+      const target = await db.user.findUnique({
+        where: { id: targetId },
+        select: { id: true },
+      });
+      if (!target) throw new HttpError("notFound", 404);
+      const reverse = await db.friendConnection.findUnique({
+        where: { requesterId_addresseeId: { requesterId: targetId, addresseeId: userId } },
+      });
+      if (reverse) {
+        if (reverse.status === "ACCEPTED") {
+          throw new HttpError("alreadyFriends", 409);
+        }
+        if (reverse.status === "PENDING") {
+          const accepted = await db.friendConnection.update({
+            where: { id: reverse.id },
+            data: { status: "ACCEPTED" },
+          });
+          return { ok: true, connectionId: accepted.id, status: accepted.status };
+        }
+      }
       const conn = await db.friendConnection.upsert({
         where: { requesterId_addresseeId: { requesterId: userId, addresseeId: targetId } },
         update: { status: "PENDING" },

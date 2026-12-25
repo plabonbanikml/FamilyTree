@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { authClient } from "@/features/auth/authClient";
 
 // Public client interface for the application shell's message shortcut.
 export function useUnreadMessages() {
   const [count, setCount] = useState(0);
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   useEffect(() => {
+    if (sessionPending || !session?.user?.id) {
+      queueMicrotask(() => setCount(0));
+      return undefined;
+    }
     let live = true;
     let unauthenticated = false;
     async function refresh() {
@@ -23,6 +29,6 @@ export function useUnreadMessages() {
     const timer = window.setInterval(() => { if (document.visibilityState === "visible" && !unauthenticated) void refresh(); }, 30000);
     window.addEventListener("familytree:messages-changed", refresh);
     return () => { live = false; window.clearInterval(timer); window.removeEventListener("familytree:messages-changed", refresh); };
-  }, []);
+  }, [sessionPending, session?.user?.id]);
   return count;
 }

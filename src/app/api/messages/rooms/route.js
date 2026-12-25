@@ -54,8 +54,11 @@ export async function POST(request) {
       select: { userId: true },
     });
 
-    const roomMode = body.roomMode === "cinema" ? "cinema" : "voice";
-    const roomMediaUrl = body.roomMediaUrl ? String(body.roomMediaUrl).trim().slice(0, 500) : null;
+    const roomMode =
+      body.roomMode === "video" || body.roomMode === "cinema"
+        ? "video"
+        : "voice";
+    const roomMediaUrl = null;
 
     const created = await db.chatThread.create({
       data: {

@@ -49,16 +49,13 @@ async function main() {
     await page.getByText(messages.en.Auth.register.invalidDate).waitFor();
 
     await page.goto(baseUrl + "/verify-email");
-    await page.locator("#otp-0").fill("123456");
-    assert.equal(await page.locator("#otp-5").inputValue(), "6");
-    await page.locator("#otp-5").press("ArrowLeft");
-    assert.equal(await page.evaluate(() => document.activeElement.id), "otp-4");
-    await page.getByRole("button", { name: messages.en.Auth.verify.submit }).click();
-    assert.equal(await page.evaluate(() => document.activeElement.id), "verify-email");
+    await page.getByText(messages.en.Auth.localSecurity.selfHostedNoticeTitle).waitFor();
+    await page.getByRole("link", { name: messages.en.Auth.localSecurity.manageSecurity }).waitFor();
+    await page.getByRole("link", { name: messages.en.Auth.verify.goLogin }).waitFor();
 
     await page.goto(baseUrl + "/forgot-password");
-    await page.getByRole("button", { name: messages.en.Auth.forgot.submit }).click();
-    assert.equal(await page.locator("#email").getAttribute("aria-invalid"), "true");
+    await page.getByText(messages.en.Auth.forgot.confirmationTitle).waitFor();
+    await page.getByRole("link", { name: messages.en.Auth.forgot.tryReset }).waitFor();
     await page.goto(baseUrl + "/reset-password");
     await page.getByRole("button", { name: messages.en.Auth.reset.submit }).click();
     assert.equal(await page.evaluate(() => document.activeElement.id), "reset-email");

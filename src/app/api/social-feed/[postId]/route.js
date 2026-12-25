@@ -12,6 +12,23 @@ export async function PATCH(request, context) {
       where: { id: postId, spaceId: { in: spaceIds } },
     });
     if (!post) throw new HttpError("notFound", 404);
+    if (post.authorId !== userId) {
+      let allowed = post.visibility === "family" || post.visibility === "public";
+      if (post.visibility === "profile") {
+        const friend = await db.friendConnection.findFirst({
+          where: {
+            status: "ACCEPTED",
+            OR: [
+              { requesterId: userId, addresseeId: post.authorId },
+              { requesterId: post.authorId, addresseeId: userId },
+            ],
+          },
+          select: { id: true },
+        });
+        allowed = Boolean(friend);
+      }
+      if (!allowed) throw new HttpError("forbidden", 403);
+    }
 
     const body = await readJson(request, 12_000);
     if (body.action === "toggleLike") {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, Link } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   BookHeart,
   HeartHandshake,
@@ -17,12 +17,12 @@ import {
   QrCode,
 } from "lucide-react";
 import { APP_NAVIGATION } from "@/config/navigation";
-import { useUnreadMessages } from "@/features/messaging/useUnreadMessages";
+import { useUnreadMessages } from "@/features/messaging/client";
 import { Brand } from "@/components/shared/Brand";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { SearchDialog } from "@/components/layout/SearchDialog";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
-import { NotificationPanel } from "@/features/notifications/components/NotificationCenter";
+import { NotificationPanel } from "@/features/notifications/workspace";
 import { ThemeSwitcher } from "@/components/shared/ThemeSwitcher";
 import { LanguageSwitcher } from "@/components/shared/LanguageSwitcher";
 import { Button } from "@/components/ui/button";
@@ -63,23 +63,21 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
   const pathname = usePathname();
   const t = useTranslations("Shell");
   const nav = useTranslations("AppNav");
+  const msg = useTranslations("Messaging");
+  const format = useFormatter();
   const unreadMessages = useUnreadMessages();
   const current = APP_NAVIGATION.find((item) => item.href === pathname);
   const EXTRA_ROUTE_KEYS = {
-    "/notifications": "notifications",
-    "/profile": "profile",
-    "/privacy-security": "privacySecurity",
-    "/rooms": "messages",
-    "/groups": "messages",
+    "/notifications": nav("notifications"),
+    "/profile": nav("profile"),
+    "/privacy-security": nav("privacySecurity"),
+    "/rooms": msg("living.directory.roomsTitle"),
+    "/groups": msg("living.directory.groupsTitle"),
   };
-  const extraKey = EXTRA_ROUTE_KEYS[pathname];
   const currentTitle =
     title ||
-    (extraKey
-      ? nav(extraKey)
-      : current
-        ? nav(current.key)
-        : nav("home"));
+    EXTRA_ROUTE_KEYS[pathname] ||
+    (current ? nav(current.key) : nav("home"));
 
   useEffect(() => {
     document.documentElement.dataset.comfort = comfortMode ? "large" : "normal";
@@ -258,7 +256,9 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
             variant="ghost"
             size="icon"
             className="relative hidden lg:inline-flex"
-            aria-label={t("unreadMessages", { count: unreadMessages })}
+            aria-label={t("unreadMessages", {
+              count: format.number(unreadMessages),
+            })}
           >
             <Link href="/messages">
               <MessagesSquare aria-hidden="true" className="size-5" />
@@ -267,7 +267,7 @@ export function Topbar({ title, preview = false, collapsed = false, onSidebarTog
                   aria-hidden="true"
                   className="absolute -right-0.5 -top-0.5 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground"
                 >
-                  {unreadMessages}
+                  {format.number(unreadMessages)}
                 </span>
               )}
             </Link>

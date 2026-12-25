@@ -1,4 +1,6 @@
 // Browser requests only. The server derives identity from the verified session.
+export { useUnreadMessages } from "@/features/messaging/useUnreadMessages";
+
 export async function messagingRequest(path, options = {}) {
   const response = await fetch(path, {
     ...options,

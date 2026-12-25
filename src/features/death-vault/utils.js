@@ -1,89 +1,12 @@
-﻿// Pure domain logic and preview fixtures for Death Vault & Beneficiary Access.
-// No React, DOM, or browser APIs here so every rule stays unit-testable.
+﻿// Pure domain logic for Death Vault & Beneficiary Access.
+// Zero mock data, React, DOM, or browser APIs so every rule stays unit-testable.
 
-export const VAULT_PEOPLE = [
-  {
-    id: "owner",
-    name: "Sami Hasan",
-    relationKey: "owner",
-    role: "owner",
-    portrait: "/images/family/Ahsan_Habib_gen3.jpg",
-    email: "sami.hasan@familytree.demo",
-    phone: "+880 1711-000101",
-  },
-  {
-    id: "amina",
-    name: "Amina Rahman",
-    relationKey: "mother",
-    role: "trusted",
-    portrait: "/images/family/Aysha_foyez_gen2.jpg",
-    email: "amina.rahman@familytree.demo",
-    phone: "+880 1711-000102",
-  },
-  {
-    id: "jalal",
-    name: "Jalal Rahman",
-    relationKey: "grandfather",
-    role: "trusted",
-    portrait: "/images/family/Ajimuddin_ahmed_1stgen.jpg",
-    email: "jalal.rahman@familytree.demo",
-    phone: "+880 1711-000103",
-  },
-  {
-    id: "farah",
-    name: "Farah Rahman",
-    relationKey: "aunt",
-    role: "trusted",
-    portrait: "/images/family/Fatemabegum_1stgen.jpg",
-    email: "farah.rahman@familytree.demo",
-    phone: "+880 1711-000104",
-  },
-  {
-    id: "nila",
-    name: "Nila Hasan",
-    relationKey: "sister",
-    role: "trusted-beneficiary",
-    portrait: "/images/family/Rukhsana_ahmed_gen3.jpg",
-    email: "nila.hasan@familytree.demo",
-    phone: "+880 1711-000105",
-  },
-  {
-    id: "tara",
-    name: "Tara Hasan",
-    relationKey: "sister",
-    role: "beneficiary",
-    portrait: "/images/family/sufia_hayder_gen3.jpg",
-    email: "tara.hasan@familytree.demo",
-    phone: "+880 1711-000106",
-  },
-  {
-    id: "rafiq",
-    name: "Rafiq Hasan",
-    relationKey: "father",
-    role: "beneficiary",
-    portrait: "/images/family/Faizur_Rahman_Ahmed_gen2.jpg",
-    email: "rafiq.hasan@familytree.demo",
-    phone: "+880 1711-000107",
-  },
-  {
-    id: "member",
-    name: "Imran Hasan",
-    relationKey: "cousin",
-    role: "member",
-    portrait: "/images/family/Nuhash_humayun_gen4.png",
-    email: "imran.hasan@familytree.demo",
-    phone: "+880 1711-000108",
-  },
-  {
-    id: "reviewer",
-    name: "FamilyTree Trust Desk",
-    relationKey: "reviewer",
-    role: "reviewer",
-    portrait: null,
-    email: "trust@familytree.demo",
-    phone: null,
-  },
-];
+export const MAX_ATTACHMENTS_PER_ITEM = 5;
+export const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+export const MAX_PIN_ATTEMPTS = 5;
+export const PIN_LOCKOUT_MS = 15 * 60 * 1000;
+export const REPORT_EXPIRY_DAYS = 30;
+export const ALLOWED_ATTACHMENT_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp";
 
 export const VAULT_CATEGORIES = [
   "letters",
@@ -138,211 +61,22 @@ export const VAULT_TEMPLATES = [
   },
 ];
 
-export const INITIAL_VAULT = [
-  {
-    id: "letter-1",
-    title: "A personal letter to Tara & Nila",
-    category: "letters",
-    priority: "keepsake",
-    note: "Dear Tara and Nila, please keep our Friday family dinners alive even when life gets busy. Look after Ammu and Abbu with patience, and open the wooden box in the study whenever you want to read our old Eid postcards together.",
-    beneficiaries: ["tara", "nila"],
-    rule: "verified",
-    releaseDate: null,
-    file: null,
-    updatedAt: "2026-11-18",
-  },
-  {
-    id: "wishes-1",
-    title: "Final wishes, prayers & charity (Wasiyat)",
-    category: "wishes",
-    priority: "immediate",
-    note: "Please keep the janazah simple at the Dhanmondi Mosque and inform Mama Jalal and Aunt Farah immediately. Set aside a modest sadaqah donation for the local village school library in Grandfather's name, and clear any small personal dues listed in the blue ledger.",
-    beneficiaries: ["tara", "nila", "rafiq"],
-    rule: "verified",
-    releaseDate: null,
-    file: null,
-    updatedAt: "2026-11-20",
-  },
-  {
-    id: "instructions-1",
-    title: "First 48 hours — family contacts & checklist",
-    category: "instructions",
-    priority: "immediate",
-    note: "1. Contact family physician Dr. Mahmud (+880 1711-000900) and lawyer Barrister Kamal (+880 1711-000911).\n2. Notify HR at Northbridge Studio regarding final settlement and group life coverage.\n3. Spare apartment keys and original passports are in the top shelf safe.",
-    beneficiaries: ["nila", "rafiq"],
-    rule: "verified",
-    releaseDate: null,
-    file: null,
-    updatedAt: "2026-11-22",
-  },
-  {
-    id: "property-1",
-    title: "Dhanmondi apartment deed & nominee folder",
-    category: "property",
-    priority: "estate",
-    note: "Original mutation papers, Rajuk allotment letter, and flat registration deed are stored inside Locker #412 at BRAC Bank Satmasjid Road branch. Duplicate scanned references are kept in the fireproof pouch inside the home cupboard.",
-    beneficiaries: ["rafiq", "nila"],
-    rule: "verified",
-    releaseDate: null,
-    file: { name: "Dhanmondi-Flat-Deed-Reference.pdf", type: "application/pdf", url: null },
-    updatedAt: "2026-11-15",
-  },
-  {
-    id: "financial-1",
-    title: "Bank accounts, DPS & insurance nominee map",
-    category: "financial",
-    priority: "estate",
-    note: "Primary Salary & Savings: City Bank Dhanmondi (Nominee: Amina Rahman).\nFamily DPS & Education Fund: Eastern Bank (Nominee: Tara Hasan).\nTerm Life Policy #FT-884210: MetLife Bangladesh — contact advisor Farhana for claim submission.",
-    beneficiaries: ["tara", "rafiq"],
-    rule: "verified",
-    releaseDate: null,
-    file: { name: "Nominee-Summary-2026.pdf", type: "application/pdf", url: null },
-    updatedAt: "2026-11-24",
-  },
-  {
-    id: "digital-1",
-    title: "Digital accounts, domains & emergency recovery kit",
-    category: "digital",
-    priority: "immediate",
-    note: "Do not delete the primary Google account before exporting the Family Photos album (2012–2026). Domain renewal for hasanfamily.org is set to auto-renew via Cloudflare. Master password manager emergency sheet is sealed inside the bank locker envelope.",
-    beneficiaries: ["nila"],
-    rule: "manual",
-    releaseDate: null,
-    file: null,
-    updatedAt: "2026-11-25",
-  },
-  {
-    id: "memory-1",
-    title: "Grandma's mango pickle recipe & voice stories",
-    category: "memories",
-    priority: "keepsake",
-    note: "Every summer we promised to write down Dadi's exact mustard oil and sun-dried chili measurements. Make a batch together on Tara's birthday and share a jar with Uncle Imran.",
-    beneficiaries: ["tara"],
-    rule: "date",
-    releaseDate: "2026-12-15",
-    file: { name: "family-garden-keepsake.avif", type: "image/avif", url: "/images/editorial/multigen-garden.avif" },
-    updatedAt: "2026-11-12",
-  },
-];
-
-export function createInitialVaultState() {
-  return {
-    version: 2,
-    vaultCreated: true,
-    vaultTitle: "Sami Hasan's Legacy Vault",
-    pin: "2026",
-    accessKey: "FT-VAULT-7K9M-4P2X-8Q1R",
-    heartbeatDays: 90,
-    lastCheckIn: "2026-12-08",
-    coolingDays: 7,
-    items: INITIAL_VAULT,
-    trustedVerifierIds: ["amina", "jalal", "farah"],
-    beneficiaryIds: ["tara", "nila", "rafiq"],
-    acceptances: {
-      tara: "accepted",
-      nila: "pending",
-      rafiq: "accepted",
-    },
-    protocol: {
-      reportSubmitted: false,
-      reporterId: "member",
-      evidenceName: "",
-      confirmations: [],
-      reviewerDecision: "pending",
-      disputed: false,
-      coolingComplete: false,
-      simulatedDate: "2026-12-06",
-      waitUntil: "2026-12-05",
-      auditLog: [
-        { id: "log-init-1", date: "2026-11-12", actionKey: "audit.vaultCreated", actor: "Sami Hasan" },
-        { id: "log-init-2", date: "2026-12-08", actionKey: "audit.heartbeatOk", actor: "Sami Hasan" },
-      ],
-    },
-  };
+export function todayIso() {
+  return new Date().toISOString().slice(0, 10);
 }
 
-export function getPerson(id) {
-  return VAULT_PEOPLE.find((person) => person.id === id) || null;
+export function addDaysIso(dateStr, days) {
+  const base = dateStr ? new Date(`${dateStr}T00:00:00Z`) : new Date();
+  if (Number.isNaN(base.getTime())) return todayIso();
+  base.setUTCDate(base.getUTCDate() + Number(days || 0));
+  return base.toISOString().slice(0, 10);
 }
 
-export function isEligibleQuorumVerifier(personId, reporterId, trustedVerifierIds, beneficiaryIds) {
-  if (!trustedVerifierIds.includes(personId)) return false;
-  if (personId === reporterId) return false;
-  // Conflict-of-interest safeguard: anyone who receives assets cannot vote toward quorum.
-  if (beneficiaryIds.includes(personId)) return false;
-  return true;
-}
-
-export function quorumStatus(confirmations, reporterId, trustedVerifierIds = ["amina", "jalal", "farah"], beneficiaryIds = ["tara", "nila", "rafiq"]) {
-  const accepted = new Set(
-    confirmations
-      .filter((item) => item.status === "accepted" && isEligibleQuorumVerifier(item.personId, reporterId, trustedVerifierIds, beneficiaryIds))
-      .map((item) => item.personId),
-  );
-  return accepted.size >= 2;
-}
-
-export function getAcceptedQuorumCount(confirmations, reporterId, trustedVerifierIds, beneficiaryIds) {
-  return new Set(
-    confirmations
-      .filter((item) => item.status === "accepted" && isEligibleQuorumVerifier(item.personId, reporterId, trustedVerifierIds, beneficiaryIds))
-      .map((item) => item.personId),
-  ).size;
-}
-
-export function canRelease({ verified, disputed, now, waitUntil, coolingComplete = false, rule, releaseDate, manualApproved }) {
-  if (!verified || disputed || rule === "never") return false;
-  if (!coolingComplete && now < waitUntil) return false;
-  if (rule === "date" && releaseDate && now < releaseDate) return false;
-  if (rule === "manual" && !manualApproved) return false;
-  return true;
-}
-
-export function getProtocolStage(state) {
-  const { protocol, trustedVerifierIds, beneficiaryIds } = state;
-  if (protocol.disputed) return "frozen";
-  if (!protocol.reportSubmitted) return "active";
-  const hasQuorum = quorumStatus(protocol.confirmations, protocol.reporterId, trustedVerifierIds, beneficiaryIds);
-  const verified = hasQuorum && protocol.reviewerDecision === "approved";
-  if (!verified) return "verifying";
-  if (!protocol.coolingComplete) return "cooling";
-  return "released";
-}
-
-export function computeReadiness(state) {
-  const checks = [
-    { key: "hasLetters", done: state.items.some((item) => item.category === "letters" || item.category === "wishes") },
-    { key: "hasEstateDocs", done: state.items.some((item) => item.category === "property" || item.category === "financial") },
-    { key: "hasBeneficiaries", done: state.beneficiaryIds.length >= 1 && state.items.every((item) => item.beneficiaries.length > 0) },
-    { key: "hasQuorum", done: state.trustedVerifierIds.filter((id) => !state.beneficiaryIds.includes(id)).length >= 2 },
-    { key: "hasHeartbeat", done: Boolean(state.lastCheckIn) && state.heartbeatDays > 0 },
-  ];
-  const completed = checks.filter((c) => c.done).length;
-  const percent = Math.round((completed / checks.length) * 100);
-  return { checks, completed, total: checks.length, percent };
-}
-
-export function getBeneficiaryItems(state, beneficiaryId) {
-  const assigned = state.items.filter((item) => item.beneficiaries.includes(beneficiaryId));
-  const stage = getProtocolStage(state);
-  const verified = stage === "cooling" || stage === "released";
-  const accepted = state.acceptances[beneficiaryId] === "accepted";
-
-  const released = assigned.filter((item) =>
-    accepted &&
-    canRelease({
-      verified,
-      disputed: state.protocol.disputed,
-      now: state.protocol.simulatedDate,
-      waitUntil: state.protocol.waitUntil,
-      coolingComplete: state.protocol.coolingComplete,
-      rule: item.rule,
-      releaseDate: item.releaseDate || "",
-      manualApproved: item.rule !== "manual" || state.protocol.reviewerDecision === "approved",
-    }),
-  );
-
-  return { assigned, released, stage, accepted };
+export function daysBetweenIso(fromStr, toStr) {
+  const from = new Date(`${fromStr}T00:00:00Z`);
+  const to = new Date(`${toStr}T00:00:00Z`);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return 0;
+  return Math.floor((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export function generateAccessKey() {
@@ -350,4 +84,269 @@ export function generateAccessKey() {
   const block = () =>
     Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
   return `FT-VAULT-${block()}-${block()}-${block()}`;
+}
+
+export function maskAccessKey(key) {
+  if (!key || typeof key !== "string") return "";
+  const parts = key.split("-");
+  if (parts.length < 5) return key;
+  return `${parts[0]}-${parts[1]}-••••-••••-${parts[parts.length - 1]}`;
+}
+
+export function getInitials(name) {
+  if (!name || typeof name !== "string") return "?";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function getShortName(name) {
+  if (!name || typeof name !== "string") return "";
+  return name.trim().split(/\s+/)[0] || name;
+}
+
+export function getPersonFromMembers(members, id) {
+  if (!Array.isArray(members) || !id) return null;
+  return members.find((person) => person.id === id || person.personId === id) || null;
+}
+
+export function normalizeAttachments(item) {
+  if (!item) return [];
+  if (Array.isArray(item.attachments)) return item.attachments;
+  if (item.file) return [item.file];
+  return [];
+}
+
+export function createEmptyVaultState(ownerName = "") {
+  const today = todayIso();
+  return {
+    version: 3,
+    vaultCreated: false,
+    spaceId: "",
+    spaceName: "",
+    vaultTitle: ownerName ? `${ownerName}'s Legacy Vault` : "",
+    pin: null,
+    pinFailedAttempts: 0,
+    pinLockedUntil: null,
+    accessKey: "",
+    accessKeyHint: "",
+    requireAccessKey: false,
+    heartbeatDays: 90,
+    lastCheckIn: null,
+    coolingDays: 7,
+    items: [],
+    beneficiaryIds: [],
+    trustedVerifierIds: [],
+    acceptances: {},
+    accessKeyVerified: {},
+    triageByUser: {},
+    protocol: {
+      reportSubmitted: false,
+      reporterId: null,
+      evidence: null,
+      reportedAt: null,
+      expiresAt: null,
+      confirmations: [],
+      disputed: false,
+      disputeReason: "",
+      coolingStartsAt: null,
+      coolingEndsAt: null,
+      coolingComplete: false,
+      manualItemVotes: {},
+      simulatedDate: today,
+      auditLog: [],
+    },
+  };
+}
+
+export function isReportExpired(protocol, nowDateStr = todayIso()) {
+  if (!protocol?.reportSubmitted || !protocol.expiresAt) return false;
+  return nowDateStr > protocol.expiresAt;
+}
+
+export function isHeartbeatOverdue(state, nowDateStr = todayIso()) {
+  if (!state?.lastCheckIn || !state.heartbeatDays) return false;
+  return daysBetweenIso(state.lastCheckIn, nowDateStr) >= state.heartbeatDays;
+}
+
+export function isEligibleQuorumVerifier(personId, reporterId, trustedVerifierIds = [], beneficiaryIds = []) {
+  if (!personId) return false;
+  if (!trustedVerifierIds.includes(personId)) return false;
+  if (reporterId && personId === reporterId) return false;
+  // Conflict-of-interest safeguard (Q2/Q11): beneficiaries cannot vote toward quorum.
+  if (beneficiaryIds.includes(personId)) return false;
+  return true;
+}
+
+export function getAcceptedQuorumCount(confirmations = [], reporterId = null, trustedVerifierIds = [], beneficiaryIds = []) {
+  return new Set(
+    confirmations
+      .filter(
+        (entry) =>
+          entry.status === "accepted" &&
+          isEligibleQuorumVerifier(entry.personId, reporterId, trustedVerifierIds, beneficiaryIds),
+      )
+      .map((entry) => entry.personId),
+  ).size;
+}
+
+export function quorumStatus(confirmations = [], reporterId = null, trustedVerifierIds = [], beneficiaryIds = []) {
+  return getAcceptedQuorumCount(confirmations, reporterId, trustedVerifierIds, beneficiaryIds) >= 2;
+}
+
+export function getManualItemVoteCount(itemId, manualItemVotes = {}, trustedVerifierIds = [], beneficiaryIds = []) {
+  const votes = manualItemVotes?.[itemId];
+  if (!Array.isArray(votes)) return 0;
+  return new Set(
+    votes.filter(
+      (voterId) => trustedVerifierIds.includes(voterId) && !beneficiaryIds.includes(voterId),
+    ),
+  ).size;
+}
+
+export function isManualItemApproved(state, item) {
+  if (!item || item.rule !== "manual") return true;
+  if (item.manualReleasedAt) return true;
+  return (
+    getManualItemVoteCount(
+      item.id,
+      state?.protocol?.manualItemVotes,
+      state?.trustedVerifierIds || [],
+      state?.beneficiaryIds || [],
+    ) >= 2
+  );
+}
+
+// Q6: No separate Reviewer role. Release requires >= 2 independent active Trusted Verifier
+// confirmations (excluding reporter & beneficiaries) + cooling window elapsed + not frozen.
+export function getProtocolStage(state) {
+  const protocol = state?.protocol || {};
+  const trustedVerifierIds = state?.trustedVerifierIds || [];
+  const beneficiaryIds = state?.beneficiaryIds || [];
+
+  if (protocol.disputed) return "frozen";
+  if (!protocol.reportSubmitted) return "active";
+  if (isReportExpired(protocol, protocol.simulatedDate || todayIso())) return "active";
+
+  const hasQuorum = quorumStatus(
+    protocol.confirmations,
+    protocol.reporterId,
+    trustedVerifierIds,
+    beneficiaryIds,
+  );
+  if (!hasQuorum) return "verifying";
+
+  const simDate = protocol.simulatedDate || todayIso();
+  const coolingFinished =
+    Boolean(protocol.coolingComplete) ||
+    (Boolean(protocol.coolingEndsAt) && simDate >= protocol.coolingEndsAt);
+
+  if (!coolingFinished) return "cooling";
+  return "released";
+}
+
+export function canRelease({ stage, disputed, now, rule, releaseDate, manualApproved }) {
+  if (stage !== "released" || disputed || rule === "never") return false;
+  // Q18: Date-locked items ONLY unlock after RELEASED AND target date reached.
+  if (rule === "date" && releaseDate && now < releaseDate) return false;
+  // Q13: Manual items require living Owner release OR 2nd quorum of Trusted Verifiers.
+  if (rule === "manual" && !manualApproved) return false;
+  return true;
+}
+
+export function isVaultLockedByReport(state) {
+  const stage = getProtocolStage(state);
+  return stage === "verifying" || stage === "cooling";
+}
+
+export function computeReadiness(state) {
+  const items = state?.items || [];
+  const beneficiaryIds = state?.beneficiaryIds || [];
+  const trustedVerifierIds = state?.trustedVerifierIds || [];
+
+  const independentVerifierCount = trustedVerifierIds.filter(
+    (id) => !beneficiaryIds.includes(id),
+  ).length;
+  const unassignedCount = items.filter(
+    (item) => item.rule !== "never" && (!Array.isArray(item.beneficiaries) || item.beneficiaries.length === 0),
+  ).length;
+
+  const checks = [
+    {
+      key: "hasLetters",
+      done: items.some((item) => item.category === "letters" || item.category === "wishes"),
+    },
+    {
+      key: "hasEstateDocs",
+      done: items.some((item) => item.category === "property" || item.category === "financial"),
+    },
+    {
+      key: "hasBeneficiaries",
+      done: beneficiaryIds.length >= 1 && unassignedCount === 0,
+    },
+    {
+      key: "hasQuorum",
+      done: independentVerifierCount >= 2,
+    },
+    {
+      key: "hasHeartbeat",
+      done: Boolean(state?.lastCheckIn) && Number(state?.heartbeatDays) > 0,
+    },
+  ];
+  const completed = checks.filter((c) => c.done).length;
+  const percent = Math.round((completed / checks.length) * 100);
+  return { checks, completed, total: checks.length, percent, unassignedCount, independentVerifierCount };
+}
+
+export function getBeneficiaryItems(state, beneficiaryId) {
+  const items = state?.items || [];
+  const assigned = items.filter(
+    (item) => Array.isArray(item.beneficiaries) && item.beneficiaries.includes(beneficiaryId),
+  );
+  const stage = getProtocolStage(state);
+  const accepted = state?.acceptances?.[beneficiaryId] === "accepted";
+  const now = state?.protocol?.simulatedDate || todayIso();
+  const keyVerified = !state?.requireAccessKey || Boolean(state?.accessKeyVerified?.[beneficiaryId]);
+
+  const eligibleAfterRelease = assigned.filter((item) => {
+    if (!accepted || item.rule === "never") return false;
+    if (stage !== "released" || state?.protocol?.disputed) return false;
+    return true;
+  });
+
+  const pendingDateItems = eligibleAfterRelease.filter(
+    (item) => item.rule === "date" && item.releaseDate && now < item.releaseDate,
+  );
+
+  const pendingManualItems = eligibleAfterRelease.filter(
+    (item) => item.rule === "manual" && !isManualItemApproved(state, item),
+  );
+
+  const releasedUnlocked = assigned.filter((item) =>
+    accepted &&
+    canRelease({
+      stage,
+      disputed: Boolean(state?.protocol?.disputed),
+      now,
+      rule: item.rule,
+      releaseDate: item.releaseDate || "",
+      manualApproved: isManualItemApproved(state, item),
+    }),
+  );
+
+  const requiresKeyUnlock = Boolean(state?.requireAccessKey) && stage === "released" && accepted && !keyVerified;
+  const released = requiresKeyUnlock ? [] : releasedUnlocked;
+
+  return {
+    assigned,
+    released,
+    releasedCountBeforeKey: releasedUnlocked.length,
+    pendingDateItems,
+    pendingManualItems,
+    stage,
+    accepted,
+    requiresKeyUnlock,
+    keyVerified,
+  };
 }

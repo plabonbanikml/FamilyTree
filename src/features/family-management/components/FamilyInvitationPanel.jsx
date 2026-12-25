@@ -39,6 +39,8 @@ export function FamilyInvitationPanel({ space, onAction, sessionUserId, onRefres
   const [dbInvites, setDbInvites] = useState([]);
   const [dbMemberships, setDbMemberships] = useState([]);
   const [generatedCodes, setGeneratedCodes] = useState({});
+  const [transferTargetId, setTransferTargetId] = useState("");
+  const [transferConfirm, setTransferConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const onActionRef = useRef(onAction);
@@ -152,6 +154,29 @@ export function FamilyInvitationPanel({ space, onAction, sessionUserId, onRefres
     }
   }
 
+  async function transferOwnership() {
+    if (!space.isDbSpace || space.role !== "OWNER" || !transferTargetId || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await readApiJson(
+        await fetch(`/api/family-spaces/${space.id}/ownership`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetUserId: transferTargetId }),
+        })
+      );
+      setTransferConfirm(false);
+      setTransferTargetId("");
+      await onRefresh?.();
+    } catch (error) {
+      onAction(() => { throw error; });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
   const invites = space.isDbSpace
     ? dbInvites.map((invite) => ({
         id: invite.id,
@@ -231,5 +256,36 @@ export function FamilyInvitationPanel({ space, onAction, sessionUserId, onRefres
         </div>
       </article>
     ))}
+    {space.isDbSpace && space.role === "OWNER" && memberships.some((m) => m.status === "active") && (
+      <section className="space-y-3 border-t pt-4">
+        <h3 className="text-nav font-semibold">{t("transferOwnership")}</h3>
+        <p className="text-caption text-muted-foreground">{t("transferOwnershipDesc")}</p>
+        <Select value={transferTargetId} onValueChange={(v) => { setTransferTargetId(v); setTransferConfirm(false); }}>
+          <SelectTrigger className="w-full"><SelectValue placeholder={t("recipient")} /></SelectTrigger>
+          <SelectContent>
+            {memberships.filter((m) => m.status === "active").map((member) => (
+              <SelectItem key={member.accountId} value={member.accountId}>
+                {member.name || member.accountId}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {transferTargetId && (
+          transferConfirm ? (
+            <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+              <p className="text-caption">{t("transferOwnershipConfirm")}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" disabled={saving} onClick={() => setTransferConfirm(false)}>{t("cancel")}</Button>
+                <Button size="sm" variant="destructive" disabled={saving} onClick={transferOwnership}>{t("transferOwnershipButton")}</Button>
+              </div>
+            </div>
+          ) : (
+            <Button size="sm" variant="outline" disabled={saving} onClick={() => setTransferConfirm(true)}>
+              {t("transferOwnershipButton")}
+            </Button>
+          )
+        )}
+      </section>
+    )}
   </section>;
 }

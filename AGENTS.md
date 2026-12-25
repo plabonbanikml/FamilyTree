@@ -1,7 +1,7 @@
 ﻿
 ## Stack and stage
 
-- Use Next.js App Router, JavaScript only, Tailwind CSS, and npm.
+- Use Next.js App Router, JavaScript with incremental TypeScript support (`tsconfig.json`: `allowJs: true`, `strict: true`), Tailwind CSS, and npm.
 - MySQL, Prisma, and Better Auth already support some API paths. Extend backend or database integration only when that work is assigned; inspect current contracts first.
 - Use fictional mock data for development previews. Keep secrets, private SQL dumps, and session data out of Git.
 
@@ -37,7 +37,7 @@
 
 ## Workflow
 
-- Inspect existing code before changing it. Avoid unrelated edits and preserve existing functionality.
+- Inspect existing code before changing it. Before modifying Family Tree, Family Management, or related APIs, read `docs/FAMILY_TREE.md` and `docs/BACKEND.md` so completed workflows and invariants are preserved. Avoid unrelated edits and preserve existing functionality.
 - Test each implemented feature; run `npm run lint` and `npm run build` before reporting completion.
 - In handoffs, report modified files and validation results.
 

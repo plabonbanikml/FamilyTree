@@ -1,0 +1,16 @@
+InsightFace & buffalo_l Model Licensing Notice
+==============================================
+
+1. Software / Inference Code (deepinsight/insightface)
+   License: MIT License
+   Permitted for academic and commercial use subject to MIT terms.
+
+2. Pretrained Model Weights (buffalo_l: det_10g.onnx, w600k_r50.onnx, etc.)
+   Source: https://github.com/deepinsight/insightface/releases/tag/model-zoo
+   License: Non-Commercial Research Purposes Only (InsightFace-Model-License)
+   Restrictions:
+     - Strictly limited to non-commercial, academic, and research use.
+     - Commercial deployment, SaaS products, or enterprise production pipelines
+       require a separate commercial model license from InsightFace AI Technology
+       Limited (contact@insightface.ai).
+     - Do not redistribute model weights in public repositories.

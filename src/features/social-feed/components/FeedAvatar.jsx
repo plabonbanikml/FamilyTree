@@ -1,11 +1,11 @@
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
 
-export function FeedAvatar({ person, className = "" }) {
+export function FeedAvatar({ person, className = "", sizes = "48px" }) {
   return (
-    <Avatar size="lg" className={className}>
-      <AvatarFallback className="bg-primary-soft font-semibold text-primary">
-        {person.initials}
-      </AvatarFallback>
-    </Avatar>
+    <MemberAvatar
+      person={person}
+      className={className}
+      sizes={sizes}
+    />
   );
 }

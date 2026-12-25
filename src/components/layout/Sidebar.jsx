@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { usePathname } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { APP_NAVIGATION_GROUPS, SETTINGS_NAVIGATION } from "@/config/navigation";
 import { Brand } from "@/components/shared/Brand";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAtte
   const pathname = usePathname();
   const t = useTranslations("AppNav");
   const shell = useTranslations("Shell");
+  const format = useFormatter();
 
   function navItem(item) {
     const Icon = item.icon;
@@ -42,7 +43,7 @@ export function Sidebar({ collapsed = false, onToggle, onNavigate, emergencyAtte
         {!collapsed && <span className="min-w-0 flex-1 text-left">{t(item.key)}</span>}
         {item.key === "messages" && unreadMessages > 0 && !collapsed && (
           <span className="flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.68rem] font-semibold text-primary-foreground">
-            {unreadMessages}
+            {format.number(unreadMessages)}
           </span>
         )}
         {item.key === "emergency" && emergencyAttention && <span aria-hidden="true" className="size-2 shrink-0 animate-pulse rounded-full bg-emergency" />}
