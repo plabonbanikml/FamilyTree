@@ -1,6 +1,7 @@
 import { getPrisma } from "@/lib/prisma";
 import { protectedJson, readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
+import { isActiveSpaceMember } from "@/lib/activeSpaces";
 
 export async function PATCH(request, context) {
   return protectedJson(async (userId) => {
@@ -22,13 +23,7 @@ export async function PATCH(request, context) {
     ) {
       throw new HttpError("notFound", 404);
     }
-    const membership = await db.membership.findUnique({
-      where: {
-        spaceId_userId: { spaceId: role.vault.spaceId, userId },
-      },
-      select: { status: true },
-    });
-    if (membership?.status !== "ACTIVE") {
+    if (!(await isActiveSpaceMember(db, role.vault.spaceId, userId))) {
       throw new HttpError("forbidden", 403);
     }
     await db.vaultRoleAssignment.update({
