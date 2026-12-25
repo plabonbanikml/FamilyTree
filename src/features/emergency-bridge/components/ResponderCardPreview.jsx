@@ -3,25 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
-  AlertTriangle,
-  BellRing,
-  CheckCircle2,
   Droplets,
-  HeartPulse,
   Loader2,
   MapPin,
-  MessageSquare,
-  Phone,
-  PhoneCall,
-  Pill,
   ShieldAlert,
   ShieldOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { LiveLocationMap } from "@/features/emergency-bridge/components/LiveLocationMap";
+import { ResponderMedicalSections } from "@/features/emergency-bridge/components/ResponderMedicalSections";
+import { ResponderDispatchPanel } from "@/features/emergency-bridge/components/ResponderDispatchPanel";
 
 export function ResponderCardPreview({
   card,
@@ -265,168 +258,18 @@ export function ResponderCardPreview({
           />
         </div>
 
-        {/* Consented Medical Info */}
-        <div className="grid gap-2.5">
-          {visibility.showAllergies !== false && (
-            <div className="rounded-xl border border-warning/35 bg-warning-soft p-3">
-              <p className="flex items-center gap-1.5 text-timestamp font-semibold uppercase text-warning">
-                <AlertTriangle aria-hidden="true" className="size-3.5" />
-                {t("fields.allergies")}
-              </p>
-              <p className="mt-1 text-caption font-medium text-foreground">
-                {card.allergies || t("responder.noneListed")}
-              </p>
-            </div>
-          )}
+        <ResponderMedicalSections
+          card={card}
+          visibility={visibility}
+          contacts={contacts}
+          showContacts={showContacts}
+        />
 
-          {visibility.showConditions !== false && (
-            <div className="rounded-xl border border-border bg-secondary-surface/60 p-3">
-              <p className="flex items-center gap-1.5 text-timestamp font-semibold uppercase text-primary">
-                <HeartPulse aria-hidden="true" className="size-3.5" />
-                {t("fields.conditions")}
-              </p>
-              <p className="mt-1 text-caption text-foreground">
-                {card.conditions || t("responder.noneListed")}
-              </p>
-            </div>
-          )}
-
-          {visibility.showMedications !== false && (
-            <div className="rounded-xl border border-border bg-secondary-surface/60 p-3">
-              <p className="flex items-center gap-1.5 text-timestamp font-semibold uppercase text-primary">
-                <Pill aria-hidden="true" className="size-3.5" />
-                {t("fields.medications")}
-              </p>
-              <p className="mt-1 text-caption text-foreground">
-                {card.medications || t("responder.noneListed")}
-              </p>
-            </div>
-          )}
-
-          {card.medicalNotes && (
-            <p className="rounded-xl bg-primary-soft/50 px-3 py-2 text-caption text-foreground">
-              {card.medicalNotes}
-            </p>
-          )}
-        </div>
-
-        {/* Emergency Contacts */}
-        {showContacts && contacts.length > 0 && (
-          <div className="space-y-2 border-t border-border pt-4">
-            <p className="text-caption font-semibold text-foreground">
-              {t("responder.contactsTitle")}
-            </p>
-            <div className="space-y-2">
-              {contacts.map((contact, idx) => (
-                <a
-                  key={contact.id || idx}
-                  href={`tel:${contact.phone}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5 transition hover:border-primary/40 hover:bg-primary-soft/25"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-caption font-semibold text-foreground">
-                      {contact.name}
-                    </p>
-                    <p className="truncate text-timestamp text-muted-foreground">
-                      {contact.relation} · {contact.phone}
-                    </p>
-                  </div>
-                  <Badge variant="secondary" className="shrink-0 gap-1">
-                    <Phone aria-hidden="true" className="size-3" />
-                    {t("responder.manualDial")}
-                  </Badge>
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Alert Dispatch */}
-        <div className="space-y-3 border-t border-border pt-4">
-          {dispatchResult ? (
-            <div className="space-y-2.5 rounded-xl border border-success/35 bg-success-soft p-3.5">
-              <p
-                role="status"
-                className="flex items-center gap-1.5 text-xs font-bold text-success"
-              >
-                <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-                {t("dispatch.inAppSummary", {
-                  count: format.number(dispatchResult.inAppRecipientsCount || 0),
-                })}
-              </p>
-
-              <p className="text-[0.72rem] text-muted-foreground">
-                {t("dispatch.noExternalCarrierNote")}
-              </p>
-
-              <div className="space-y-1.5">
-                {(dispatchResult.channels || []).map((ch, idx) => (
-                  <div
-                    key={`${ch.contactName}-${idx}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-2 text-[0.72rem]"
-                  >
-                    <span className="font-semibold text-foreground">
-                      {ch.contactName}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {ch.inAppStatus === "delivered" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 font-semibold text-primary">
-                          <BellRing aria-hidden="true" className="size-3" />
-                          {t("dispatch.inAppDelivered")}
-                        </span>
-                      )}
-                      {(ch.externalSms === "not_supported_self_hosted" ||
-                        ch.smsStatus === "not_supported_self_hosted") && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary-surface px-2 py-0.5 font-medium text-muted-foreground">
-                          <MessageSquare aria-hidden="true" className="size-3" />
-                          {t("dispatch.externalSmsDisabled")}
-                        </span>
-                      )}
-                      {(ch.externalPhoneCall === "manual_device_dialer_only" ||
-                        ch.callStatus === "manual_device_dialer_only") && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary-surface px-2 py-0.5 font-medium text-muted-foreground">
-                          <PhoneCall aria-hidden="true" className="size-3" />
-                          {t("dispatch.manualDialerOnly")}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => dispatchAlert(coords, locationNote)}
-                disabled={dispatching}
-                className="h-8 w-full rounded-lg bg-card text-xs"
-              >
-                {t("dispatch.resendUpdate")}
-              </Button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={dispatching}
-              className="w-full gap-1.5 rounded-xl"
-              onClick={() => dispatchAlert(coords, locationNote)}
-            >
-              {dispatching ? (
-                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-              ) : (
-                <BellRing aria-hidden="true" className="size-4" />
-              )}
-              {dispatching
-                ? t("dispatch.sending")
-                : t("dispatch.triggerButton")}
-            </Button>
-          )}
-          <p className="text-center text-timestamp text-muted-foreground">
-            {t("responder.privacyFooter")}
-          </p>
-        </div>
+        <ResponderDispatchPanel
+          dispatchResult={dispatchResult}
+          dispatching={dispatching}
+          onDispatch={() => dispatchAlert(coords, locationNote)}
+        />
       </div>
     </article>
   );
