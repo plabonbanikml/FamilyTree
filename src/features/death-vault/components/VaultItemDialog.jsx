@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { todayIso } from "@/lib/dateUtils";
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_ITEM,
@@ -60,7 +61,7 @@ export function VaultItemDialog({
     editingItem?.rule || initialTemplate?.rule || "verified"
   );
   const [releaseDate, setReleaseDate] = useState(
-    editingItem?.releaseDate || new Date().toISOString().slice(0, 10)
+    editingItem?.releaseDate || todayIso()
   );
   const [attachments, setAttachments] = useState(() =>
     normalizeAttachments(editingItem)
@@ -147,7 +148,7 @@ export function VaultItemDialog({
       setStep("content");
       return;
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     const nextBeneficiaries = rule === "never" ? [] : beneficiaries;
 
     onSave({
