@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ArrowLeft, ScanFace, ShieldAlert } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { fetchPublicBridgeCard } from "@/features/emergency-bridge/client";
 import { ResponderCardPreview } from "@/features/emergency-bridge/components/ResponderCardPreview";
 
 export function PublicBridgeClient({ token }) {
@@ -13,28 +14,18 @@ export function PublicBridgeClient({ token }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let alive = true;
-    fetch(`/api/emergency-bridge/public/${encodeURIComponent(token)}`, {
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        if (!alive) return;
-        if (!res.ok) {
-          setCard(null);
-        } else {
-          const data = await res.json();
-          setCard(data?.id ? data : null);
-        }
+    const controller = new AbortController();
+    fetchPublicBridgeCard(token, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setCard(data);
       })
       .catch(() => {
-        if (alive) setCard(null);
+        if (!controller.signal.aborted) setCard(null);
       })
       .finally(() => {
-        if (alive) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => {
-      alive = false;
-    };
+    return () => controller.abort();
   }, [token]);
 
   return (
