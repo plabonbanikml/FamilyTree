@@ -8,13 +8,12 @@ import {
   ChevronRight,
   Heart,
   MessageCircle,
-  MoreHorizontal,
-  PartyPopper,
+  Pencil,
+  Repeat2,
   Share2,
-  Sparkles,
-  X,
+  Trash2,
 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   AlertDialog,
@@ -32,21 +31,12 @@ import { FeedAvatar } from "@/features/social-feed/components/FeedAvatar";
 import { Comments } from "@/features/social-feed/components/Comments";
 import { ShareDialog } from "@/features/social-feed/components/ShareDialog";
 import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
-import {
-  AUTHOR_METADATA,
-  POST_PHOTO_OVERRIDES,
-} from "@/features/social-feed/data/verifiedCircle";
-
-const REACTIONS = [
-  { key: "love", icon: Heart, activeClass: "text-rose-600 bg-rose-500/12" },
-  { key: "celebrate", icon: PartyPopper, activeClass: "text-amber-700 bg-amber-500/15" },
-  { key: "bless", icon: Sparkles, activeClass: "text-primary bg-primary-soft" },
-];
 
 export function PostCard({
   post,
   currentUser,
-  shareCount,
+  shareCount = 0,
+  onToggleLike,
   onEdit,
   onDelete,
   onCommentAdd,
@@ -61,31 +51,28 @@ export function PostCard({
   const [showComments, setShowComments] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [viewerIndex, setViewerIndex] = useState(null);
-  const [reaction, setReaction] = useState(null);
 
-  const ownPost = post.author.id === currentUser.id;
+  const ownPost = post.author?.id === currentUser?.id;
   const timestamp = new Date(post.createdAt);
-  const authorMeta = AUTHOR_METADATA[post.author.id];
 
-  const rawImages = post.images?.length
+  const images = post.images?.length
     ? post.images
     : post.image
       ? [post.image]
       : [];
-  const overridePhoto = POST_PHOTO_OVERRIDES[post.id];
-  const images =
-    overridePhoto && rawImages.length === 1 && rawImages[0].src.startsWith("data:image/svg")
-      ? [{ ...rawImages[0], src: overridePhoto }]
-      : rawImages;
 
-  const originalImages = post.original?.images?.length
-    ? post.original.images
-    : post.original?.image
-      ? [post.original.image]
-      : [];
+  const hasOriginal = post.kind === "share" && Boolean(post.original);
+  const originalImages = hasOriginal
+    ? post.original.images?.length
+      ? post.original.images
+      : post.original.image
+        ? [post.original.image]
+        : []
+    : [];
+
   const visibleText = post.content || "";
-  const baseReactions = post.id === "post-2" ? 7 : post.id === "post-1" ? 4 : 0;
-  const reactionTotal = baseReactions + (reaction ? 1 : 0);
+  const liked = Boolean(post.likedByMe);
+  const reactionTotal = Number(post.likeCount || 0);
 
   function save(event) {
     event.preventDefault();
@@ -104,7 +91,7 @@ export function PostCard({
           : "grid-cols-3";
     return (
       <div
-        className={`grid ${columns} gap-1.5 overflow-hidden rounded-xl bg-muted ${
+        className={`grid ${columns} gap-1.5 overflow-hidden rounded-xl bg-secondary-surface ${
           list.length > 1 ? "grid-rows-2" : ""
         }`}
       >
@@ -122,15 +109,13 @@ export function PostCard({
               src={image.src}
               alt={image.name || t("postImage")}
               fill
-              unoptimized={
-                image.src.startsWith("data:") || image.src.startsWith("blob:")
-              }
+              unoptimized
               sizes="(max-width: 768px) 100vw, 680px"
               className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
             />
             {index === 4 && list.length > 5 && (
               <span className="absolute inset-0 flex items-center justify-center bg-foreground/60 text-section font-semibold text-background">
-                +{list.length - 5}
+                +{format.number(list.length - 5)}
               </span>
             )}
           </button>
@@ -142,26 +127,20 @@ export function PostCard({
   return (
     <article className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xs">
       <header className="flex min-w-0 items-center gap-3 p-4 sm:p-5">
-        {authorMeta?.avatar ? (
-          <div className="relative size-11 shrink-0 overflow-hidden rounded-full border border-border">
-            <Image
-              src={authorMeta.avatar}
-              alt={post.author.name}
-              fill
-              sizes="44px"
-              className="object-cover"
-            />
-          </div>
-        ) : (
-          <FeedAvatar person={post.author} className="size-11" />
-        )}
+        <FeedAvatar person={post.author} className="size-11" sizes="44px" />
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <p className="truncate font-semibold" lang="en">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="truncate font-semibold text-foreground">
               {post.author.name}
             </p>
-            <VerifiedBadge tier={post.author.badge || authorMeta?.badge} />
+            <VerifiedBadge tier={post.author.badge} />
+            {post.kind === "share" && !hasOriginal && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[0.68rem] font-medium text-primary">
+                <Repeat2 aria-hidden="true" className="size-3" />
+                {t("sharedToProfile")}
+              </span>
+            )}
           </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-timestamp text-muted-foreground">
             <time dateTime={post.createdAt}>
@@ -169,7 +148,6 @@ export function PostCard({
               {format.dateTime(timestamp, "time")}
             </time>
             {post.updatedAt && <span>· {t("edited")}</span>}
-            {post.kind === "share" && <span>· {t("sharedToProfile")}</span>}
             <span>
               ·{" "}
               {post.scope === "verifiedCircle"
@@ -180,11 +158,12 @@ export function PostCard({
         </div>
 
         {ownPost && (
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <Button
               type="button"
               size="icon"
               variant="ghost"
+              className="size-8 rounded-lg"
               aria-label={t("editPost")}
               title={t("editPost")}
               onClick={() => {
@@ -192,7 +171,7 @@ export function PostCard({
                 setEditing(true);
               }}
             >
-              <MoreHorizontal aria-hidden="true" className="size-5" />
+              <Pencil aria-hidden="true" className="size-4 text-muted-foreground" />
             </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -200,10 +179,11 @@ export function PostCard({
                   type="button"
                   size="icon"
                   variant="ghost"
+                  className="size-8 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
                   aria-label={t("delete")}
                   title={t("delete")}
                 >
-                  <X aria-hidden="true" className="size-4" />
+                  <Trash2 aria-hidden="true" className="size-4" />
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
@@ -216,7 +196,7 @@ export function PostCard({
                 <AlertDialogFooter>
                   <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
                   <AlertDialogAction
-                    className={buttonVariants({ variant: "destructive" })}
+                    variant="destructive"
                     onClick={() => onDelete(post.id)}
                   >
                     {t("delete")}
@@ -243,12 +223,14 @@ export function PostCard({
             <div className="flex gap-2">
               <Button
                 type="submit"
+                size="sm"
                 disabled={!draft.trim() && !images.length && post.kind !== "share"}
               >
                 {t("save")}
               </Button>
               <Button
                 type="button"
+                size="sm"
                 variant="outline"
                 onClick={() => setEditing(false)}
               >
@@ -260,7 +242,7 @@ export function PostCard({
           visibleText && (
             <div>
               <p
-                className={`whitespace-pre-wrap break-words text-body leading-relaxed ${
+                className={`whitespace-pre-wrap break-words text-body leading-relaxed text-foreground ${
                   !expanded ? "line-clamp-6" : ""
                 }`}
                 lang={post.language}
@@ -284,15 +266,15 @@ export function PostCard({
 
         {photoGrid(images, post.id)}
 
-        {post.kind === "share" && (
-          <div className="space-y-3 rounded-xl border bg-muted/40 p-3 sm:p-4">
+        {hasOriginal && (
+          <div className="space-y-3 rounded-xl border border-border bg-secondary-surface/60 p-3 sm:p-4">
             <p className="text-caption font-medium text-muted-foreground">
               {t("originalPost")}
             </p>
             <div className="flex items-center gap-2">
-              <FeedAvatar person={post.original.author} className="size-8" />
+              <FeedAvatar person={post.original.author} className="size-8" sizes="32px" />
               <div>
-                <p className="text-nav font-semibold" lang="en">
+                <p className="text-nav font-semibold text-foreground">
                   {post.original.author.name}
                 </p>
                 <time
@@ -305,7 +287,7 @@ export function PostCard({
             </div>
             {post.original.content && (
               <p
-                className="whitespace-pre-wrap break-words text-body"
+                className="whitespace-pre-wrap break-words text-body text-foreground"
                 lang={post.original.language}
               >
                 {post.original.content}
@@ -319,59 +301,62 @@ export function PostCard({
       {/* Counts row */}
       <div className="mx-4 flex items-center justify-between border-y border-border/75 py-2 text-caption text-muted-foreground sm:mx-5">
         <span className="inline-flex items-center gap-1.5">
-          <Heart aria-hidden="true" className="size-3.5 fill-rose-500 text-rose-500" />
+          <Heart
+            aria-hidden="true"
+            className={`size-3.5 ${
+              liked ? "fill-rose-500 text-rose-500" : "text-muted-foreground"
+            }`}
+          />
           {format.number(reactionTotal)}
         </span>
         <div className="flex items-center gap-3">
-          <span>
-            <MessageCircle aria-hidden="true" className="mr-1 inline size-3.5" />
+          <button
+            type="button"
+            onClick={() => setShowComments((v) => !v)}
+            className="inline-flex items-center gap-1 hover:text-foreground"
+          >
+            <MessageCircle aria-hidden="true" className="size-3.5" />
             {t("commentCount", { count: post.comments.length })}
-          </span>
-          <span>
-            <Share2 aria-hidden="true" className="mr-1 inline size-3.5" />
+          </button>
+          <span className="inline-flex items-center gap-1">
+            <Share2 aria-hidden="true" className="size-3.5" />
             {t("shareCount", { count: shareCount })}
           </span>
         </div>
       </div>
 
-      {/* Reactions + Comment + Share Action Row */}
-      <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 sm:px-5">
-        <div className="flex items-center gap-1">
-          {REACTIONS.map(({ key, icon: Icon, activeClass }) => {
-            const selected = reaction === key;
-            return (
-              <Button
-                key={key}
-                type="button"
-                size="sm"
-                variant="ghost"
-                aria-label={t(`reactions.${key}`)}
-                aria-pressed={selected}
-                onClick={() => setReaction(selected ? null : key)}
-                className={`h-9 rounded-lg px-2.5 text-caption ${
-                  selected ? activeClass : "text-muted-foreground"
-                }`}
-              >
-                <Icon
-                  aria-hidden="true"
-                  className={`size-4 ${selected && key === "love" ? "fill-current" : ""}`}
-                />
-                <span className="hidden sm:inline">{t(`reactions.${key}`)}</span>
-              </Button>
-            );
-          })}
-        </div>
+      {/* Action row — keeps Love, Comment, and Share neatly aligned on 390px mobile */}
+      <div className="flex items-center justify-between gap-1 px-3 py-1.5 sm:px-5 sm:py-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={t("reactions.love")}
+          aria-pressed={liked}
+          onClick={() => onToggleLike?.(post.id)}
+          className={`h-9 flex-1 rounded-lg px-2 text-caption whitespace-nowrap sm:flex-none sm:px-3 ${
+            liked
+              ? "bg-rose-500/12 text-rose-600 dark:text-rose-400"
+              : "text-muted-foreground"
+          }`}
+        >
+          <Heart
+            aria-hidden="true"
+            className={`size-4 ${liked ? "fill-current" : ""}`}
+          />
+          <span>{t("reactions.love")}</span>
+        </Button>
 
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="ml-auto h-9 shrink-0 rounded-lg whitespace-nowrap"
+          className="h-9 flex-1 rounded-lg px-2 text-caption text-muted-foreground whitespace-nowrap sm:ml-auto sm:flex-none sm:px-3"
           aria-expanded={showComments}
           onClick={() => setShowComments(!showComments)}
         >
           <MessageCircle aria-hidden="true" className="size-4" />
-          {t("comment")}
+          <span>{t("comment")}</span>
         </Button>
 
         <ShareDialog post={post} onShare={onShare} />
