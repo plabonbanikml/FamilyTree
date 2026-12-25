@@ -14,6 +14,9 @@ export {
   approveManualRelease,
   listBeneficiaryVaults,
   closeVaultMemberAccess,
+  respondToBeneficiaryAssignment,
+  verifyBeneficiaryAccessKey,
+  updateBeneficiaryTriage,
 } from "./server/vault";
 
 export {
@@ -28,6 +31,7 @@ export {
   addVaultItemAttachment,
   deleteVaultItemAttachment,
   getAuthorizedVaultAttachmentFile,
+  getAuthorizedVaultEvidenceFile,
   resolveSafeVaultFilePath,
   removePrivateVaultFile,
   queuePrivateVaultFiles,
