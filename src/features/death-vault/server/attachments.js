@@ -1,9 +1,10 @@
 import "server-only";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
+import { isActiveSpaceMember } from "@/lib/activeSpaces";
 import { processMediaCleanupFile, queueMediaCleanup, queueMediaCleanupFiles } from "@/lib/mediaCleanupQueue";
 import {
   MAX_VAULT_FILE_BYTES,
@@ -145,4 +146,59 @@ export async function deleteVaultItemAttachment(userId, attachmentId) {
   await db.vaultAttachment.delete({ where: { id: attachmentId } });
   await removePrivateVaultFile(attachment.storageKey);
   return { deleted: true };
+}
+
+export async function getAuthorizedVaultAttachmentFile(userId, attachmentId) {
+  const db = getPrisma();
+  const attachment = await db.vaultAttachment.findUnique({
+    where: { id: attachmentId },
+    include: {
+      item: {
+        include: {
+          recipients: true,
+          vault: { include: { releaseCase: true, roles: true } },
+        },
+      },
+    },
+  });
+  if (!attachment) throw new HttpError("notFound", 404);
+
+  const { item } = attachment;
+  const { vault } = item;
+  const isOwner = vault.ownerUserId === userId;
+  let allowed = isOwner;
+
+  if (!allowed) {
+    const role = vault.roles.find(
+      (r) =>
+        r.userId === userId &&
+        r.role === "BENEFICIARY" &&
+        r.acceptanceStatus === "ACCEPTED"
+    );
+    const active = await isActiveSpaceMember(db, vault.spaceId, userId);
+    const isRecipient = item.recipients.some(
+      (r) => r.beneficiaryUserId === userId
+    );
+    const keyOk = !vault.requireAccessKey || Boolean(role?.accessKeyVerifiedAt);
+    const status = vault.releaseCase?.status || "ACTIVE";
+    const isReleased = status === "RELEASED" && !vault.releaseCase?.disputedAt;
+    const ruleOk =
+      Boolean(item.manualReleasedAt) ||
+      (isReleased &&
+        item.releaseRule !== "NEVER" &&
+        (item.releaseRule !== "DATE" ||
+          Boolean(item.releaseDate && new Date() >= item.releaseDate)) &&
+        (item.releaseRule !== "MANUAL" || Boolean(item.manualReleasedAt)));
+    allowed = Boolean(role && active && isRecipient && keyOk && ruleOk);
+  }
+
+  if (!allowed) throw new HttpError("forbidden", 403);
+
+  try {
+    const bytes = await readFile(resolveSafeVaultFilePath(attachment.storageKey));
+    const safeName = attachment.originalName.replace(/["\r\n]/g, "_");
+    return { bytes, mimeType: attachment.mimeType, safeName };
+  } catch {
+    throw new HttpError("notFound", 404);
+  }
 }
