@@ -1,4 +1,5 @@
 import "server-only";
+import { toIsoDate } from "@/lib/dateUtils";
 import { decryptVaultNote } from "@/lib/vaultCrypto";
 
 export function serializeItem(item, { includeNote = true } = {}) {
@@ -16,7 +17,7 @@ export function serializeItem(item, { includeNote = true } = {}) {
         })
       : null,
     releaseRule: item.releaseRule,
-    releaseDate: item.releaseDate ? item.releaseDate.toISOString().slice(0, 10) : null,
+    releaseDate: toIsoDate(item.releaseDate),
     manualReleasedAt: item.manualReleasedAt ? item.manualReleasedAt.toISOString() : null,
     beneficiaries: (item.recipients || []).map((r) => r.beneficiaryUserId),
     attachments: (item.attachments || []).map((a) => ({
