@@ -1,8 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { toast } from "sonner";
 import {
   AlertCircle,
   AlertTriangle,
@@ -18,14 +16,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useFamilySpaceMembers } from "@/features/family-management/client";
 import { EmergencyCard } from "@/features/emergency/components/EmergencyCard";
 import { EmergencyFormDialog } from "@/features/emergency/components/EmergencyFormDialog";
 import { EmergencyWorkspace } from "@/features/emergency/components/EmergencyWorkspace";
-import { useEmergency } from "@/features/emergency/context/EmergencyContext";
-import { canViewEmergency } from "@/features/emergency/utils/emergency";
-
-const PRIORITY_ORDER = { critical: 0, urgent: 1, high: 2, normal: 3 };
+import { useEmergencyFeed } from "@/features/emergency/hooks/useEmergencyFeed";
 
 const QUICK_CATEGORY_PILLS = [
   { key: "all", icon: ListFilter, color: "text-primary" },
@@ -40,117 +34,27 @@ const QUICK_CATEGORY_PILLS = [
 export function EmergencyFeedPage() {
   const t = useTranslations("EmergencyFeed");
   const format = useFormatter();
-  const { emergencies, currentUserId, loading, error, refresh } = useEmergency();
-  const { spaces, sessionUserName, getMembersForSpace } =
-    useFamilySpaceMembers();
-
-  const [selectedId, setSelectedId] = useState(null);
-  const [view, setView] = useState("active");
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
-
-  const familyMembers = useMemo(() => {
-    const map = new Map();
-    for (const sp of spaces) {
-      for (const m of getMembersForSpace(sp.id)) {
-        if (!map.has(m.id)) map.set(m.id, m);
-      }
-    }
-    return Array.from(map.values());
-  }, [spaces, getMembersForSpace]);
-
-  const selected = emergencies.find((item) => item.id === selectedId);
-  const visible = emergencies.filter((item) =>
-    canViewEmergency(item, currentUserId)
-  );
-  const active = visible
-    .filter((item) => item.lifecycle === "active")
-    .sort(
-      (a, b) =>
-        (PRIORITY_ORDER[a.priority] ?? 3) - (PRIORITY_ORDER[b.priority] ?? 3) ||
-        new Date(b.updatedAt) - new Date(a.updatedAt)
-    );
-  const responsibilities = visible.filter(
-    (item) =>
-      item.lifecycle === "active" &&
-      ((item.slots || []).some((slot) =>
-        (slot.volunteers || []).some((v) => v.userId === currentUserId)
-      ) ||
-        (item.tasks || []).some((task) => task.volunteerId === currentUserId))
-  );
-  const history = visible.filter((item) => item.lifecycle !== "active");
-
-  const shown = useMemo(
-    () =>
-      (view === "history"
-        ? history
-        : view === "responsibilities"
-          ? responsibilities
-          : active
-      ).filter(
-        (item) =>
-          (category === "all" || item.category === category) &&
-          (!query.trim() ||
-            [item.title, item.description, item.location]
-              .filter(Boolean)
-              .some((value) =>
-                value
-                  .toLocaleLowerCase()
-                  .includes(query.trim().toLocaleLowerCase())
-              ))
-      ),
-    [view, history, responsibilities, active, category, query]
-  );
-
-  const myDuties = responsibilities
-    .flatMap((item) => [
-      ...(item.slots || [])
-        .filter(
-          (slot) =>
-            slot.status !== "cancelled" &&
-            (slot.volunteers || []).some((v) => v.userId === currentUserId)
-        )
-        .map((slot) => ({
-          id: slot.id,
-          emergencyId: item.id,
-          title: slot.title,
-          when: slot.start,
-          kind: "slot",
-        })),
-      ...(item.tasks || [])
-        .filter(
-          (task) => task.volunteerId === currentUserId && task.status !== "done"
-        )
-        .map((task) => ({
-          id: task.id,
-          emergencyId: item.id,
-          title: task.title,
-          when: item.updatedAt,
-          kind: "task",
-        })),
-    ])
-    .sort((a, b) => new Date(a.when) - new Date(b.when));
-
-  async function patchCard(alertId, payload, successKey = null) {
-    try {
-      const res = await fetch(
-        `/api/emergencies/${encodeURIComponent(alertId)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        }
-      );
-      if (!res.ok) {
-        toast.error(t("actionError"));
-        return;
-      }
-      await refresh();
-      if (successKey) toast.success(t(successKey));
-    } catch {
-      toast.error(t("actionError"));
-    }
-  }
+  const {
+    emergencies,
+    currentUserId,
+    loading,
+    error,
+    refresh,
+    sessionUserName,
+    familyMembers,
+    selected,
+    setSelectedId,
+    view,
+    setView,
+    query,
+    setQuery,
+    category,
+    setCategory,
+    history,
+    shown,
+    myDuties,
+    patchCard,
+  } = useEmergencyFeed();
 
   if (selected) {
     return (
