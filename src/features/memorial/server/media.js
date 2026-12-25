@@ -1,9 +1,10 @@
 import "server-only";
 import { randomUUID, createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { HttpError } from "@/lib/httpError";
 import { getPrisma } from "@/lib/prisma";
+import { assertMemorialAudience } from "@/features/memorial/server/memorialPolicy";
 import { processMediaCleanupFile, queueMediaCleanup, queueMediaCleanupFiles } from "@/lib/mediaCleanupQueue";
 
 export const MEMORIAL_MEDIA_STORAGE_DIR = resolve(
@@ -57,4 +58,50 @@ export async function queueMemorialMediaFiles(storageKeys = []) {
 
 export async function cleanupMemorialMediaFiles(storageKeys = []) {
   await Promise.all([...new Set(storageKeys.filter(Boolean))].map(removeMemorialMedia));
+}
+
+export function resolveSafeMemorialMediaPath(storageKey) {
+  if (!storageKey || storageKey.includes("..") || storageKey.includes("/") || storageKey.includes("\\")) {
+    throw new HttpError("notFound", 404);
+  }
+  return join(MEMORIAL_MEDIA_STORAGE_DIR, storageKey);
+}
+
+export async function getAuthorizedMemorialMediaFile(
+  viewerUserId,
+  mediaId,
+  inviteToken = null
+) {
+  const db = getPrisma();
+  const media = await db.memorialMedia.findUnique({
+    where: { id: mediaId },
+    include: {
+      entry: {
+        include: {
+          profile: {
+            include: {
+              passingReport: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!media) throw new HttpError("notFound", 404);
+
+  const profile = media.entry.profile;
+  const isOwner = Boolean(viewerUserId && viewerUserId === profile.ownerUserId);
+  if (!isOwner) {
+    if (profile.stage !== "PUBLISHED" || !profile.publishMemorial) {
+      throw new HttpError("forbidden", 403);
+    }
+    await assertMemorialAudience(db, profile, viewerUserId, inviteToken);
+  }
+
+  try {
+    const bytes = await readFile(resolveSafeMemorialMediaPath(media.storageKey));
+    return { bytes, mimeType: media.mimeType };
+  } catch {
+    throw new HttpError("notFound", 404);
+  }
 }
