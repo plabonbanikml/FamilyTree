@@ -36,6 +36,7 @@ export function FamilyAccessPanel({
   const [leaveConfirm, setLeaveConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dbMemberships, setDbMemberships] = useState([]);
+  const [incomingInvites, setIncomingInvites] = useState([]);
   const savingRef = useRef(false);
   const onActionRef = useRef(onAction);
   const membershipsLoadRef = useRef(0);
@@ -47,15 +48,21 @@ export function FamilyAccessPanel({
   useEffect(() => {
     if (!isDbMode) {
       setDbMemberships([]);
+      setIncomingInvites([]);
       return undefined;
     }
     const controller = new AbortController();
     const request = ++membershipsLoadRef.current;
-    fetch("/api/family-memberships", { cache: "no-store", signal: controller.signal })
-      .then(readApiJson)
-      .then((list) => {
+    Promise.all([
+      fetch("/api/family-memberships", { cache: "no-store", signal: controller.signal }).then(readApiJson),
+      fetch("/api/family-invitations", { cache: "no-store", signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : []))
+        .catch(() => []),
+    ])
+      .then(([list, invites]) => {
         if (controller.signal.aborted || request !== membershipsLoadRef.current) return;
         if (Array.isArray(list)) setDbMemberships(list);
+        if (Array.isArray(invites)) setIncomingInvites(invites);
       })
       .catch((error) => {
         if (!controller.signal.aborted && request === membershipsLoadRef.current) {
@@ -68,8 +75,16 @@ export function FamilyAccessPanel({
   async function reloadMemberships() {
     if (!isDbMode) return;
     const request = ++membershipsLoadRef.current;
-    const list = await readApiJson(await fetch("/api/family-memberships", { cache: "no-store" }));
-    if (request === membershipsLoadRef.current && Array.isArray(list)) setDbMemberships(list);
+    const [list, invites] = await Promise.all([
+      fetch("/api/family-memberships", { cache: "no-store" }).then(readApiJson),
+      fetch("/api/family-invitations", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : []))
+        .catch(() => []),
+    ]);
+    if (request === membershipsLoadRef.current) {
+      if (Array.isArray(list)) setDbMemberships(list);
+      if (Array.isArray(invites)) setIncomingInvites(invites);
+    }
   }
 
   async function runDbAction(action) {
@@ -229,6 +244,27 @@ export function FamilyAccessPanel({
             </details>
           )}
         </details>
+        {isDbMode && incomingInvites.length > 0 && (
+          <section className="space-y-3" aria-label={t("incomingInvitations")}>
+            <h3 className="font-semibold">{t("incomingInvitations")}</h3>
+            <p className="text-caption text-muted-foreground">{t("incomingInvitationsNote")}</p>
+            {incomingInvites.map((invite) => (
+              <div key={invite.id} className="space-y-1 rounded-lg border p-3">
+                <p className="text-nav font-medium">
+                  <span lang={invite.space?.lang || "en"}>{invite.space?.name || t("unknown")}</span>
+                </p>
+                <p className="text-caption text-muted-foreground">
+                  {t("expires", {
+                    date: format.dateTime(new Date(invite.expiresAt), {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }),
+                  })}
+                </p>
+              </div>
+            ))}
+          </section>
+        )}
         {requests.length > 0 && (
           <section className="space-y-3" aria-label={t("requests")}>
             <h3 className="font-semibold">{t("requests")}</h3>
