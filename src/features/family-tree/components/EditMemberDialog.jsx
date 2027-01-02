@@ -9,14 +9,17 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-export function EditMemberDialog({ member, onSave, onClose }) {
+export function EditMemberDialog({ member, onSave, onClose, canRestrict = false }) {
   const t = useTranslations("FamilyWorkspace");
   const tree = useTranslations("FamilyTree");
   const [name, setName] = useState(member?.name || "");
   const [gender, setGender] = useState(member?.gender || "unspecified");
   const [genderTouched, setGenderTouched] = useState(false);
+  const [visibility, setVisibility] = useState(
+    member?.visibility === "RESTRICTED" ? "RESTRICTED" : "FAMILY"
+  );
   const [birthYear, setBirthYear] = useState(member?.birthYear ? String(member.birthYear) : "");
-  const [isDeceased, setIsDeceased] = useState(Boolean(member?.deathYear));
+  const [isDeceased, setIsDeceased] = useState(Boolean(member?.isDeceased || member?.deathYear));
   const [deathYear, setDeathYear] = useState(member?.deathYear ? String(member.deathYear) : "");
   const [biography, setBiography] = useState(member?.biography || "");
   const [saving, setSaving] = useState(false);
@@ -28,8 +31,10 @@ export function EditMemberDialog({ member, onSave, onClose }) {
     const details = {
       ...(genderTouched ? { gender: gender === "male" || gender === "female" ? gender : null } : {}),
       birthYear: birthYear ? Number(birthYear) : undefined,
-      deathYear: isDeceased && deathYear ? Number(deathYear) : undefined,
+      isDeceased,
+      deathYear: isDeceased ? (deathYear ? Number(deathYear) : null) : null,
       biography: biography.trim() || undefined,
+      ...(canRestrict ? { visibility } : {}),
     };
     setSaving(true);
     try {
@@ -72,7 +77,7 @@ export function EditMemberDialog({ member, onSave, onClose }) {
                     className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
                       gender === opt
                         ? "bg-primary text-primary-foreground shadow-2xs"
-                        : "text-muted-foreground hover:bg-white/70 hover:text-foreground"
+                        : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
                     }`}
                   >
                     {tree(`genderOptions.${opt}`)}
@@ -129,6 +134,36 @@ export function EditMemberDialog({ member, onSave, onClose }) {
                 className="rounded-xl text-xs"
               />
             </div>
+
+            {canRestrict && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">{t("visibilityLabel")}</Label>
+                <div
+                  role="group"
+                  aria-label={t("visibilityLabel")}
+                  className="grid grid-cols-2 gap-1.5 rounded-xl bg-secondary-surface/70 p-1"
+                >
+                  {[
+                    { key: "FAMILY", label: t("visibilityFamily") },
+                    { key: "RESTRICTED", label: t("visibilityRestricted") },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      aria-pressed={visibility === opt.key}
+                      onClick={() => setVisibility(opt.key)}
+                      className={`min-h-8 rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
+                        visibility === opt.key
+                          ? "bg-primary text-primary-foreground shadow-2xs"
+                          : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 border-t border-border/70 pt-3">
               <Button type="button" variant="outline" className="rounded-xl" disabled={saving} onClick={onClose}>
