@@ -7,6 +7,14 @@ import { EVENT_INCLUDE, serializeEvent } from "@/features/events/server/serializ
 import { canViewEvent, isEventManager } from "@/features/events/domain/visibility";
 import { validateCoOrganizers } from "@/features/events/server/coOrganizers";
 
+const MAX_POLL_VOTE_RETRIES = 6;
+
+function isSerializableRetryError(error) {
+  if (error?.code === "P2034") return true;
+  const driverCode = Number(error?.meta?.driverAdapterError?.cause?.errno ?? error?.meta?.code);
+  return driverCode === 1213 || driverCode === 1205;
+}
+
 async function getLinkedGuestPersonIds(db, event, userId) {
   const personIds = event.guests.map((guest) => guest.personId).filter(Boolean);
   if (!personIds.length) return new Set();
@@ -160,37 +168,48 @@ export async function updateEvent(userId, eventId, request) {
       where: { id: commentId, eventId, authorId: userId },
     });
   } else if (body.action === "votePoll") {
-    await db.$transaction(async (tx) => {
-      const poll = await tx.eventPoll.findFirst({
-        where: { id: String(body.pollId || ""), eventId },
-      });
-      if (!poll || poll.closed) throw new HttpError("invalidTransition", 409);
-      const voterIds = Array.isArray(poll.voterIdsJson)
-        ? [...poll.voterIdsJson]
-        : [];
-      if (!voterIds.includes(userId)) {
-        const options = (Array.isArray(poll.optionsJson) ? poll.optionsJson : []).map(
-          (opt) =>
-            opt.id === body.optionId
-              ? {
-                  ...opt,
-                  votes: [
-                    ...((opt.votes || []).filter((id) => id !== userId)),
-                    userId,
-                  ],
-                }
-              : {
-                  ...opt,
-                  votes: (opt.votes || []).filter((id) => id !== userId),
-                }
-        );
-        voterIds.push(userId);
-        await tx.eventPoll.update({
-          where: { id: poll.id },
-          data: { optionsJson: options, voterIdsJson: voterIds },
-        });
+    for (let attempt = 1; attempt <= MAX_POLL_VOTE_RETRIES; attempt++) {
+      try {
+        await db.$transaction(async (tx) => {
+          const poll = await tx.eventPoll.findFirst({
+            where: { id: String(body.pollId || ""), eventId },
+          });
+          if (!poll || poll.closed) throw new HttpError("invalidTransition", 409);
+          const voterIds = Array.isArray(poll.voterIdsJson)
+            ? [...poll.voterIdsJson]
+            : [];
+          if (!voterIds.includes(userId)) {
+            const options = (Array.isArray(poll.optionsJson) ? poll.optionsJson : []).map(
+              (opt) =>
+                opt.id === body.optionId
+                  ? {
+                      ...opt,
+                      votes: [
+                        ...((opt.votes || []).filter((id) => id !== userId)),
+                        userId,
+                      ],
+                    }
+                  : {
+                      ...opt,
+                      votes: (opt.votes || []).filter((id) => id !== userId),
+                    }
+            );
+            voterIds.push(userId);
+            await tx.eventPoll.update({
+              where: { id: poll.id },
+              data: { optionsJson: options, voterIdsJson: voterIds },
+            });
+          }
+        }, { isolationLevel: "Serializable" });
+        break;
+      } catch (error) {
+        if (!isSerializableRetryError(error) || attempt === MAX_POLL_VOTE_RETRIES) {
+          throw error;
+        }
+        const delayMs = 20 + Math.floor(Math.random() * 40) * attempt;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
-    }, { isolationLevel: "Serializable" });
+    }
   } else if (body.action === "closePoll") {
     const pollId = String(body.pollId || "").trim();
     if (!pollId) throw new HttpError("invalidInput", 400);
