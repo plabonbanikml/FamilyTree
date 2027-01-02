@@ -20,9 +20,6 @@ import {
 
 export {
   isActiveSpaceMember,
-  REPORT_EXPIRY_DAYS,
-  REPORT_COOLDOWN_DAYS,
-  countActiveAcceptedVerifiers,
   syncVaultProtocolState,
 };
 
