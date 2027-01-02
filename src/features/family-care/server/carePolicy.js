@@ -1,6 +1,7 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
 import {
   buildCarePrescriptionReadWhere,
   buildCareTaskReadWhere,
@@ -11,12 +12,33 @@ import {
   hasCareGrant,
 } from "@/features/family-care/utils/care";
 
-export function serializeTask(task) {
+const AVATAR_USER_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: { select: { visibleToFamily: true } },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
+
+export function serializeTask(task, avatarLookup = null) {
+  const viewerId = avatarLookup?.viewerId || null;
+  const assignedToAvatar = resolveVisibleUserAvatar(task.assignedTo, viewerId);
+  const normalizedName = String(task.recipientName || "").trim().toLowerCase();
+  const recipientAvatar =
+    (task.recipientPersonId &&
+      avatarLookup?.avatarByPersonId?.get(task.recipientPersonId)) ||
+    (normalizedName && avatarLookup?.avatarByName?.get(normalizedName)) ||
+    null;
+
   return {
     id: task.id,
     spaceId: task.spaceId,
     recipientPersonId: task.recipientPersonId,
     recipientName: task.recipientName,
+    recipientAvatar,
     title: task.title,
     category: task.category,
     instructions: task.instructions || "",
@@ -27,6 +49,7 @@ export function serializeTask(task) {
     weekdays: Array.isArray(task.weekdaysJson) ? task.weekdaysJson : [],
     assignedToUserId: task.assignedToUserId,
     assignedToName: task.assignedTo?.displayName || null,
+    assignedToAvatar,
     reminder: task.reminder,
     prescriptionId: task.prescriptionId,
     reviewRequired: task.reviewRequired,
@@ -111,7 +134,7 @@ export async function listCareOverview(userId) {
     canManageCare(careContext, spaceId)
   );
 
-  const [grants, tasks, prescriptions] = await Promise.all([
+  const [grants, tasks, prescriptions, linkedPersons] = await Promise.all([
     db.careAccessGrant.findMany({
       where: {
         spaceId: { in: spaceIds },
@@ -133,7 +156,7 @@ export async function listCareOverview(userId) {
       orderBy: { createdAt: "desc" },
       take: 200,
       include: {
-        assignedTo: { select: { id: true, displayName: true } },
+        assignedTo: { select: AVATAR_USER_SELECT },
         occurrences: {
           orderBy: { confirmedAt: "desc" },
           take: 60,
@@ -146,7 +169,30 @@ export async function listCareOverview(userId) {
       orderBy: { createdAt: "desc" },
       take: 200,
     }),
+    db.person.findMany({
+      where: {
+        spaceId: { in: spaceIds },
+        status: "PUBLISHED",
+        linkedUserId: { not: null },
+      },
+      select: {
+        id: true,
+        name: true,
+        linkedUserId: true,
+        linkedUser: { select: AVATAR_USER_SELECT },
+      },
+    }),
   ]);
+  const avatarByPersonId = new Map();
+  const avatarByName = new Map();
+  for (const person of linkedPersons) {
+    const resolved = resolveVisibleUserAvatar(person.linkedUser, userId);
+    if (!resolved) continue;
+    avatarByPersonId.set(person.id, resolved);
+    const key = String(person.name || "").trim().toLowerCase();
+    if (key && !avatarByName.has(key)) avatarByName.set(key, resolved);
+  }
+  const avatarLookup = { viewerId: userId, avatarByPersonId, avatarByName };
   const authorizedTasks = tasks.filter((task) =>
     canReadCareTask(careContext, task)
   );
@@ -173,7 +219,7 @@ export async function listCareOverview(userId) {
         categories: Array.isArray(g.categoriesJson) ? g.categoriesJson : [],
         status: g.status,
       })),
-    tasks: authorizedTasks.map(serializeTask),
+    tasks: authorizedTasks.map((task) => serializeTask(task, avatarLookup)),
     prescriptions: authorizedPrescriptions.map((rx) => ({
       id: rx.id,
       spaceId: rx.spaceId,
