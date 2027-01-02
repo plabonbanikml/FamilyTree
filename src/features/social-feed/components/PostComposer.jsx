@@ -41,6 +41,7 @@ export function PostComposer({
   const t = useTranslations("SocialFeed");
   const format = useFormatter();
   const inputRef = useRef(null);
+  const submittingRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState("");
   const [images, setImages] = useState([]);
@@ -81,19 +82,24 @@ export function PostComposer({
 
   async function submit(event) {
     event.preventDefault();
-    if (reading || submitting || !canPublishPost(content, images)) return;
+    if (disabled || reading || submitting || submittingRef.current || !canPublishPost(content, images)) return;
+    submittingRef.current = true;
     setError("");
     setSubmitting(true);
     try {
       const textToSend = content.trim() || t("photoMomentFallback");
-      const ok = await onPublish(textToSend, images, scope);
-      if (ok !== false) {
+      const result = await onPublish(textToSend, images, scope);
+      const ok = typeof result === "object" && result !== null ? result.ok !== false : result !== false;
+      if (ok) {
         setContent("");
         setImages([]);
         setScope("family");
         setOpen(false);
+      } else if (!result?.skipped && result?.message) {
+        setError(result.message);
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -261,7 +267,7 @@ export function PostComposer({
             </Button>
             <Button
               type="submit"
-              disabled={reading || submitting || !canPublishPost(content, images)}
+              disabled={disabled || reading || submitting || !canPublishPost(content, images)}
             >
               {reading
                 ? t("readingImage")
