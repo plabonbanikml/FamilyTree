@@ -7,7 +7,6 @@ export function mapRoomThreads(threads, roomsMeta) {
     .map((item) => ({
       ...item,
       roomMode: roomMetaMap.get(item.id)?.roomMode || "voice",
-      roomMediaUrl: roomMetaMap.get(item.id)?.roomMediaUrl || null,
       activeParticipants: roomMetaMap.get(item.id)?.activeParticipants ||
         (item.participants || []).map((person) => ({
           userId: person.userId,
