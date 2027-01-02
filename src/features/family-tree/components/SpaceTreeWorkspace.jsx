@@ -53,7 +53,7 @@ export function SpaceTreeWorkspace({
   const showProfileLink = Boolean(selected && (selected.id === selfId || selected.linked));
 
   const canvasTopOverlay = (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-card/92 p-1.5 shadow-sm backdrop-blur-md">
+    <div className="relative z-30 flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-card/92 p-1.5 shadow-sm backdrop-blur-md">
       <div className="relative min-w-[12rem] flex-1">
         <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -67,7 +67,7 @@ export function SpaceTreeWorkspace({
         />
         {query.trim() && (
           <div
-            className="absolute left-0 right-0 top-10 z-30 max-h-60 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-lg"
+            className="absolute left-0 right-0 top-10 z-40 max-h-60 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-lg"
             role="group"
             aria-label={t("searchResults")}
           >
