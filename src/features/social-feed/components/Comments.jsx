@@ -16,7 +16,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { FeedAvatar } from "@/features/social-feed/components/FeedAvatar";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
 
 export function Comments({ post, currentUser, onAdd, onEdit, onDelete }) {
   const t = useTranslations("SocialFeed");
@@ -43,7 +43,7 @@ export function Comments({ post, currentUser, onAdd, onEdit, onDelete }) {
       <ul className="space-y-3">
         {post.comments.map((comment) => (
           <li key={comment.id} className="flex min-w-0 gap-3">
-            <FeedAvatar person={comment.author} className="size-8" sizes="32px" />
+            <MemberAvatar person={comment.author} className="size-8" sizes="32px" />
             <div className="min-w-0 flex-1 rounded-xl bg-secondary-surface px-3 py-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <span className="text-caption font-semibold text-foreground">
@@ -97,11 +97,6 @@ export function Comments({ post, currentUser, onAdd, onEdit, onDelete }) {
                 >
                   {comment.content}
                 </p>
-              )}
-              {comment.updatedAt && editingId !== comment.id && (
-                <span className="text-timestamp text-muted-foreground">
-                  {t("edited")}
-                </span>
               )}
               {comment.author.id === currentUser.id && editingId !== comment.id && (
                 <div className="mt-1 flex flex-wrap gap-1.5">
