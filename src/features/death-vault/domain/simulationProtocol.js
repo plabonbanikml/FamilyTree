@@ -5,7 +5,7 @@ import {
   todayIso,
 } from "../utils";
 
-export function createSimulationLogEntry(actionKey, actor) {
+function createSimulationLogEntry(actionKey, actor) {
   return {
     id: globalThis.crypto?.randomUUID?.() || `log-${Date.now()}-${Math.random()}`,
     date: todayIso(),
