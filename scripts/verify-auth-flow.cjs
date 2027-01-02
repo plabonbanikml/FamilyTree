@@ -191,44 +191,51 @@ async function main() {
     assert.deepEqual((await api("/api/messages/contacts", null, secondCookie)).data.spaces, []);
     assert.equal((await api("/api/messages/threads", { spaceId: createdSpaceId, kind: "DIRECT",
       memberIds: [secondUser.id] }, cookie)).status, 404, "a nonmember cannot be a chat recipient");
+    const searchNonMember = await api(`${base}/invitations/search?q=Unrelated`, null, secondCookie);
+    assert.equal(searchNonMember.status, 404, "nonmembers must not search invitation candidates");
+    const searchResults = await api(`${base}/invitations/search?q=Unrelated`, null, cookie);
+    assert.equal(searchResults.status, 200, "owner must search invitation candidates");
+    const candidate = searchResults.data.find((item) => item.id === secondUser.id);
+    assert.ok(candidate, "search must return matching recipient preview");
+    assert.equal(candidate.hasOpenInvite, false);
     const liveInvitation = await api(`${base}/invitations`, { targetUserId: secondUser.id }, cookie);
     assert.equal(liveInvitation.status, 200, "owner must create a live invitation");
-    const invitationCode = liveInvitation.data.code;
-      assert.match(invitationCode, /^\d{16}$/);
-      assert.equal((await api(`${base}/invitations`, { targetUserId: secondUser.id }, cookie)).status, 409,
-        "a second live invitation to the same account must be rejected");
-      await db.invitation.createMany({ data: Array.from({ length: 101 }, () => ({ spaceId: createdSpaceId,
-        targetUserId: secondUser.id, status: "REVOKED", codeHash: randomUUID().replaceAll("-", "").repeat(2),
-        expiresAt: new Date(Date.now() + 60_000) })) });
-      assert.ok((await api(`${base}/invitations`, null, cookie)).data.some((item) => item.status === "OPEN"),
-        "an open invitation must remain visible after 100 closed invitations");
-      const recipientSuggestions = await api("/api/family-invitations", null, secondCookie);
-      assert.equal(recipientSuggestions.status, 200);
-      assert.equal(recipientSuggestions.data.length, 1);
-      assert.equal(recipientSuggestions.data[0].space.name, "Test family");
-      assert.equal(JSON.stringify(recipientSuggestions.data).includes(invitationCode), false, "suggestions must not leak invitation codes");
-      const recipientInbox = await api("/api/notifications", null, secondCookie);
-      assert.equal(recipientInbox.status, 200);
-      const invitationNotice = recipientInbox.data.items.find((item) => item.kind === "FAMILY_INVITATION");
-      assert.ok(invitationNotice?.needsAction, "only the invited account gets an actionable inbox item");
-      assert.equal(invitationNotice.space.name, "Test family");
-      assert.equal(JSON.stringify(recipientInbox.data).includes(invitationCode), false, "notification must not reveal the private code");
-      assert.equal((await api(`/api/notifications/${invitationNotice.id}`, {}, cookie, "PATCH")).status, 404, "another account cannot mark the recipient's notification read");
-      assert.equal((await api(`/api/notifications/${invitationNotice.id}`, {}, secondCookie, "PATCH")).status, 200);
-      const readInvitation = (await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.id === invitationNotice.id);
-      assert.ok(readInvitation.readAt && readInvitation.needsAction, "reading an invitation does not complete its action");
-      assert.equal((await api("/api/notifications/read-all", {}, secondCookie)).status, 200);
-      assert.deepEqual((await api("/api/family-invitations", null, cookie)).data, [], "sender cannot see recipient suggestions");
-      const expiredInvitation = await db.invitation.create({ data: {
-        spaceId: createdSpaceId, sentById: session.data.user.id, targetUserId: secondUser.id,
-        codeHash: randomUUID().replaceAll("-", "").repeat(2),
-        expiresAt: new Date(Date.now() - 60_000),
-      } });
-      assert.equal((await api(`${base}/invitations`, null, cookie)).data.find((item) => item.id === expiredInvitation.id).status, "EXPIRED");
-      assert.equal((await api("/api/family-invitations", null, secondCookie)).data.length, 1, "expired invitations must not be suggested");
-      const olderOpenInvitation = await db.invitation.create({ data: { spaceId: createdSpaceId,
-        targetUserId: secondUser.id, codeHash: randomUUID().replaceAll("-", "").repeat(2),
-        expiresAt: new Date(Date.now() + 60_000) } });
+    assert.equal(liveInvitation.data.status, "OPEN");
+    assert.equal("code" in liveInvitation.data, false, "direct invitation must not return a 16-digit code");
+    assert.equal((await api(`${base}/invitations`, { targetUserId: secondUser.id }, cookie)).status, 409,
+      "a second live invitation to the same account must be rejected");
+    assert.equal((await api(`/api/family-invitations/${liveInvitation.data.id}`, { decision: "ACCEPT" }, cookie)).status, 404,
+      "only the invited recipient may respond to an invitation");
+    await db.invitation.createMany({ data: Array.from({ length: 101 }, () => ({ spaceId: createdSpaceId,
+      targetUserId: secondUser.id, status: "REVOKED", codeHash: randomUUID().replaceAll("-", "").repeat(2),
+      expiresAt: new Date(Date.now() + 60_000) })) });
+    assert.ok((await api(`${base}/invitations`, null, cookie)).data.some((item) => item.status === "OPEN"),
+      "an open invitation must remain visible after 100 closed invitations");
+    const recipientSuggestions = await api("/api/family-invitations", null, secondCookie);
+    assert.equal(recipientSuggestions.status, 200);
+    assert.equal(recipientSuggestions.data.length, 1);
+    assert.equal(recipientSuggestions.data[0].space.name, "Test family");
+    const recipientInbox = await api("/api/notifications", null, secondCookie);
+    assert.equal(recipientInbox.status, 200);
+    const invitationNotice = recipientInbox.data.items.find((item) => item.kind === "FAMILY_INVITATION");
+    assert.ok(invitationNotice?.needsAction, "only the invited account gets an actionable inbox item");
+    assert.equal(invitationNotice.space.name, "Test family");
+    assert.equal((await api(`/api/notifications/${invitationNotice.id}`, {}, cookie, "PATCH")).status, 404, "another account cannot mark the recipient's notification read");
+    assert.equal((await api(`/api/notifications/${invitationNotice.id}`, {}, secondCookie, "PATCH")).status, 200);
+    const readInvitation = (await api("/api/notifications", null, secondCookie)).data.items.find((item) => item.id === invitationNotice.id);
+    assert.ok(readInvitation.readAt && readInvitation.needsAction, "reading an invitation does not complete its action");
+    assert.equal((await api("/api/notifications/read-all", {}, secondCookie)).status, 200);
+    assert.deepEqual((await api("/api/family-invitations", null, cookie)).data, [], "sender cannot see recipient suggestions");
+    const expiredInvitation = await db.invitation.create({ data: {
+      spaceId: createdSpaceId, sentById: session.data.user.id, targetUserId: secondUser.id,
+      codeHash: randomUUID().replaceAll("-", "").repeat(2),
+      expiresAt: new Date(Date.now() - 60_000),
+    } });
+    assert.equal((await api(`${base}/invitations`, null, cookie)).data.find((item) => item.id === expiredInvitation.id).status, "EXPIRED");
+    assert.equal((await api("/api/family-invitations", null, secondCookie)).data.length, 1, "expired invitations must not be suggested");
+    const olderOpenInvitation = await db.invitation.create({ data: { spaceId: createdSpaceId,
+      targetUserId: secondUser.id, codeHash: randomUUID().replaceAll("-", "").repeat(2),
+      expiresAt: new Date(Date.now() + 60_000) } });
 
     assert.equal((await api(base, null, secondCookie)).status, 404);
     assert.equal((await api(`${base}/memberships`, null, secondCookie)).status, 404);
