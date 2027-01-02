@@ -47,6 +47,7 @@ export function normalizeApiPost(post) {
     author: {
       id: post.authorId,
       name: authorName,
+      avatar: post.authorAvatar || null,
       initials: post.authorInitials || initialsFromName(authorName),
       badge:
         post.authorBadge && post.authorBadge !== "none"
@@ -70,6 +71,7 @@ export function normalizeApiPost(post) {
             author: {
               id: comment.authorId,
               name: cName,
+              avatar: comment.authorAvatar || null,
               initials: initialsFromName(cName),
             },
             content: comment.text || "",
