@@ -2,6 +2,31 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
+
+const AUTHOR_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: {
+    select: { verifiedTier: true, trustPoints: true, visibleToFamily: true },
+  },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
+
+const COMMENT_AUTHOR_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: { select: { visibleToFamily: true } },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
 
 function serializePost(post, currentUserId) {
   const name = post.author?.displayName || "Family member";
@@ -10,6 +35,7 @@ function serializePost(post, currentUserId) {
     spaceId: post.spaceId,
     authorId: post.authorId,
     authorName: name,
+    authorAvatar: resolveVisibleUserAvatar(post.author, currentUserId),
     authorInitials: name.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase(),
     authorBadge: post.author?.profile?.verifiedTier || "none",
     authorTrustPoints: post.author?.profile?.trustPoints ?? 30,
@@ -26,6 +52,7 @@ function serializePost(post, currentUserId) {
       id: c.id,
       authorId: c.authorId,
       authorName: c.author?.displayName || "Family member",
+      authorAvatar: resolveVisibleUserAvatar(c.author, currentUserId),
       text: c.text,
       createdAt: c.createdAt.toISOString(),
     })),
@@ -42,17 +69,11 @@ export async function listSocialFeed(userId) {
     orderBy: { createdAt: "desc" },
     take: 60,
     include: {
-      author: {
-        select: {
-          id: true,
-          displayName: true,
-          profile: { select: { verifiedTier: true, trustPoints: true } },
-        },
-      },
+      author: { select: AUTHOR_SELECT },
       reactions: { select: { userId: true, kind: true } },
       comments: {
         orderBy: { createdAt: "asc" },
-        include: { author: { select: { id: true, displayName: true } } },
+        include: { author: { select: COMMENT_AUTHOR_SELECT } },
       },
     },
   });
@@ -123,15 +144,9 @@ export async function createSocialPost(userId, body) {
       sharedFromPostId: body.sharedFromPostId ? String(body.sharedFromPostId).slice(0, 36) : null,
     },
     include: {
-      author: {
-        select: {
-          id: true,
-          displayName: true,
-          profile: { select: { verifiedTier: true, trustPoints: true } },
-        },
-      },
+      author: { select: AUTHOR_SELECT },
       reactions: { select: { userId: true, kind: true } },
-      comments: { include: { author: { select: { id: true, displayName: true } } } },
+      comments: { include: { author: { select: COMMENT_AUTHOR_SELECT } } },
     },
   });
   return { post: serializePost(created, userId) };
