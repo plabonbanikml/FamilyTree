@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   BellRing,
   CheckCircle2,
@@ -16,7 +16,6 @@ export function ResponderDispatchPanel({
   onDispatch,
 }) {
   const t = useTranslations("EmergencyBridge");
-  const format = useFormatter();
 
   return (
     <div className="space-y-3 border-t border-border pt-4">
@@ -28,7 +27,7 @@ export function ResponderDispatchPanel({
           >
             <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
             {t("dispatch.inAppSummary", {
-              count: format.number(dispatchResult.inAppRecipientsCount || 0),
+              count: dispatchResult.inAppRecipientsCount || 0,
             })}
           </p>
 
