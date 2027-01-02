@@ -23,6 +23,7 @@ export function EventCard({
   onRequestCancel,
   compact = false,
   locale,
+  canManage = false,
 }) {
   const t = useTranslations("Events");
   const start = new Date(event.start);
@@ -80,30 +81,32 @@ export function EventCard({
             </span>
           </button>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" aria-label={t("eventOptions")}>
-                <MoreHorizontal aria-hidden="true" className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => onEdit?.(event)}>
-                <Pencil aria-hidden="true" className="size-3.5" />
-                {t("editEvent")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onDuplicate?.(event)}>
-                <Copy aria-hidden="true" className="size-3.5" />
-                {t("duplicateEvent")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => onRequestCancel?.(event)}
-                className="text-destructive focus:text-destructive"
-              >
-                <Trash2 aria-hidden="true" className="size-3.5" />
-                {t("cancelEvent")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {canManage && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon-sm" className="shrink-0" aria-label={t("eventOptions")}>
+                  <MoreHorizontal aria-hidden="true" className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => onEdit?.(event)}>
+                  <Pencil aria-hidden="true" className="size-3.5" />
+                  {t("editEvent")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onDuplicate?.(event)}>
+                  <Copy aria-hidden="true" className="size-3.5" />
+                  {t("duplicateEvent")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => onRequestCancel?.(event)}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <Trash2 aria-hidden="true" className="size-3.5" />
+                  {t("cancelEvent")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
