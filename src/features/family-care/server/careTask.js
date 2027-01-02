@@ -4,7 +4,7 @@ import { readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
 import { canManageCare, getAuthorizedCareContext } from "@/features/family-care/server/care";
-import { CARE_CATEGORIES, canReadCareTask } from "@/features/family-care/utils/care";
+import { CARE_CATEGORIES, canReadCareTask, hasCareGrant } from "@/features/family-care/utils/care";
 
 export async function updateCareTask(userId, taskId, request) {
   const db = getPrisma();
@@ -29,7 +29,8 @@ export async function updateCareTask(userId, taskId, request) {
     if (
       existing.assignedToUserId !== userId &&
       !canManageCare(actorContext, existing.spaceId) &&
-      !actorContext.recipientIds.has(existing.recipientPersonId)
+      !actorContext.recipientIds.has(existing.recipientPersonId) &&
+      !hasCareGrant(actorContext.acceptedGrants, existing)
     ) {
       throw new HttpError("forbidden", 403);
     }
