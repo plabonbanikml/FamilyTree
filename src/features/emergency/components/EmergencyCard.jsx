@@ -157,8 +157,12 @@ export function EmergencyCard({
         <div className="min-w-0 flex-1 space-y-2.5">
           <div className="flex items-center gap-2.5">
             <MemberAvatar
-              person={{ name: emergency.authorName }}
-              className="size-8 text-[0.7rem]"
+              person={{
+                name: emergency.authorName,
+                avatar: emergency.authorAvatar || null,
+              }}
+              variant="compact"
+              sizeClass="size-8 text-[0.7rem]"
               sizes="32px"
             />
             <p className="min-w-0 truncate text-caption text-muted-foreground">
@@ -259,13 +263,13 @@ export function EmergencyCard({
             <span className="inline-flex items-center gap-1.5">
               <MessageSquare aria-hidden="true" className="size-3.5" />
               {t("cardUi.responsesCount", {
-                count: format.number(responseCount),
+                count: responseCount,
               })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <UsersRound aria-hidden="true" className="size-3.5" />
               {t("participantCount", {
-                count: format.number((emergency.participants || []).length),
+                count: (emergency.participants || []).length,
               })}
             </span>
           </div>
