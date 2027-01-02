@@ -7,7 +7,6 @@ import {
   updateActiveSpace,
   updateWorkspace,
 } from "@/features/family-management/client";
-import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
 import {
   visibleBranchIds,
   visibleTreeIds,
@@ -31,6 +30,7 @@ export function dbSpaceFromResponse(data) {
     hasMorePeople: data.hasMorePeople === true,
     totalPeople: data.totalPeople,
     myLinkedPersonId: data.myLinkedPersonId || null,
+    unplacedMembers: Array.isArray(data.unplacedMembers) ? data.unplacedMembers : [],
     persons: data.persons.map((person) => ({
       ...person,
       revision: Number.isInteger(person.revision) ? person.revision : 0,
@@ -44,10 +44,8 @@ export function dbSpaceFromResponse(data) {
   };
 }
 
-function selfPersonId(space, members) {
-  return space.isDbSpace
-    ? space.myLinkedPersonId
-    : members.find((person) => person.accountId === DEMO_ACCOUNT_ID)?.id;
+function selfPersonId(space) {
+  return space?.myLinkedPersonId || null;
 }
 
 async function refreshDbSpaceFromServer(spaceId) {
@@ -310,7 +308,9 @@ export function useFamilyTreeSpace(space, onAction) {
             ...(details.gender !== undefined ? { gender: details.gender } : {}),
             birthYear: details.birthYear ?? null,
             deathYear: details.deathYear ?? null,
+            isDeceased: Boolean(details.isDeceased),
             biography: details.biography ?? null,
+            ...(details.visibility ? { visibility: details.visibility } : {}),
           }),
         }
       );
