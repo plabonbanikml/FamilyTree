@@ -39,7 +39,6 @@ function threadSummary(thread, userId, preferences, lastMessage = null) {
       displayName: item.user.displayName,
       avatar: resolveVisibleUserAvatar(item.user, userId),
     })),
-    canSend: thread.participants.some((item) => item.userId !== userId),
     pinned: preferences.pinned, muted: preferences.muted, archived: preferences.archived,
     lastMessage: lastMessage ? safeMessage(lastMessage) : null,
     unreadCount: 0 };
@@ -76,7 +75,7 @@ export async function listChatThreads(userId) {
   const rows = await db.chatParticipant.findMany({ where: { userId, active: true,
     thread: { space: { memberships: { some: { userId, status: "ACTIVE" } } } } },
     select: { pinned: true, muted: true, archived: true, lastReadAt: true, lastReadMessageId: true,
-      thread: { select: { id: true, kind: true, title: true, createdAt: true, lastMessageAt: true,
+      thread: { select: { id: true, kind: true, title: true, createdAt: true,
         space: { select: { id: true, name: true, lang: true } },
         participants: { where: { active: true }, select: { userId: true, user: { select: PARTICIPANT_USER_SELECT } } },
         messages: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: MESSAGE_SELECT } } } } });
