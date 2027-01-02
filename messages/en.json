@@ -2815,7 +2815,7 @@
       "createdToast": "Your Legacy Vault has been created.",
       "createError": "Could not create your Legacy Vault. Please try again.",
       "signInTitle": "Sign in to access your private Vault",
-      "signInDesc": "Your Legacy Vault connects directly to your real Family Space members and is never shared with demo accounts.",
+      "signInDesc": "Your Legacy Vault connects directly to your Family Space members and stays private to your account.",
       "signInBtn": "Sign in",
       "registerBtn": "Create account",
       "loadErrorTitle": "Couldn't load your Family Spaces",
@@ -3096,7 +3096,7 @@
         "description": "This form does not send or store a password."
       },
       "deactivate": {
-        "title": "Deactivate demo account?",
+        "title": "Deactivate account?",
         "description": "No account will be deactivated. This previews the confirmation step."
       },
       "delete": {
@@ -3444,10 +3444,10 @@
     "showAllConnections": "Show all links",
     "focusLegend": "Only the selected person's direct links are shown.",
     "focusConnections": "Show selected person's links",
-    "selectCollapsedMember": "View details for {name}; {count} descendants hidden",
+    "selectCollapsedMember": "{count, plural, one {View details for {name}; # descendant hidden} other {View details for {name}; # descendants hidden}}",
     "selectedLegend": "The selected person's links are highlighted.",
-    "collapseDescendants": "Hide {count} descendants",
-    "expandDescendants": "Show {count} descendants",
+    "collapseDescendants": "{count, plural, one {Hide # descendant} other {Hide # descendants}}",
+    "expandDescendants": "{count, plural, one {Show # descendant} other {Show # descendants}}",
     "hiddenPeople": "+{count} hidden",
     "chooseRelationship": "Choose a relationship",
     "manageSpaces": "Family spaces and access",
@@ -3654,7 +3654,8 @@
     "linkedAccountBadge": "Linked to this member's account",
     "visibilityLabel": "Who can see this person",
     "visibilityFamily": "Visible to family",
-    "visibilityRestricted": "Restricted (Owner & Admin only)"
+    "visibilityRestricted": "Restricted (Owner & Admin only)",
+    "inviteRevokedToast": "Invitation to {name} was revoked."
   },
   "Memorial": {
     "metaTitle": "Digital Memorial | FamilyTree",
