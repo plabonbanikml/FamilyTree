@@ -98,7 +98,7 @@ export function MemberDetails({
       {member ? (
         <>
           {/* Soft Heirloom Header Banner */}
-          <div className="border-b border-border/60 bg-gradient-to-br from-primary-soft/65 via-[#FAF7F2] to-amber-50/45 px-5 pt-5 pb-4">
+          <div className="border-b border-border/60 bg-gradient-to-br from-primary-soft/65 via-surface to-secondary-surface/80 px-5 pt-5 pb-4">
             {!hideHeading && (
               <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {t("detailsTitle")}
@@ -148,7 +148,7 @@ export function MemberDetails({
 
             {/* Smart South Asian / Bengali Relationship Calculator */}
             {members.length > 1 && kinship && (
-              <div className="space-y-2.5 rounded-xl border border-primary/20 bg-gradient-to-br from-primary-soft/45 via-white to-amber-50/40 p-3">
+              <div className="space-y-2.5 rounded-xl border border-primary/20 bg-gradient-to-br from-primary-soft/40 via-card to-secondary-surface/75 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary">
                     <Compass aria-hidden="true" className="size-3.5" />
@@ -193,9 +193,9 @@ export function MemberDetails({
                         <span
                           className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             kinship.lineage === "maternal"
-                              ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
+                              ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80 dark:bg-rose-950/60 dark:text-rose-200 dark:ring-rose-800/70"
                               : kinship.lineage === "paternal"
-                                ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80"
+                                ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-950/60 dark:text-amber-200 dark:ring-amber-800/70"
                                 : "bg-secondary-surface text-muted-foreground"
                           }`}
                         >
