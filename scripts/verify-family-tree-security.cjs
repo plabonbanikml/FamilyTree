@@ -137,7 +137,7 @@ async function main() {
   const workspaceSource = fs.readFileSync(path.join(__dirname, "../src/features/family-tree/hooks/useFamilyTreeWorkspace.js"), "utf8");
   const spaceSource = fs.readFileSync(path.join(__dirname, "../src/features/family-tree/hooks/useFamilyTreeSpace.js"), "utf8");
   const displaySource = workspaceSource.slice(
-    workspaceSource.indexOf("function displayTreeSpaces(state)"),
+    workspaceSource.indexOf("function displayTreeSpaces("),
     workspaceSource.indexOf("export function useFamilyTreeWorkspace"),
   );
   const helperSource = spaceSource.slice(
@@ -147,8 +147,6 @@ async function main() {
   const identityModule = { exports: {} };
   vm.runInNewContext(`${helperSource}\n${displaySource}\nmodule.exports = { dbSpaceFromResponse, displayTreeSpaces, selfPersonId };`, {
     module: identityModule,
-    DEMO_ACCOUNT_ID: "demo-user-001",
-    activeSpaces: (state, accountId) => state.spaces.filter((space) => space.memberships.some((member) => member.accountId === accountId && member.status === "active")),
   });
   const { dbSpaceFromResponse, displayTreeSpaces, selfPersonId } = identityModule.exports;
   const dbSpace = dbSpaceFromResponse({
@@ -158,12 +156,13 @@ async function main() {
   });
   assert.equal(dbSpace.persons[0].accountId, "real-user");
   assert.equal(dbSpace.memberships.length, 0, "DB space must not gain demo membership");
-  assert.equal(selfPersonId(dbSpace, dbSpace.persons), "linked-person");
+  assert.equal(selfPersonId(dbSpace), "linked-person");
   const demoSpace = { id: "local-demo", memberships: [{ accountId: "demo-user-001", status: "active" }] };
   const hiddenDemo = { id: "hidden-demo", memberships: [] };
-  const displayed = displayTreeSpaces({ spaces: [dbSpace, demoSpace, hiddenDemo] });
-  assert.deepEqual(Array.from(displayed, (space) => space.id), ["real-db", "local-demo"]);
-  assert.equal(selfPersonId(demoSpace, [{ id: "demo-self", accountId: "demo-user-001" }]), "demo-self");
+  assert.deepEqual(Array.from(displayTreeSpaces({ spaces: [dbSpace, demoSpace, hiddenDemo] }, { isLoadingDb: true }), (space) => space.id), []);
+  assert.deepEqual(Array.from(displayTreeSpaces({ spaces: [dbSpace, demoSpace, hiddenDemo] }, { isLoadingDb: false }), (space) => space.id), ["real-db"]);
+  assert.deepEqual(Array.from(displayTreeSpaces({ spaces: [demoSpace, hiddenDemo] }, { isLoadingDb: false }), (space) => space.id), []);
+  assert.equal(selfPersonId(demoSpace), null);
 
   let savedPeople = [];
   let savedEdges = [];
