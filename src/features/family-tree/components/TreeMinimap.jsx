@@ -46,7 +46,7 @@ export function TreeMinimap({
   return (
     <div data-canvas-ui="true" className="absolute bottom-3 right-3 z-20 hidden flex-col items-end gap-2 sm:flex">
       {open && members.length > 0 && (
-        <div role="region" aria-label={t("minimapTitle")} className="overflow-hidden rounded-xl border border-border/80 bg-white/94 p-1.5 shadow-md backdrop-blur-md">
+        <div role="region" aria-label={t("minimapTitle")} className="overflow-hidden rounded-xl border border-border/80 bg-card/95 p-1.5 shadow-md backdrop-blur-md">
           <div className="mb-1 flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             <span>{t("minimapTitle")}</span>
             <span className="tabular-nums text-primary">{Math.round(transform.scale * 100)}%</span>
@@ -119,7 +119,7 @@ export function TreeMinimap({
         </div>
       )}
 
-      <div className="pointer-events-none hidden items-center gap-3 rounded-xl border border-border/70 bg-white/88 px-3 py-1.5 text-[11px] text-muted-foreground shadow-2xs backdrop-blur-md md:flex">
+      <div className="pointer-events-none hidden items-center gap-3 rounded-xl border border-border/70 bg-card/90 px-3 py-1.5 text-[11px] text-muted-foreground shadow-2xs backdrop-blur-md md:flex">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-4 rounded-full bg-primary" />
           {t("legendItems.parent")}
