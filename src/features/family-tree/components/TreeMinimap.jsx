@@ -55,7 +55,7 @@ export function TreeMinimap({
             width={MINIMAP_WIDTH}
             height={MINIMAP_HEIGHT}
             viewBox={`0 0 ${MINIMAP_WIDTH} ${MINIMAP_HEIGHT}`}
-            className="block cursor-crosshair rounded-lg bg-[#FAF7F2] ring-1 ring-border/60"
+            className="block cursor-crosshair rounded-lg bg-background ring-1 ring-border/60"
             onPointerDown={(event) => {
               event.stopPropagation();
               minimapDragRef.current = true;
