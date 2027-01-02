@@ -5,7 +5,10 @@ import { MessageSquarePlus, Pin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
-import { threadDisplayName } from "@/features/messaging/utils/threads";
+import {
+  threadDisplayAvatar,
+  threadDisplayName,
+} from "@/features/messaging/utils/threads";
 
 export function ConversationsSidebar({
   mobileView,
@@ -89,7 +92,9 @@ export function ConversationsSidebar({
           </div>
         ) : sidebarThreads.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border/80 bg-secondary-surface/40 p-4 text-center text-timestamp text-muted-foreground">
-            {t("noMatches")}
+            {peopleQuery.trim() || listFilter !== "all"
+              ? t("noMatches")
+              : t("noChatsYet")}
           </p>
         ) : (
           sidebarThreads.map((item) => {
@@ -119,7 +124,10 @@ export function ConversationsSidebar({
                 }`}
               >
                 <MemberAvatar
-                  person={{ name: displayName }}
+                  person={{
+                    name: displayName,
+                    avatar: threadDisplayAvatar(item, sessionUserId),
+                  }}
                   className="size-10"
                   sizes="40px"
                 />
