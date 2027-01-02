@@ -1,9 +1,3 @@
-export const TRUST_MILESTONES = [
-  { key: "profile", points: 25 },
-  { key: "kyc", points: 45 },
-  { key: "vault", points: 30 },
-];
-
 export function computeTrustProfile({ profileComplete, kycVerified, vaultActive }) {
   const points =
     (profileComplete ? 25 : 0) +
