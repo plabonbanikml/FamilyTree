@@ -7,11 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import {
   findEventMember,
   formatLocalizedNumber,
   getDefaultCover,
-  getInitials,
 } from "@/features/events/utils/events";
 
 export function EventCard({
@@ -132,15 +132,26 @@ export function EventCard({
             {guests.slice(0, 4).map((guest, idx) => {
               const guestId = typeof guest === "string" ? guest : guest.id;
               const guestName = (typeof guest === "object" && guest?.name) || "";
-              const person = findEventMember(members, guestId);
+              const lookupId =
+                typeof guest === "object"
+                  ? guest.userId || guest.personId || guestId
+                  : guestId;
+              const person = findEventMember(members, lookupId);
               const displayName = guestName || person?.name || t("familyMember");
+              const avatar =
+                person?.avatar || (typeof guest === "object" ? guest?.avatar : null) || null;
               return (
                 <span
                   key={guestId || `guest-${idx}`}
                   title={displayName}
-                  className="relative flex size-7 items-center justify-center overflow-hidden rounded-full border-2 border-surface bg-primary-soft text-[10px] font-semibold text-primary"
+                  className="inline-flex rounded-full border-2 border-surface"
                 >
-                  {getInitials(displayName)}
+                  <MemberAvatar
+                    person={{ name: displayName, avatar }}
+                    variant="compact"
+                    sizeClass="size-7 text-[10px]"
+                    sizes="28px"
+                  />
                 </span>
               );
             })}
