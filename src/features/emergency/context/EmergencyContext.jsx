@@ -36,7 +36,6 @@ function normalizeAlert(alert) {
     authorId: alert.authorId,
     authorName: alert.authorName || "Family member",
     authorAvatar: alert.authorAvatar || null,
-    coordinatorId: alert.authorId,
     coordinators,
     participants: Array.from(participantSet),
     affectedMemberName: alert.affectedMemberName || "",
@@ -57,9 +56,6 @@ function normalizeAlert(alert) {
     slots,
     updates: Array.isArray(alert.updates) ? alert.updates : [],
     comments: Array.isArray(alert.comments) ? alert.comments : [],
-    assignmentRequests: Array.isArray(alert.assignmentRequests)
-      ? alert.assignmentRequests
-      : [],
   };
 }
 
@@ -118,7 +114,6 @@ export function EmergencyProvider({ children }) {
   const value = useMemo(
     () => ({
       emergencies: effectiveEmergencies,
-      setEmergencies,
       currentUserId: sessionUserId,
       loading: effectiveLoading,
       error: effectiveError,
