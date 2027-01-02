@@ -41,6 +41,7 @@ export function DashboardPage() {
         <DashboardFamilyHubCard
           familyCircleItems={ws.familyCircleItems}
           dbUpcomingEvent={ws.dbUpcomingEvent}
+          memorialSummary={ws.memorialSummary}
         />
       </div>
 
