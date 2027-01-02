@@ -150,15 +150,13 @@ export function BridgeScanLogTab({
                             {t("dispatch.inAppShort")}
                           </span>
                         )}
-                        {(ch.externalSms === "not_supported_self_hosted" ||
-                          ch.smsStatus === "not_supported_self_hosted") && (
+                        {ch.externalSms === "not_supported_self_hosted" && (
                           <span className="inline-flex items-center gap-0.5 text-muted-foreground">
                             <MessageSquare aria-hidden="true" className="size-3" />
                             {t("dispatch.noSmsShort")}
                           </span>
                         )}
-                        {(ch.externalPhoneCall === "manual_device_dialer_only" ||
-                          ch.callStatus === "manual_device_dialer_only") && (
+                        {ch.externalPhoneCall === "manual_device_dialer_only" && (
                           <span className="inline-flex items-center gap-0.5 text-muted-foreground">
                             <PhoneCall aria-hidden="true" className="size-3" />
                             {t("dispatch.manualCallShort")}
