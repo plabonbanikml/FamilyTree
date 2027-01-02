@@ -178,19 +178,25 @@ export function createMessagingActions({
 
   async function toggleThreadFlag(field) {
     if (!activeThread) return;
+    const threadId = activeThread.id;
     const nextVal = !activeThread[field];
+    setThreads((curr) =>
+      curr.map((item) =>
+        item.id === threadId ? { ...item, [field]: nextVal } : item
+      )
+    );
     try {
       await messagingMutation(
-        `/api/messages/threads/${encodeURIComponent(activeThread.id)}`,
+        `/api/messages/threads/${encodeURIComponent(threadId)}`,
         "PATCH",
         { [field]: nextVal }
       );
+    } catch {
       setThreads((curr) =>
         curr.map((item) =>
-          item.id === activeThread.id ? { ...item, [field]: nextVal } : item
+          item.id === threadId ? { ...item, [field]: !nextVal } : item
         )
       );
-    } catch {
       toast.error(t("living.actionError"));
     }
   }
