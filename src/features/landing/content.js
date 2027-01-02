@@ -8,8 +8,6 @@
   BookHeart,
 } from "lucide-react";
 
-export { FAMILY_MEMBERS } from "@/mocks/familyTree";
-
 export const LANDING_TREE_NODES = [
   // Generation 1
   {
@@ -173,56 +171,6 @@ export const EMOTIONAL_STORIES = [
   },
 ];
 
-export const MOMENT_SHOWCASES = [
-  {
-    key: "emergencyFeed",
-    image: "/images/scenes/care.jpg",
-    href: "/emergency",
-    avatars: [
-      { name: "Mariam Rahman", src: "/images/portraits/mariam.jpg", initials: "MR" },
-      { name: "Amina Rahman", src: "/images/portraits/amina.jpg", initials: "AR" },
-      { name: "Rafiq Hasan", src: "/images/portraits/rafiq.jpg", initials: "RH" },
-    ],
-  },
-  {
-    key: "emergencyBridge",
-    image: "/images/editorial/multigen-garden.avif",
-    href: "/emergency",
-    avatars: [
-      { name: "Jalal Rahman", src: "/images/portraits/jalal.jpg", initials: "JR" },
-      { name: "Nila Hasan", src: "/images/portraits/nila.jpg", initials: "NH" },
-    ],
-  },
-  {
-    key: "gathering",
-    image: "/images/editorial/birthday-candles.jpg",
-    href: "/events",
-    avatars: [
-      { name: "Jalal Rahman", src: "/images/portraits/jalal.jpg", initials: "JR" },
-      { name: "Amina Rahman", src: "/images/portraits/amina.jpg", initials: "AR" },
-      { name: "Rafiq Hasan", src: "/images/portraits/rafiq.jpg", initials: "RH" },
-    ],
-  },
-  {
-    key: "care",
-    image: "/images/scenes/care.jpg",
-    href: "/family-care",
-    avatars: [
-      { name: "Mariam Rahman", src: "/images/portraits/mariam.jpg", initials: "MR" },
-      { name: "Amina Rahman", src: "/images/portraits/amina.jpg", initials: "AR" },
-    ],
-  },
-  {
-    key: "legacy",
-    image: "/images/editorial/heritage-roots.webp",
-    href: "/death-vault",
-    avatars: [
-      { name: "Jalal Rahman", src: "/images/portraits/jalal.jpg", initials: "JR" },
-      { name: "Nila Hasan", src: "/images/portraits/nila.jpg", initials: "NH" },
-    ],
-  },
-];
-
 export const FEATURES = [
   {
     key: "tree",
@@ -284,11 +232,4 @@ export const STEPS = [
     key: "stay",
     image: "/images/editorial/beach-family.jpg",
   },
-];
-
-export const PRIVACY_GALLERY = [
-  { key: "sofa", src: "/images/editorial/vintage-sofa.jpg" },
-  { key: "wedding", src: "/images/editorial/wedding-portrait.jpg" },
-  { key: "sunset", src: "/images/editorial/sunset-swing.jpg" },
-  { key: "beach", src: "/images/editorial/beach-family.jpg" },
 ];
