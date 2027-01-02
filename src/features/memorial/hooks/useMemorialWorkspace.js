@@ -16,22 +16,8 @@ import { mapMemorialPayload } from "@/features/memorial/mappers";
 import { createMemorialActions } from "@/features/memorial/hooks/createMemorialActions";
 import { useFamilySpaceMembers } from "@/features/family-management/client";
 
-export function mapApiMemorialToUiState(payload) {
+function mapApiMemorialToUiState(payload) {
   return mapMemorialPayload(payload, todayIso()) || createEmptyMemorialState();
-}
-
-export { mapMemorialPayload } from "@/features/memorial/mappers";
-
-const makeId = () =>
-  globalThis.crypto?.randomUUID?.() || `mem-${Date.now()}-${Math.random()}`;
-
-export function makeMemorialLog(actionKey, actor) {
-  return {
-    id: makeId(),
-    date: todayIso(),
-    actionKey,
-    actor,
-  };
 }
 
 export function useMemorialWorkspace() {
