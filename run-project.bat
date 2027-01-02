@@ -5,7 +5,7 @@ color 0A
 
 set "MODE=dev"
 set "OPEN_BROWSER=1"
-set "START_PHOTO_ID=1"
+set "START_PHOTO_ID=0"
 set "RUN_MIGRATE=0"
 if defined PORT (
     set "APP_PORT=%PORT%"
@@ -18,6 +18,7 @@ if "%~1"=="" goto args_done
 if /i "%~1"=="--prod" set "MODE=prod"
 if /i "%~1"=="--dev" set "MODE=dev"
 if /i "%~1"=="--no-open" set "OPEN_BROWSER=0"
+if /i "%~1"=="--photo-id" set "START_PHOTO_ID=1"
 if /i "%~1"=="--no-photo-id" set "START_PHOTO_ID=0"
 if /i "%~1"=="--migrate" set "RUN_MIGRATE=1"
 if /i "%~1"=="--port" (
@@ -46,34 +47,56 @@ echo ==================================================
 echo   FamilyTree Launcher  [mode: %MODE%, port: %APP_PORT%]
 echo ==================================================
 
-node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 20 ? 0 : 1)" >nul 2>&1
+echo [*] Checking Node.js and npm...
+node -e "const [major,minor]=process.versions.node.split('.').map(Number);process.exit((major===20&&minor>=19)||(major===22&&minor>=12)||major>=24?0:1)" >nul 2>&1
+if errorlevel 1 goto node_install
+where npm >nul 2>&1
+if errorlevel 1 goto node_install
+goto node_ready
+
+:node_install
+where winget >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] FamilyTree requires Node.js 20 or newer.
-    echo         Download Node.js LTS from https://nodejs.org
+    echo [ERROR] A compatible Node.js and npm are required, and winget is unavailable.
+    echo         Install Node.js 20.19+, 22.12+, or 24+ from https://nodejs.org, then rerun.
     goto fail
 )
+echo [*] Installing or upgrading Node.js LTS with winget...
+winget upgrade --id OpenJS.NodeJS.LTS --exact --silent --accept-package-agreements --accept-source-agreements >nul 2>&1
+if errorlevel 1 (
+    winget install --id OpenJS.NodeJS.LTS --exact --silent --accept-package-agreements --accept-source-agreements || goto node_install_failed
+)
+if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%ProgramFiles%\nodejs;%PATH%"
+if exist "%ProgramFiles(x86)%\nodejs\node.exe" set "PATH=%ProgramFiles(x86)%\nodejs;%PATH%"
+if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" set "PATH=%LOCALAPPDATA%\Programs\nodejs;%PATH%"
+node -e "const [major,minor]=process.versions.node.split('.').map(Number);process.exit((major===20&&minor>=19)||(major===22&&minor>=12)||major>=24?0:1)" >nul 2>&1
+if errorlevel 1 goto node_install_failed
+where npm >nul 2>&1
+if errorlevel 1 goto node_install_failed
+
+:node_ready
+for /f "delims=" %%V in ('node --version') do echo [OK] Compatible Node.js %%V and npm are available.
 
 if exist ".env" goto env_ready
+if exist "familytree_dev.sql" (
+    echo [ERROR] familytree_dev.sql is present, but .env is missing.
+    echo         Copy the original .env from the computer that created the database dump.
+    echo         Do not paste its secrets into chat or commit the file.
+    goto fail
+)
 echo [*] No .env file found. Generating a fresh local .env with secure secrets...
 node -e "const fs=require('fs'),c=require('crypto');const p=process.argv[1]||'3000';const k=()=>c.randomBytes(32).toString('hex');const lines=['DATABASE_URL=\"mysql://root@127.0.0.1:3306/familytree_dev\"','SHADOW_DATABASE_URL=\"mysql://root@127.0.0.1:3306/familytree_shadow\"','INVITATION_CODE_SECRET=\"'+k()+'\"','BETTER_AUTH_SECRET=\"'+k()+'\"','BETTER_AUTH_URL=\"http://localhost:'+p+'\"','VAULT_ENCRYPTION_KEY=\"'+k()+'\"',''];fs.writeFileSync('.env',lines.join('\r\n'),{encoding:'utf8',flag:'wx'});console.log('[OK] Created .env for local MariaDB (root@127.0.0.1:3306/familytree_dev).');" %APP_PORT% || goto fail
 
 :env_ready
-node -e "const h=require('http');const p=process.argv[1];const r=h.get('http://127.0.0.1:'+p+'/en',s=>{s.resume();process.exit(s.statusCode<500?0:1)});r.setTimeout(1500,()=>{r.destroy();process.exit(1)});r.on('error',()=>process.exit(1));" %APP_PORT% >nul 2>&1
-if errorlevel 1 goto not_running
-echo.
-echo [OK] FamilyTree is already running on port %APP_PORT%. Skipping duplicate start.
-node -e "const os=require('os'),cp=require('child_process');const p=process.argv[1],open=process.argv[2]==='1';const u='http://localhost:'+p;console.log('[READY] This computer: '+u);for(const [k,list] of Object.entries(os.networkInterfaces())){for(const a of list||[]){if(a.family==='IPv4'&&!a.internal&&!a.address.startsWith('169.254.'))console.log('[LAN] '+k+': http://'+a.address+':'+p);}}console.log('');if(open)cp.execFile('rundll32.exe',['url.dll,FileProtocolHandler',u],()=>{});" %APP_PORT% %OPEN_BROWSER%
-exit /b 0
-
-:not_running
-
 echo [*] Checking installed dependencies...
-node -e "const fs=require('fs');try{const m=JSON.parse(fs.readFileSync('package.json','utf8'));if(!fs.existsSync('node_modules/next/package.json')||!fs.existsSync('node_modules/@prisma/client/package.json'))process.exit(1);for(const k of ['dependencies','devDependencies']){for(const n of Object.keys(m[k]||{})){if(!fs.existsSync('node_modules/'+n+'/package.json'))process.exit(1);}}process.exit(0);}catch{process.exit(1);}" >nul 2>&1
+call npm ls --depth=0 >nul 2>&1
 if not errorlevel 1 goto deps_ready
-echo [*] Installing missing dependencies...
+echo [*] Installing or repairing missing project dependencies...
 call npm install --prefer-offline --no-audit --no-fund || goto fail
 
 :deps_ready
+node -e "const fs=require('fs'),dotenv=require('dotenv');const port=String(process.argv[1]),file='.env',contents=fs.readFileSync(file,'utf8'),values=dotenv.parse(contents),raw=values.BETTER_AUTH_URL;if(raw){const url=new URL(raw);if(['localhost','127.0.0.1','[::1]'].includes(url.hostname.toLowerCase())&&url.port!==port){url.port=port;const updated=contents.replace(/^BETTER_AUTH_URL\s*=.*$/m,'BETTER_AUTH_URL=\"'+url.href+'\"');if(updated===contents)throw new Error('Could not update BETTER_AUTH_URL in .env');fs.writeFileSync(file,updated,{encoding:'utf8'});console.log('[OK] Updated local BETTER_AUTH_URL for port '+port+'.');}}" %APP_PORT% || goto fail
+
 echo [*] Checking MariaDB on 127.0.0.1:3306...
 node -e "const n=require('net');const s=n.connect(3306,'127.0.0.1');const d=c=>{try{s.destroy()}catch{}process.exit(c)};s.setTimeout(1000,()=>d(1));s.on('connect',()=>d(0));s.on('error',()=>d(1));" >nul 2>&1
 if not errorlevel 1 goto db_ready
@@ -99,6 +122,9 @@ if errorlevel 1 (
 :db_ready
 echo [OK] MariaDB is running on port 3306.
 
+echo [*] Checking for a saved FamilyTree database...
+node "scripts\prepare-database.js" || goto fail
+
 echo [*] Checking database and migrations...
 node -e "require('dotenv/config');const fs=require('fs'),path=require('path'),mariadb=require('mariadb');(async()=>{let conn;try{const raw=process.env.DATABASE_URL;if(!raw)throw new Error('DATABASE_URL missing in .env');const u=new URL(raw);const db=u.pathname.replace(/^\/+/,'');if(!db)throw new Error('Database name missing in DATABASE_URL');const opts={host:u.hostname,port:Number(u.port||3306),user:decodeURIComponent(u.username||'root'),connectTimeout:5000};if(u.password)opts.password=decodeURIComponent(u.password);conn=await mariadb.createConnection(opts);const q=String.fromCharCode(96);const safeDb=q+db.replace(/`/g,'``')+q;await conn.query('CREATE DATABASE IF NOT EXISTS '+safeDb+' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');const expected=fs.existsSync('prisma/migrations')?fs.readdirSync('prisma/migrations',{withFileTypes:true}).filter(e=>e.isDirectory()&&fs.existsSync(path.join('prisma/migrations',e.name,'migration.sql'))).map(e=>e.name):[];const tbl=await conn.query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME=?',[db,'_prisma_migrations']);if(!tbl.length){process.exit(expected.length?2:0);}const rows=await conn.query('SELECT migration_name FROM '+safeDb+'.'+q+'_prisma_migrations'+q+' WHERE finished_at IS NOT NULL');const done=new Set(rows.map(r=>r.migration_name));const pending=expected.some(m=>!done.has(m));process.exit(pending?2:0);}catch(e){console.error('[ERROR] Database check failed: '+(e.message||e));process.exit(1);}finally{if(conn)await conn.end().catch(()=>{});}})();"
 set "DB_RC=%ERRORLEVEL%"
@@ -123,6 +149,13 @@ if "%RUN_MIGRATE%"=="1" (
     echo [OK] Database migrations applied.
 )
 
+node -e "const h=require('http');const p=process.argv[1];let body='';const r=h.get('http://127.0.0.1:'+p+'/',s=>{s.setEncoding('utf8');s.on('data',c=>{if(body.length<32768)body+=c.slice(0,32768-body.length);});s.on('end',()=>{const familyTree=/<title[^>]*>[^<]*FamilyTree[^<]*<\/title>/i.test(body);process.exit(familyTree?(s.statusCode<500?0:3):2);});});r.setTimeout(1500,()=>{r.destroy();process.exit(1)});r.on('error',()=>process.exit(1));" %APP_PORT% >nul 2>&1
+set "APP_CHECK_RC=%ERRORLEVEL%"
+if "%APP_CHECK_RC%"=="0" goto already_running
+if "%APP_CHECK_RC%"=="2" goto port_in_use
+if "%APP_CHECK_RC%"=="3" goto running_unhealthy
+
+:app_not_running
 if not "%START_PHOTO_ID%"=="1" goto photo_id_done
 node -e "const n=require('net');const s=n.connect(8091,'127.0.0.1');const d=c=>{try{s.destroy()}catch{}process.exit(c)};s.setTimeout(800,()=>d(1));s.on('connect',()=>d(0));s.on('error',()=>d(1));" >nul 2>&1
 if not errorlevel 1 (
@@ -138,6 +171,25 @@ if exist "services\local-photo-id\.venv\Scripts\python.exe" (
 
 :photo_id_done
 
+goto start_mode
+
+:already_running
+echo.
+echo [OK] FamilyTree is already running on port %APP_PORT%. Skipping duplicate start.
+node -e "const os=require('os'),cp=require('child_process');const p=process.argv[1],open=process.argv[2]==='1';const u='http://localhost:'+p;console.log('[READY] This computer: '+u);for(const [k,list] of Object.entries(os.networkInterfaces())){for(const a of list||[]){if(a.family==='IPv4'&&!a.internal&&!a.address.startsWith('169.254.'))console.log('[LAN] '+k+': http://'+a.address+':'+p);}}console.log('');if(open)cp.execFile('rundll32.exe',['url.dll,FileProtocolHandler',u],()=>{});" %APP_PORT% %OPEN_BROWSER%
+exit /b 0
+
+:port_in_use
+echo [ERROR] Port %APP_PORT% is responding, but it does not look like FamilyTree.
+echo         Close the other app or choose another port with --port.
+goto fail
+
+:running_unhealthy
+echo [ERROR] FamilyTree is already using port %APP_PORT% but returned a server error.
+echo         Check the running app before starting another instance.
+goto fail
+
+:start_mode
 if /i "%MODE%"=="prod" goto start_prod
 
 :start_dev
@@ -168,6 +220,11 @@ echo.
 start "" /b node -e "const h=require('http'),os=require('os'),cp=require('child_process');const p=process.argv[1],open=process.argv[2]==='1';let tries=0;const wait=()=>{const r=h.get('http://127.0.0.1:'+p+'/en',s=>{s.resume();if(s.statusCode<500){const u='http://localhost:'+p;console.log('\n[READY] This computer: '+u);for(const [k,list] of Object.entries(os.networkInterfaces())){for(const a of list||[]){if(a.family==='IPv4'&&!a.internal&&!a.address.startsWith('169.254.'))console.log('[LAN] '+k+': http://'+a.address+':'+p);}}console.log('[*] On another device, use a [LAN] URL above.\n');if(open)cp.execFile('rundll32.exe',['url.dll,FileProtocolHandler',u],()=>{});process.exit(0);}retry();});r.setTimeout(1500,()=>{r.destroy();retry();});r.on('error',retry);};const retry=()=>{if(++tries>=120)process.exit(0);setTimeout(wait,1000);};setTimeout(wait,1000);" %APP_PORT% %OPEN_BROWSER%
 node "node_modules\next\dist\bin\next" start --hostname 0.0.0.0 --port %APP_PORT% || goto fail
 exit /b 0
+
+:node_install_failed
+echo [ERROR] Node.js could not be installed or upgraded to a supported version.
+echo         Use winget with install permission, or install Node.js 20.19+, 22.12+, or 24+ manually.
+goto fail
 
 :fail
 echo.
