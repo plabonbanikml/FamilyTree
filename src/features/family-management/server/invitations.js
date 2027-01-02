@@ -1,22 +1,26 @@
 import "server-only";
-import { createHmac, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { assertSpaceAccess, FamilyAccessError } from "./spaces";
-import { consumeJoinAttempt } from "./joinAttempts";
 import { createFamilyNotifications, resolveFamilyNotifications } from "@/features/notifications/server";
 import { closeMessagingAccess } from "@/features/messaging/memberLifecycle.server";
 import { closeVaultMemberAccess } from "@/features/death-vault/server";
 import { closeMemorialMemberAccess } from "@/features/memorial/server";
 
-function codeHash(code) {
-  if (!process.env.INVITATION_CODE_SECRET || process.env.INVITATION_CODE_SECRET.length < 32) {
-    throw new Error("INVITATION_CODE_SECRET must be at least 32 characters");
-  }
-  return createHmac("sha256", process.env.INVITATION_CODE_SECRET).update(code).digest("hex");
+function maskEmail(email, normalizedQuery) {
+  if (typeof email !== "string" || !email.includes("@")) return "";
+  const lower = email.toLowerCase();
+  if (normalizedQuery.includes("@") && lower === normalizedQuery) return email;
+  const [local, domain] = email.split("@");
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${visible}***@${domain}`;
 }
 
-function makeCode() {
-  return Array.from({ length: 16 }, () => randomInt(0, 10)).join("");
+function initialsFromName(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 async function revokeUnusedInvitations(tx, spaceId, userId, now = new Date()) {
@@ -48,27 +52,131 @@ async function closeDepartingMemberWork(tx, spaceId, userId) {
   ] }, data: { resolvedAt: now } });
 }
 
+export async function searchInviteCandidates(actorId, spaceId, rawQuery) {
+  const db = getPrisma();
+  await assertSpaceAccess(db, spaceId, actorId, ["OWNER", "ADMIN"]);
+  const q = typeof rawQuery === "string" ? rawQuery.trim() : "";
+  if (q.length < 2 || q.length > 120) return [];
+  const normalizedQuery = q.toLowerCase();
+  const users = await db.user.findMany({
+    where: {
+      id: { not: actorId },
+      OR: [
+        { email: { contains: q } },
+        { displayName: { contains: q } },
+      ],
+    },
+    select: {
+      id: true,
+      displayName: true,
+      email: true,
+      profile: {
+        select: {
+          visibleToFamily: true,
+          location: true,
+          occupation: true,
+        },
+      },
+    },
+    orderBy: { displayName: "asc" },
+    take: 8,
+  });
+  if (!users.length) return [];
+  const userIds = users.map((user) => user.id);
+  const now = new Date();
+  const [activeMemberships, openInvites, actorSpaces] = await Promise.all([
+    db.membership.findMany({
+      where: { spaceId, userId: { in: userIds }, status: "ACTIVE" },
+      select: { userId: true },
+    }),
+    db.invitation.findMany({
+      where: { spaceId, targetUserId: { in: userIds }, status: "OPEN", expiresAt: { gt: now } },
+      select: { targetUserId: true },
+    }),
+    db.membership.findMany({
+      where: { userId: actorId, status: "ACTIVE" },
+      select: { spaceId: true },
+    }),
+  ]);
+  const actorSpaceIds = actorSpaces.map((item) => item.spaceId);
+  const sharedMemberships = actorSpaceIds.length
+    ? await db.membership.findMany({
+        where: { spaceId: { in: actorSpaceIds }, userId: { in: userIds }, status: "ACTIVE" },
+        select: { userId: true },
+      })
+    : [];
+  const activeSet = new Set(activeMemberships.map((item) => item.userId));
+  const openInviteSet = new Set(openInvites.map((item) => item.targetUserId));
+  const sharedSet = new Set(sharedMemberships.map((item) => item.userId));
+  return users.map((user) => {
+    const canShowProfileDetails = sharedSet.has(user.id) && Boolean(user.profile?.visibleToFamily);
+    return {
+      id: user.id,
+      displayName: user.displayName,
+      initials: initialsFromName(user.displayName),
+      emailPreview: maskEmail(user.email, normalizedQuery),
+      location: canShowProfileDetails ? user.profile?.location || null : null,
+      occupation: canShowProfileDetails ? user.profile?.occupation || null : null,
+      profilePrivate: !canShowProfileDetails,
+      isActiveMember: activeSet.has(user.id),
+      hasOpenInvite: openInviteSet.has(user.id),
+    };
+  });
+}
+
 export async function createInvitation(actorId, spaceId, input) {
-  const targetUserId = input?.targetUserId;
-  if (typeof targetUserId !== "string" || targetUserId.length > 36 || targetUserId === actorId) throw new FamilyAccessError("invalidInput");
+  const rawUserId = typeof input?.targetUserId === "string" ? input.targetUserId.trim() : "";
+  const rawEmail = typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
+  const validUserId = rawUserId.length > 0 && rawUserId.length <= 36;
+  const validEmail = rawEmail.length > 0 && rawEmail.length <= 254 && rawEmail.includes("@");
+  if (!validUserId && !validEmail) throw new FamilyAccessError("invalidInput");
+  if (validUserId && rawUserId === actorId) throw new FamilyAccessError("invalidInput");
   const db = getPrisma();
   return db.$transaction(async (tx) => {
     await assertSpaceAccess(tx, spaceId, actorId, ["OWNER", "ADMIN"]);
-    const target = await tx.user.findUnique({ where: { id: targetUserId }, select: { id: true } });
+    const target = validUserId
+      ? await tx.user.findUnique({ where: { id: rawUserId }, select: { id: true, displayName: true } })
+      : await tx.user.findUnique({ where: { email: rawEmail }, select: { id: true, displayName: true } });
     if (!target) throw new FamilyAccessError("notFound", 404);
-    const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId: targetUserId } } });
-    if (membership && ["PENDING", "APPROVED", "ACTIVE"].includes(membership.status)) throw new FamilyAccessError("duplicateRequest", 409);
-    const existingInvite = await tx.invitation.findFirst({ where: { spaceId, targetUserId, status: "OPEN", expiresAt: { gt: new Date() } }, select: { id: true } });
+    if (target.id === actorId) throw new FamilyAccessError("invalidInput");
+    const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId: target.id } } });
+    if (membership && ["PENDING", "APPROVED", "ACTIVE"].includes(membership.status)) {
+      throw new FamilyAccessError("duplicateRequest", 409);
+    }
+    const now = new Date();
+    const existingInvite = await tx.invitation.findFirst({
+      where: { spaceId, targetUserId: target.id, status: "OPEN", expiresAt: { gt: now } },
+      select: { id: true },
+    });
     if (existingInvite) throw new FamilyAccessError("duplicateRequest", 409);
-    const code = makeCode();
-    const invitation = await tx.invitation.create({ data: {
-      spaceId, targetUserId, sentById: actorId, codeHash: codeHash(code),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    }, select: { id: true, expiresAt: true } });
-    await tx.auditEvent.create({ data: { spaceId, actorId, action: "invitationCreated", detail: { invitationId: invitation.id, targetUserId } } });
-    await createFamilyNotifications(tx, { recipientIds: [targetUserId], spaceId, kind: "FAMILY_INVITATION",
-      subjectId: invitation.id, actionRequired: true, expiresAt: invitation.expiresAt });
-    return { ...invitation, code };
+    const invitation = await tx.invitation.create({
+      data: {
+        spaceId,
+        targetUserId: target.id,
+        sentById: actorId,
+        codeHash: randomBytes(32).toString("hex"),
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+      select: { id: true, expiresAt: true },
+    });
+    await tx.auditEvent.create({
+      data: { spaceId, actorId, action: "invitationCreated", detail: { invitationId: invitation.id, targetUserId: target.id } },
+    });
+    await createFamilyNotifications(tx, {
+      recipientIds: [target.id],
+      spaceId,
+      kind: "FAMILY_INVITATION",
+      subjectId: invitation.id,
+      actionRequired: true,
+      expiresAt: invitation.expiresAt,
+    });
+    return {
+      id: invitation.id,
+      targetUserId: target.id,
+      targetDisplayName: target.displayName,
+      status: "OPEN",
+      expiresAt: invitation.expiresAt,
+    };
   }, { isolationLevel: "Serializable" });
 }
 
@@ -76,24 +184,59 @@ export async function listInvitations(actorId, spaceId) {
   const db = getPrisma();
   await assertSpaceAccess(db, spaceId, actorId, ["OWNER", "ADMIN"]);
   const now = new Date();
-  const select = { id: true, targetUserId: true, status: true, expiresAt: true, createdAt: true,
-    targetUser: { select: { displayName: true } } };
+  const select = {
+    id: true,
+    targetUserId: true,
+    status: true,
+    expiresAt: true,
+    usedAt: true,
+    createdAt: true,
+    targetUser: { select: { displayName: true } },
+  };
   const [open, recent] = await Promise.all([
     db.invitation.findMany({ where: { spaceId, status: "OPEN", expiresAt: { gt: now } }, select, orderBy: { createdAt: "desc" } }),
-    db.invitation.findMany({ where: { spaceId, OR: [{ status: { not: "OPEN" } }, { expiresAt: { lte: now } }] },
-      select, orderBy: { createdAt: "desc" }, take: 100 }),
+    db.invitation.findMany({
+      where: { spaceId, OR: [{ status: { not: "OPEN" } }, { expiresAt: { lte: now } }] },
+      select,
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
   ]);
-  return [...open, ...recent].sort((a, b) => b.createdAt - a.createdAt).map((invitation) => ({ ...invitation,
-    status: invitation.status === "OPEN" && invitation.expiresAt <= now ? "EXPIRED" : invitation.status }));
+  return [...open, ...recent]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((invitation) => {
+      let status = invitation.status;
+      if (status === "OPEN" && invitation.expiresAt <= now) status = "EXPIRED";
+      else if (status === "USED") status = "ACCEPTED";
+      else if (status === "REVOKED" && invitation.usedAt != null) status = "DECLINED";
+      return {
+        id: invitation.id,
+        targetUserId: invitation.targetUserId,
+        targetUser: invitation.targetUser,
+        status,
+        expiresAt: invitation.expiresAt,
+        createdAt: invitation.createdAt,
+      };
+    });
 }
 
 export async function listMyOpenInvitations(userId) {
   return getPrisma().invitation.findMany({
-    where: { targetUserId: userId, status: "OPEN", expiresAt: { gt: new Date() },
-      space: { memberships: { none: { userId, status: { in: ["PENDING", "APPROVED", "ACTIVE"] } } } } },
-    select: { id: true, expiresAt: true, space: { select: { name: true, lang: true } } },
+    where: {
+      targetUserId: userId,
+      status: "OPEN",
+      expiresAt: { gt: new Date() },
+      space: { memberships: { none: { userId, status: "ACTIVE" } } },
+    },
+    select: {
+      id: true,
+      expiresAt: true,
+      createdAt: true,
+      space: { select: { id: true, name: true, lang: true } },
+      sentBy: { select: { id: true, displayName: true } },
+    },
     orderBy: { createdAt: "desc" },
-    take: 5,
+    take: 20,
   });
 }
 
@@ -112,62 +255,93 @@ export async function revokeInvitation(actorId, spaceId, invitationId) {
   });
 }
 
-export async function requestMembership(userId, input) {
-  await consumeJoinAttempt(userId);
-  const code = typeof input?.code === "string" ? input.code.replace(/[\u09e6-\u09ef]/g, (digit) => String(digit.charCodeAt(0) - 0x09e6)).replace(/[\s-]/g, "") : "";
-  if (!/^\d{16}$/.test(code)) throw new FamilyAccessError("invalidCode");
+export async function respondToInvitation(userId, invitationId, decision) {
+  if (typeof invitationId !== "string" || !invitationId || invitationId.length > 36 || !["ACCEPT", "DECLINE"].includes(decision)) {
+    throw new FamilyAccessError("invalidInput");
+  }
   const db = getPrisma();
   return db.$transaction(async (tx) => {
-    const invitation = await tx.invitation.findUnique({ where: { codeHash: codeHash(code) } });
-    if (!invitation || invitation.targetUserId !== userId || invitation.status !== "OPEN" || invitation.expiresAt <= new Date()) throw new FamilyAccessError("invalidCode");
-    const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId: invitation.spaceId, userId } } });
-    if (membership && ["PENDING", "APPROVED", "ACTIVE"].includes(membership.status)) throw new FamilyAccessError("duplicateRequest", 409);
-    const used = await tx.invitation.updateMany({ where: { id: invitation.id, status: "OPEN", expiresAt: { gt: new Date() } }, data: { status: "USED", usedAt: new Date() } });
-    if (used.count !== 1) throw new FamilyAccessError("invalidCode");
-    await revokeUnusedInvitations(tx, invitation.spaceId, userId);
-    const requested = await tx.membership.upsert({ where: { spaceId_userId: { spaceId: invitation.spaceId, userId } },
-      create: { spaceId: invitation.spaceId, userId, status: "PENDING" },
-      update: { status: "PENDING", role: "MEMBER" } });
+    const invitation = await tx.invitation.findUnique({ where: { id: invitationId } });
+    if (!invitation || invitation.targetUserId !== userId) throw new FamilyAccessError("notFound", 404);
+    const now = new Date();
+    if (invitation.status !== "OPEN" || invitation.expiresAt <= now) {
+      throw new FamilyAccessError("invalidTransition", 409);
+    }
+    if (decision === "ACCEPT") {
+      const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId: invitation.spaceId, userId } } });
+      if (membership?.status === "ACTIVE") throw new FamilyAccessError("duplicateRequest", 409);
+      const used = await tx.invitation.updateMany({
+        where: { id: invitation.id, status: "OPEN", expiresAt: { gt: now } },
+        data: { status: "USED", usedAt: now },
+      });
+      if (used.count !== 1) throw new FamilyAccessError("invalidTransition", 409);
+      await revokeUnusedInvitations(tx, invitation.spaceId, userId, now);
+      // Membership and Family Relationship stay strictly separate: never create or link a Person node here.
+      await tx.membership.upsert({
+        where: { spaceId_userId: { spaceId: invitation.spaceId, userId } },
+        create: { spaceId: invitation.spaceId, userId, role: "MEMBER", status: "ACTIVE" },
+        update: { role: "MEMBER", status: "ACTIVE" },
+      });
+      await resolveFamilyNotifications(tx, { spaceId: invitation.spaceId, kind: "FAMILY_INVITATION", subjectId: invitation.id });
+      await tx.notification.updateMany({
+        where: { spaceId: invitation.spaceId, recipientId: userId, kind: "FAMILY_INVITATION", subjectId: invitation.id, readAt: null },
+        data: { readAt: now },
+      });
+      if (invitation.sentById && invitation.sentById !== userId) {
+        await createFamilyNotifications(tx, {
+          recipientIds: [invitation.sentById],
+          spaceId: invitation.spaceId,
+          kind: "INVITATION_ACCEPTED",
+          subjectId: invitation.id,
+        });
+      }
+      await tx.auditEvent.create({
+        data: { spaceId: invitation.spaceId, actorId: userId, action: "invitationAccepted", detail: { invitationId: invitation.id } },
+      });
+      return { invitationId: invitation.id, spaceId: invitation.spaceId, status: "ACTIVE" };
+    }
+
+    const declined = await tx.invitation.updateMany({
+      where: { id: invitation.id, status: "OPEN", expiresAt: { gt: now } },
+      data: { status: "REVOKED", usedAt: now },
+    });
+    if (declined.count !== 1) throw new FamilyAccessError("invalidTransition", 409);
     await resolveFamilyNotifications(tx, { spaceId: invitation.spaceId, kind: "FAMILY_INVITATION", subjectId: invitation.id });
-    const reviewers = await tx.membership.findMany({ where: { spaceId: invitation.spaceId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] } }, select: { userId: true } });
-    await createFamilyNotifications(tx, { recipientIds: reviewers.map((item) => item.userId).filter((id) => id !== userId),
-      spaceId: invitation.spaceId, kind: "JOIN_REQUEST", subjectId: requested.id, actionRequired: true });
-    await tx.auditEvent.create({ data: { spaceId: invitation.spaceId, actorId: userId, action: "membershipRequested" } });
-    return { spaceId: invitation.spaceId, status: "PENDING" };
+    await tx.notification.updateMany({
+      where: { spaceId: invitation.spaceId, recipientId: userId, kind: "FAMILY_INVITATION", subjectId: invitation.id, readAt: null },
+      data: { readAt: now },
+    });
+    if (invitation.sentById && invitation.sentById !== userId) {
+      await createFamilyNotifications(tx, {
+        recipientIds: [invitation.sentById],
+        spaceId: invitation.spaceId,
+        kind: "INVITATION_DECLINED",
+        subjectId: invitation.id,
+      });
+    }
+    await tx.auditEvent.create({
+      data: { spaceId: invitation.spaceId, actorId: userId, action: "invitationDeclined", detail: { invitationId: invitation.id } },
+    });
+    return { invitationId: invitation.id, spaceId: invitation.spaceId, status: "DECLINED" };
   }, { isolationLevel: "Serializable" });
 }
 
 export async function reviewMembership(actorId, spaceId, userId, decision) {
-  if (!["APPROVED", "DECLINED", "REVOKED"].includes(decision)) throw new FamilyAccessError("invalidInput");
+  if (decision !== "REVOKED") throw new FamilyAccessError("invalidInput");
   const db = getPrisma();
   return db.$transaction(async (tx) => {
     const actor = await assertSpaceAccess(tx, spaceId, actorId, ["OWNER", "ADMIN"]);
     const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId } } });
-    if (!membership || membership.role === "OWNER" ||
-      (decision === "REVOKED" ? membership.status !== "ACTIVE" : membership.status !== "PENDING")) throw new FamilyAccessError("invalidTransition", 409);
+    if (!membership || membership.role === "OWNER" || membership.status !== "ACTIVE") {
+      throw new FamilyAccessError("invalidTransition", 409);
+    }
     if (membership.role === "ADMIN" && actor.role !== "OWNER") throw new FamilyAccessError("forbidden", 403);
     const changed = await tx.membership.updateMany({ where: { id: membership.id, status: membership.status }, data: { status: decision } });
     if (changed.count !== 1) throw new FamilyAccessError("conflict", 409);
-    if (decision === "REVOKED" || decision === "DECLINED") await closeDepartingMemberWork(tx, spaceId, userId);
-    if (decision !== "REVOKED") await resolveFamilyNotifications(tx, { spaceId, kind: "JOIN_REQUEST", subjectId: membership.id });
-    await createFamilyNotifications(tx, { recipientIds: [userId], spaceId,
-      kind: decision === "APPROVED" ? "JOIN_APPROVED" : decision === "DECLINED" ? "JOIN_DECLINED" : "MEMBERSHIP_REVOKED",
-      subjectId: membership.id, actionRequired: decision === "APPROVED" });
+    await closeDepartingMemberWork(tx, spaceId, userId);
+    await createFamilyNotifications(tx, { recipientIds: [userId], spaceId, kind: "MEMBERSHIP_REVOKED", subjectId: membership.id });
     await tx.auditEvent.create({ data: { spaceId, actorId, action: "membershipReviewed", detail: { userId, decision } } });
     return { userId, status: decision };
-  });
-}
-
-export async function activateMembership(userId, spaceId) {
-  const db = getPrisma();
-  return db.$transaction(async (tx) => {
-    const changed = await tx.membership.updateMany({ where: { spaceId, userId, status: "APPROVED" }, data: { status: "ACTIVE" } });
-    if (changed.count !== 1) throw new FamilyAccessError("invalidTransition", 409);
-    const membership = await tx.membership.findUnique({ where: { spaceId_userId: { spaceId, userId } }, select: { id: true } });
-    await revokeUnusedInvitations(tx, spaceId, userId);
-    await resolveFamilyNotifications(tx, { spaceId, kind: "JOIN_APPROVED", subjectId: membership.id });
-    await tx.auditEvent.create({ data: { spaceId, actorId: userId, action: "membershipActivated" } });
-    return { spaceId, status: "ACTIVE" };
   });
 }
 
