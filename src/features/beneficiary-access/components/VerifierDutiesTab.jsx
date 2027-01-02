@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import {
+  CheckCircle2,
   FileCheck2,
   FileText,
   ShieldCheck,
@@ -38,6 +39,7 @@ export function VerifierDutiesTab({
   manualItems,
   canSubmitReport,
   onOpenReport,
+  onSetAcceptance,
   onVoteAsVerifier,
   onToggleManualApproval,
 }) {
@@ -103,17 +105,50 @@ export function VerifierDutiesTab({
                   </p>
                 </div>
               </div>
-              {canSubmitReport && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={onOpenReport}
-                  className="gap-1.5 rounded-xl text-xs"
-                >
-                  <FileCheck2 aria-hidden="true" className="size-3.5" />
-                  {t("reportDialog.triggerBtn")}
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {(state.acceptances?.[activeVerifier.id] || "pending") !==
+                "accepted" ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="rounded-xl text-xs"
+                      onClick={() =>
+                        onSetAcceptance?.(activeVerifier.id, "accepted")
+                      }
+                    >
+                      {t("acceptRole")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="rounded-xl text-xs"
+                      onClick={() =>
+                        onSetAcceptance?.(activeVerifier.id, "declined")
+                      }
+                    >
+                      {t("declineRole")}
+                    </Button>
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1.5 text-xs font-semibold text-success">
+                    <CheckCircle2 aria-hidden="true" className="size-4" />
+                    {t("roleAccepted")}
+                  </span>
+                )}
+                {canSubmitReport && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onOpenReport}
+                    className="gap-1.5 rounded-xl text-xs"
+                  >
+                    <FileCheck2 aria-hidden="true" className="size-3.5" />
+                    {t("reportDialog.triggerBtn")}
+                  </Button>
+                )}
+              </div>
             </div>
           </Card>
 
