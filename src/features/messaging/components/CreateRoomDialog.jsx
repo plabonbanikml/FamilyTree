@@ -31,7 +31,6 @@ export function CreateRoomDialog({ open, onOpenChange, creating, onSubmit }) {
     const ok = await onSubmit({
       name: roomName.trim(),
       mode: roomMode,
-      mediaUrl: null,
     });
     if (ok) {
       setRoomName("");
