@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, BellOff, CheckCheck, CircleAlert, Network, PhoneCall, RefreshCw, ShieldCheck, UserRoundPlus } from "lucide-react";
+import { Bell, BellOff, Check, CheckCheck, CircleAlert, Network, PhoneCall, RefreshCw, ShieldCheck, UserRoundPlus, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { toast } from "sonner";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useNotifications } from "@/features/notifications/context/NotificationContext";
 import { notificationHref } from "@/features/notifications/client";
 import { Button } from "@/components/ui/button";
@@ -12,11 +13,20 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 
 const FILTERS = ["all", "needsAction", "unread"];
 const KIND_ICON = {
-  FAMILY_INVITATION: UserRoundPlus, INVITATION_REVOKED: UserRoundPlus,
-  JOIN_REQUEST: UserRoundPlus, JOIN_APPROVED: CheckCheck, JOIN_DECLINED: UserRoundPlus,
-  MEMBERSHIP_REVOKED: ShieldCheck, CLAIM_REQUEST: ShieldCheck, CLAIM_CONFIRMED: CheckCheck,
-  CLAIM_DECLINED: ShieldCheck, RELATIONSHIP_PROPOSAL: Network,
-  RELATIONSHIP_CONFIRMED: Network, RELATIONSHIP_DECLINED: Network,
+  FAMILY_INVITATION: UserRoundPlus,
+  INVITATION_REVOKED: UserRoundPlus,
+  INVITATION_ACCEPTED: CheckCheck,
+  INVITATION_DECLINED: UserRoundPlus,
+  JOIN_REQUEST: UserRoundPlus,
+  JOIN_APPROVED: CheckCheck,
+  JOIN_DECLINED: UserRoundPlus,
+  MEMBERSHIP_REVOKED: ShieldCheck,
+  CLAIM_REQUEST: ShieldCheck,
+  CLAIM_CONFIRMED: CheckCheck,
+  CLAIM_DECLINED: ShieldCheck,
+  RELATIONSHIP_PROPOSAL: Network,
+  RELATIONSHIP_CONFIRMED: Network,
+  RELATIONSHIP_DECLINED: Network,
   OWNERSHIP_TRANSFERRED: ShieldCheck,
   VAULT_ROLE_ASSIGNED: ShieldCheck,
   VAULT_ROLE_DECLINED: ShieldCheck,
@@ -27,9 +37,12 @@ const KIND_ICON = {
   ROOM_CALL_STARTED: PhoneCall,
 };
 const ACTION_KEY = {
-  FAMILY_INVITATION: "enterInvitationCode", JOIN_REQUEST: "reviewJoinRequest",
-  JOIN_APPROVED: "activateAccess", CLAIM_REQUEST: "reviewClaim",
-  RELATIONSHIP_PROPOSAL: "reviewRelationship", OWNERSHIP_TRANSFERRED: "openFamilyTree",
+  FAMILY_INVITATION: "viewInvitation",
+  JOIN_REQUEST: "reviewJoinRequest",
+  JOIN_APPROVED: "activateAccess",
+  CLAIM_REQUEST: "reviewClaim",
+  RELATIONSHIP_PROPOSAL: "reviewRelationship",
+  OWNERSHIP_TRANSFERRED: "openFamilyTree",
   VAULT_ROLE_ASSIGNED: "openBeneficiaryAccess",
   VAULT_ROLE_DECLINED: "openBeneficiaryAccess",
   VAULT_PASSING_REPORTED: "openBeneficiaryAccess",
@@ -42,7 +55,9 @@ const ACTION_KEY = {
 function NotificationCard({ item, onNavigate }) {
   const t = useTranslations("Notifications");
   const format = useFormatter();
-  const { busy, markAsRead } = useNotifications();
+  const router = useRouter();
+  const { busy, markAsRead, refresh } = useNotifications();
+  const [responding, setResponding] = useState(false);
   const Icon = item.kind ? KIND_ICON[item.kind] || Bell : item.important ? CircleAlert : Bell;
   const title = item.kind ? t(`kinds.${item.kind}.title`) : t(`items.${item.key}.title`);
   const description = item.kind ? t(`kinds.${item.kind}.description`) : t(`items.${item.key}.description`);
@@ -52,6 +67,36 @@ function NotificationCard({ item, onNavigate }) {
     : ["VAULT_ROLE_ASSIGNED", "VAULT_ROLE_DECLINED", "VAULT_PASSING_REPORTED", "VAULT_RELEASED", "EMERGENCY_ALERT_CREATED", "EMERGENCY_BRIDGE_ALERT", "ROOM_CALL_STARTED"].includes(item.kind)
       ? ACTION_KEY[item.kind]
       : null;
+  const canRespondInvite = item.kind === "FAMILY_INVITATION" && item.needsAction && Boolean(item.subjectId);
+
+  async function respondInvite(decision) {
+    if (responding || !item.subjectId) return;
+    setResponding(true);
+    try {
+      const response = await fetch(`/api/family-invitations/${encodeURIComponent(item.subjectId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        toast.error(t("notificationUpdateFailed"));
+        return;
+      }
+      await refresh();
+      if (decision === "ACCEPT") {
+        toast.success(t("invitationAccepted"));
+        onNavigate?.();
+        router.push(`/family-tree?space=${encodeURIComponent(data?.spaceId || item.space?.id || "")}`);
+      } else {
+        toast.success(t("invitationDeclined"));
+      }
+    } catch {
+      toast.error(t("notificationUpdateFailed"));
+    } finally {
+      setResponding(false);
+    }
+  }
 
   return <article className={`rounded-xl border bg-card p-4 sm:p-5 ${item.important && item.needsAction ? "border-emergency bg-emergency-soft" : !item.read ? "border-primary/50" : "border-border"}`}>
     <div className="flex items-start gap-3">
@@ -66,8 +111,21 @@ function NotificationCard({ item, onNavigate }) {
       {item.needsAction ? <Badge variant="secondary" className="font-medium">{t("pending")}</Badge>
         : expired ? <Badge variant="outline">{t("expired")}</Badge>
           : item.actionRequired ? <Badge variant="outline">{t("resolved")}</Badge> : null}
-      <Button asChild variant="link" size="sm" className="h-auto min-h-11 px-0"><Link href={notificationHref(item)} onClick={onNavigate}>{item.kind ? t(actionKey || "openFamilyTree") : t("openPreview")}</Link></Button>
-      {!item.read && <Button type="button" variant="ghost" size="sm" className="ml-auto" disabled={busy} onClick={() => void markAsRead(item.id)}>{t("markRead")}</Button>}
+      {canRespondInvite ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" disabled={responding} onClick={() => void respondInvite("ACCEPT")}>
+            <Check aria-hidden="true" className="size-4" />
+            {t("acceptInvitation")}
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={responding} onClick={() => void respondInvite("DECLINE")}>
+            <X aria-hidden="true" className="size-4" />
+            {t("declineInvitation")}
+          </Button>
+        </div>
+      ) : (
+        <Button asChild variant="link" size="sm" className="h-auto min-h-11 px-0"><Link href={notificationHref(item)} onClick={onNavigate}>{item.kind ? t(actionKey || "openFamilyTree") : t("openPreview")}</Link></Button>
+      )}
+      {!item.read && <Button type="button" variant="ghost" size="sm" className="ml-auto" disabled={busy || responding} onClick={() => void markAsRead(item.id)}>{t("markRead")}</Button>}
     </div>
   </article>;
 }
