@@ -66,10 +66,6 @@ export function validateReset(values, t) {
   };
 }
 
-export function validateOtp(code, t) {
-  return /^\d{6}$/.test(code) ? null : t("verify.codeError");
-}
-
 export function hasErrors(errors) {
   return Object.values(errors).some(Boolean);
 }
