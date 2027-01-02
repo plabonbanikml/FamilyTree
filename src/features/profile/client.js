@@ -16,7 +16,13 @@ export function updateProfile(input) {
 const PROFILE_UPDATED_EVENT = "familytree:profile-updated";
 
 export function notifyProfileUpdated(profile) {
-  window.dispatchEvent(new CustomEvent(PROFILE_UPDATED_EVENT, { detail: { id: profile.id, name: profile.displayName } }));
+  const detail = { id: profile.id, name: profile.displayName };
+  if (profile?.images?.avatar !== undefined) {
+    detail.avatar = profile.images.avatar;
+  } else if (profile?.avatar !== undefined) {
+    detail.avatar = profile.avatar;
+  }
+  window.dispatchEvent(new CustomEvent(PROFILE_UPDATED_EVENT, { detail }));
 }
 
 export function subscribeToProfileUpdates(listener) {
