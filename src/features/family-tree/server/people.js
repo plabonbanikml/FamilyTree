@@ -106,6 +106,7 @@ export async function quickAddPerson(userId, spaceId, body) {
     details = parsePersonDetails({
       birthYear: body.birthYear,
       deathYear: body.deathYear,
+      isDeceased: body.isDeceased,
       biography: body.biography,
     });
   } catch {
@@ -115,6 +116,11 @@ export async function quickAddPerson(userId, spaceId, body) {
     typeof body.targetPersonId === "string" && body.targetPersonId
       ? body.targetPersonId
       : null;
+  const linkedUserId =
+    typeof body.linkedUserId === "string" && body.linkedUserId.trim()
+      ? body.linkedUserId.trim()
+      : null;
+  if (linkedUserId && linkedUserId.length > 36) throw new HttpError("invalidInput", 400);
   const relation = String(body.relation || "none");
   if (
     !["none", "parent", "child", "partner", "sibling"].includes(relation) ||
@@ -125,6 +131,18 @@ export async function quickAddPerson(userId, spaceId, body) {
 
   return db.$transaction(async (tx) => {
     await assertSpaceAccess(tx, spaceId, userId, ["OWNER", "ADMIN"]);
+    if (linkedUserId) {
+      const member = await tx.membership.findUnique({
+        where: { spaceId_userId: { spaceId, userId: linkedUserId } },
+        select: { status: true },
+      });
+      if (!member || member.status !== "ACTIVE") throw new HttpError("notFound", 404);
+      const existingLinked = await tx.person.findFirst({
+        where: { spaceId, linkedUserId },
+        select: { id: true },
+      });
+      if (existingLinked) throw new HttpError("duplicateClaim", 409);
+    }
     const target =
       targetPersonId && relation !== "none"
         ? await tx.person.findFirst({
@@ -139,6 +157,7 @@ export async function quickAddPerson(userId, spaceId, body) {
       data: {
         spaceId,
         createdById: userId,
+        linkedUserId,
         uid,
         name,
         gender,
