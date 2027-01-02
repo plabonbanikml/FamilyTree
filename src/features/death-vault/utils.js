@@ -4,7 +4,6 @@
 export const MAX_ATTACHMENTS_PER_ITEM = 5;
 export const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
 export const MAX_PIN_ATTEMPTS = 5;
-export const PIN_LOCKOUT_MS = 15 * 60 * 1000;
 export const REPORT_EXPIRY_DAYS = 30;
 export const ALLOWED_ATTACHMENT_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp";
 
@@ -62,27 +61,19 @@ export const VAULT_TEMPLATES = [
 ];
 
 import { todayIso, addDaysIso } from "../../lib/dateUtils.js";
-import { getInitials } from "../../lib/personInitials.js";
 import {
   countEligibleQuorumAcceptances,
   getPersonFromMembers,
   isReportExpired,
 } from "../../lib/protocolUtils.js";
 
-export { todayIso, addDaysIso, getInitials, getPersonFromMembers, isReportExpired };
+export { todayIso, addDaysIso, getPersonFromMembers, isReportExpired };
 
-export function daysBetweenIso(fromStr, toStr) {
+function daysBetweenIso(fromStr, toStr) {
   const from = new Date(`${fromStr}T00:00:00Z`);
   const to = new Date(`${toStr}T00:00:00Z`);
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return 0;
   return Math.floor((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-export function generateAccessKey() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const block = () =>
-    Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
-  return `FT-VAULT-${block()}-${block()}-${block()}`;
 }
 
 export function maskAccessKey(key) {
@@ -221,7 +212,7 @@ export function getProtocolStage(state) {
   return "released";
 }
 
-export function canRelease({ stage, disputed, now, rule, releaseDate, manualApproved }) {
+function canRelease({ stage, disputed, now, rule, releaseDate, manualApproved }) {
   if (stage !== "released" || disputed || rule === "never") return false;
   // Q18: Date-locked items ONLY unlock after RELEASED AND target date reached.
   if (rule === "date" && releaseDate && now < releaseDate) return false;
