@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import { threadDisplayAvatar } from "@/features/messaging/utils/threads";
 import { ChatMessageItem } from "@/features/messaging/components/ChatMessageItem";
 
 export function ChatThreadPanel({
@@ -66,7 +67,10 @@ export function ChatThreadPanel({
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <MemberAvatar
-            person={{ name: activeName }}
+            person={{
+              name: activeName,
+              avatar: threadDisplayAvatar(activeThread, sessionUserId),
+            }}
             className="size-10"
             sizes="40px"
           />
