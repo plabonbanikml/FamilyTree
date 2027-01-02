@@ -1,6 +1,7 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { toIsoDate } from "@/lib/dateUtils";
+import { buildUserAvatarUrl } from "@/lib/avatarUrl";
 import { HttpError } from "@/lib/httpError";
 
 const PROFILE_SELECT = {
@@ -125,15 +126,47 @@ export async function listMyConnections(userId) {
   }).filter(Boolean);
 }
 
-export async function getProfileImage(actorId, kind, personId) {
+export async function getProfileImage(actorId, kind, personId, targetUserId = null) {
   if (!["avatar", "cover"].includes(kind)) throw new HttpError("notFound", 404);
+  const db = getPrisma();
   let userId = actorId;
   if (personId) {
     const person = await permittedPerson(actorId, personId);
     if (!person.linkedUserId || (person.linkedUserId !== actorId && !person.linkedUser?.profile?.visibleToFamily)) throw new HttpError("notFound", 404);
     userId = person.linkedUserId;
+  } else if (targetUserId && targetUserId !== actorId) {
+    if (kind !== "avatar" || typeof targetUserId !== "string" || targetUserId.length > 36) {
+      throw new HttpError("notFound", 404);
+    }
+    const target = await db.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, profile: { select: { visibleToFamily: true } } },
+    });
+    if (!target?.profile?.visibleToFamily) throw new HttpError("notFound", 404);
+    const [sharedSpace, friend] = await Promise.all([
+      db.membership.findFirst({
+        where: {
+          userId: actorId,
+          status: "ACTIVE",
+          space: { memberships: { some: { userId: targetUserId, status: "ACTIVE" } } },
+        },
+        select: { id: true },
+      }),
+      db.friendConnection.findFirst({
+        where: {
+          status: "ACCEPTED",
+          OR: [
+            { requesterId: actorId, addresseeId: targetUserId },
+            { requesterId: targetUserId, addresseeId: actorId },
+          ],
+        },
+        select: { id: true },
+      }),
+    ]);
+    if (!sharedSpace && !friend) throw new HttpError("notFound", 404);
+    userId = targetUserId;
   }
-  const image = await getPrisma().profileImage.findUnique({ where: { userId_kind: { userId, kind } }, select: { data: true, contentType: true } });
+  const image = await db.profileImage.findUnique({ where: { userId_kind: { userId, kind } }, select: { data: true, contentType: true } });
   if (!image) throw new HttpError("notFound", 404);
   return image;
 }
@@ -147,14 +180,28 @@ export async function saveProfileImage(userId, kind, contentType, bytes) {
   };
   if (!signatures[contentType] || bytes.length === 0 || bytes.length > (kind === "avatar" ? 2_000_000 : 4_000_000)) throw new HttpError("invalidImage");
   const db = getPrisma();
-  await db.profileImage.upsert({ where: { userId_kind: { userId, kind } },
-    create: { userId, kind, contentType, data: bytes }, update: { contentType, data: bytes },
+  const saved = await db.profileImage.upsert({
+    where: { userId_kind: { userId, kind } },
+    create: { userId, kind, contentType, data: bytes },
+    update: { contentType, data: bytes },
+    select: { updatedAt: true },
   });
-  return { ok: true };
+  const url =
+    kind === "avatar"
+      ? buildUserAvatarUrl(userId, saved.updatedAt)
+      : `/api/profile/images/cover?v=${saved.updatedAt.getTime()}`;
+  if (kind === "avatar") {
+    await db.user.update({ where: { id: userId }, data: { image: url } });
+  }
+  return { ok: true, url };
 }
 
 export async function deleteProfileImage(userId, kind) {
   if (!["avatar", "cover"].includes(kind)) throw new HttpError("notFound", 404);
-  await getPrisma().profileImage.deleteMany({ where: { userId, kind } });
+  const db = getPrisma();
+  await db.profileImage.deleteMany({ where: { userId, kind } });
+  if (kind === "avatar") {
+    await db.user.update({ where: { id: userId }, data: { image: null } });
+  }
   return { ok: true };
 }
