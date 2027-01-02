@@ -11,11 +11,11 @@ import { ProfileAboutCard } from "@/features/profile/components/ProfileAboutCard
 import { ProfileSidebar } from "@/features/profile/components/ProfileSidebar";
 import { EditProfileDialog } from "@/features/profile/components/EditProfileDialog";
 
-export function ProfilePage() {
+export function ProfilePage({ initialMember = null }) {
   const t = useTranslations("Profile");
-  const ws = useProfileWorkspace();
+  const ws = useProfileWorkspace(initialMember);
 
-  if (ws.loading && !ws.myProfile) {
+  if ((ws.loading && !ws.myProfile) || (ws.memberLoading && !ws.viewedMember)) {
     return (
       <main id="main-content" className="mx-auto max-w-6xl space-y-5 pb-10">
         <div className="h-56 animate-pulse rounded-2xl border border-border bg-card" />
@@ -108,7 +108,7 @@ export function ProfilePage() {
           isSelf={ws.isSelf}
           upcomingEvent={ws.upcomingEvent}
           onSelectConnection={ws.selectConnection}
-          onResetToSelf={() => ws.setViewedMember(null)}
+          onResetToSelf={ws.resetToSelf}
         />
       </div>
 
