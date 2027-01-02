@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/features/auth/authClient";
 import {
   notifyProfileUpdated,
@@ -24,8 +26,11 @@ const EMPTY_DRAFT = {
   showContact: false,
 };
 
-export function useProfileWorkspace() {
+export function useProfileWorkspace(initialMember = null) {
   const t = useTranslations("Profile");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const memberParam = searchParams.get("member") || initialMember || null;
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const sessionUserId = session?.user?.id || null;
   const { posts, refresh: refreshFeed } = useSocialFeed();
@@ -33,6 +38,7 @@ export function useProfileWorkspace() {
   const [myProfile, setMyProfile] = useState(null);
   const [connections, setConnections] = useState([]);
   const [viewedMember, setViewedMember] = useState(null);
+  const [loadedMemberParam, setLoadedMemberParam] = useState(null);
   const [upcomingEvent, setUpcomingEvent] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -75,8 +81,30 @@ export function useProfileWorkspace() {
     return undefined;
   }, [sessionPending, sessionUserId, loadMyData]);
 
-  const isSelf = !viewedMember;
-  const activeProfile = isSelf ? myProfile : viewedMember;
+  useEffect(() => {
+    if (!memberParam || sessionPending || !sessionUserId) return undefined;
+    let active = true;
+    profileRequest(`/api/profile/people/${encodeURIComponent(memberParam)}`)
+      .then((member) => {
+        if (!active) return;
+        setViewedMember(member?.isSelf ? null : member);
+        setLoadedMemberParam(memberParam);
+      })
+      .catch(() => {
+        if (!active) return;
+        setViewedMember(null);
+        setLoadedMemberParam(memberParam);
+        toast.error(t("loadError"));
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionPending, sessionUserId, memberParam, t]);
+
+  const effectiveViewedMember = memberParam ? viewedMember : null;
+  const memberLoading = Boolean(memberParam && loadedMemberParam !== memberParam);
+  const isSelf = !effectiveViewedMember;
+  const activeProfile = isSelf ? myProfile : effectiveViewedMember;
   const fullName =
     activeProfile?.displayName ||
     activeProfile?.name ||
@@ -107,6 +135,14 @@ export function useProfileWorkspace() {
     setEditing(true);
   }
 
+  const resetToSelf = useCallback(() => {
+    setViewedMember(null);
+    setLoadedMemberParam(null);
+    if (memberParam) {
+      router.replace("/profile", { scroll: false });
+    }
+  }, [memberParam, router]);
+
   async function selectConnection(conn) {
     const personId = conn.personId || conn.id;
     if (!personId) return;
@@ -114,9 +150,17 @@ export function useProfileWorkspace() {
       const member = await profileRequest(
         `/api/profile/people/${encodeURIComponent(personId)}`
       );
+      if (member?.isSelf) {
+        resetToSelf();
+        return;
+      }
       setViewedMember({
         ...member,
         relationship: conn.relationship || conn.type || "",
+      });
+      setLoadedMemberParam(personId);
+      router.replace(`/profile?member=${encodeURIComponent(personId)}`, {
+        scroll: false,
       });
     } catch {
       toast.error(t("loadError"));
@@ -211,8 +255,10 @@ export function useProfileWorkspace() {
     sessionUserId,
     myProfile,
     connections,
-    viewedMember,
+    viewedMember: effectiveViewedMember,
     setViewedMember,
+    memberLoading,
+    resetToSelf,
     upcomingEvent,
     loading,
     isSelf,
