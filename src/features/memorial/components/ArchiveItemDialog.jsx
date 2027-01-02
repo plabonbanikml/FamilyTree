@@ -58,6 +58,7 @@ export function ArchiveItemDialog({ open, onOpenChange, initialItem, onSave }) {
     media,
     mediaError,
     readingFiles,
+    saving,
     hasVideo,
     imageCount,
     handleVisibilityChange,
@@ -68,7 +69,7 @@ export function ArchiveItemDialog({ open, onOpenChange, initialItem, onSave }) {
   } = useArchiveItemForm({ initialItem, onSave, onOpenChange });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!saving || next) onOpenChange(next); }}>
       <DialogContent className="max-h-[88dvh] overflow-y-auto rounded-2xl p-5 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle>{isEditing ? t("dialog.editTitle") : t("dialog.addTitle")}</DialogTitle>
@@ -284,10 +285,10 @@ export function ArchiveItemDialog({ open, onOpenChange, initialItem, onSave }) {
           </div>
 
           <div className="flex justify-end gap-2 border-t border-border pt-3">
-            <Button type="button" variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" disabled={saving} className="rounded-xl" onClick={() => onOpenChange(false)}>
               {t("actions.cancel")}
             </Button>
-            <Button type="submit" disabled={!title.trim() || !summary.trim() || readingFiles} className="rounded-xl">
+            <Button type="submit" loading={saving} disabled={saving || !title.trim() || !summary.trim() || readingFiles} className="rounded-xl">
               {t("actions.saveItem")}
             </Button>
           </div>
