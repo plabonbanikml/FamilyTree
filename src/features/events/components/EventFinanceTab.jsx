@@ -23,6 +23,7 @@ export function EventFinanceTab({
   money,
   onUpdate,
   onPersist,
+  canManage = false,
 }) {
   const t = useTranslations("Events");
 
@@ -47,62 +48,66 @@ export function EventFinanceTab({
           }
           className="mt-3"
         />
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const nextBudget = Number(e.currentTarget.elements.budget.value);
-            if (nextBudget >= 0) {
-              onUpdate({ budget: nextBudget });
-              onPersist?.({ action: "updateBudget", budget: nextBudget });
-            }
-          }}
-          className="mt-4 flex gap-2"
-        >
-          <Input
-            name="budget"
-            type="number"
-            min="0"
-            defaultValue={budget || 0}
-            aria-label={t("estimatedBudget")}
-            className="rounded-xl text-xs"
-          />
-          <Button type="submit" variant="outline" className="rounded-xl text-xs">
-            {t("save")}
-          </Button>
-        </form>
-        <form
-          onSubmit={onAddExpense}
-          className="mt-3 grid gap-2 sm:grid-cols-[1fr_8.5rem_auto]"
-        >
-          <Input
-            value={expense.name}
-            onChange={(e) =>
-              onExpenseChange({ ...expense, name: e.target.value })
-            }
-            placeholder={t("expenseName")}
-            aria-label={t("expenseName")}
-            className="rounded-xl text-xs"
-          />
-          <Input
-            type="number"
-            min="1"
-            value={expense.amount}
-            onChange={(e) =>
-              onExpenseChange({ ...expense, amount: e.target.value })
-            }
-            placeholder={t("amountBdt")}
-            aria-label={t("amountBdt")}
-            className="rounded-xl text-xs"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            className="rounded-xl"
-            aria-label={t("addExpense")}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-          </Button>
-        </form>
+        {canManage && (
+          <>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const nextBudget = Number(e.currentTarget.elements.budget.value);
+                if (nextBudget >= 0) {
+                  onUpdate({ budget: nextBudget });
+                  onPersist?.({ action: "updateBudget", budget: nextBudget });
+                }
+              }}
+              className="mt-4 flex gap-2"
+            >
+              <Input
+                name="budget"
+                type="number"
+                min="0"
+                defaultValue={budget || 0}
+                aria-label={t("estimatedBudget")}
+                className="rounded-xl text-xs"
+              />
+              <Button type="submit" variant="outline" className="rounded-xl text-xs">
+                {t("save")}
+              </Button>
+            </form>
+            <form
+              onSubmit={onAddExpense}
+              className="mt-3 grid gap-2 sm:grid-cols-[1fr_8.5rem_auto]"
+            >
+              <Input
+                value={expense.name}
+                onChange={(e) =>
+                  onExpenseChange({ ...expense, name: e.target.value })
+                }
+                placeholder={t("expenseName")}
+                aria-label={t("expenseName")}
+                className="rounded-xl text-xs"
+              />
+              <Input
+                type="number"
+                min="1"
+                value={expense.amount}
+                onChange={(e) =>
+                  onExpenseChange({ ...expense, amount: e.target.value })
+                }
+                placeholder={t("amountBdt")}
+                aria-label={t("amountBdt")}
+                className="rounded-xl text-xs"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                className="rounded-xl"
+                aria-label={t("addExpense")}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+              </Button>
+            </form>
+          </>
+        )}
         <ul className="mt-3 divide-y divide-border">
           {expenses.map((item) => (
             <li key={item.id} className="flex justify-between gap-2 py-2 text-xs">
@@ -127,20 +132,22 @@ export function EventFinanceTab({
         <p className="mt-1 text-xs text-muted-foreground">
           {t("contributionTotal")} {money(contributionTotal({ contributions }))}
         </p>
-        <form onSubmit={onAddContribution} className="mt-4 flex gap-2">
-          <Input
-            type="number"
-            min="1"
-            value={contribution}
-            onChange={(e) => onContributionChange(e.target.value)}
-            placeholder={t("amountBdt")}
-            aria-label={t("amountBdt")}
-            className="rounded-xl text-xs"
-          />
-          <Button type="submit" className="rounded-xl text-xs">
-            {t("recordContribution")}
-          </Button>
-        </form>
+        {canManage && (
+          <form onSubmit={onAddContribution} className="mt-4 flex gap-2">
+            <Input
+              type="number"
+              min="1"
+              value={contribution}
+              onChange={(e) => onContributionChange(e.target.value)}
+              placeholder={t("amountBdt")}
+              aria-label={t("amountBdt")}
+              className="rounded-xl text-xs"
+            />
+            <Button type="submit" className="rounded-xl text-xs">
+              {t("recordContribution")}
+            </Button>
+          </form>
+        )}
         <ul className="mt-3 divide-y divide-border">
           {contributions.map((item, i) => (
             <li
