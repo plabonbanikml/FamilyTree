@@ -3,8 +3,8 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { MessagesSquare, Network } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { FeedAvatar } from "@/features/social-feed/components/FeedAvatar";
-import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 
 export function ActivePresenceBar({
   members = [],
@@ -88,7 +88,7 @@ export function ActivePresenceBar({
                 className="group flex shrink-0 items-center gap-2.5 rounded-xl border border-border/75 bg-surface px-3 py-2 transition-colors hover:border-primary/40 hover:bg-primary-soft/30"
               >
                 <div className="relative size-9 shrink-0">
-                  <FeedAvatar
+                  <MemberAvatar
                     person={{
                       name: member.name,
                       avatar: member.portrait || null,
