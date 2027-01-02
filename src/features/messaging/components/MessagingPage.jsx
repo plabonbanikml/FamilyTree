@@ -97,7 +97,6 @@ export function MessagingPage() {
               room={ws.activeRoom}
               messages={ws.activeMessages}
               currentUser={{ id: ws.sessionUserId, name: ws.sessionUserName }}
-              overlayOpen={ws.roomDialogOpen || ws.groupDialogOpen || ws.directDialogOpen}
               onSendMessage={ws.handleSendRoomMessage}
             />
           ) : (
