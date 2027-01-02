@@ -27,14 +27,13 @@ export const ALLOWED_IMAGE_ACCEPT = ".png,.jpg,.jpeg,.webp";
 export const ALLOWED_VIDEO_ACCEPT = ".mp4,.webm,.mov";
 
 import { todayIso, addDaysIso } from "../../lib/dateUtils.js";
-import { getInitials } from "../../lib/personInitials.js";
 import {
   countEligibleQuorumAcceptances,
   getPersonFromMembers,
   isReportExpired,
 } from "../../lib/protocolUtils.js";
 
-export { todayIso, addDaysIso, getInitials, getPersonFromMembers, isReportExpired };
+export { todayIso, addDaysIso, getPersonFromMembers, isReportExpired };
 
 export function formatNumber(value, locale) {
   const num = Number(value ?? 0);
