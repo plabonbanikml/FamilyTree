@@ -19,18 +19,15 @@ export function useEventActions({
   setFormOpen,
   loadEvents,
 }) {
-  const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
 
   async function runWithSaving(task) {
     if (savingRef.current) return;
     savingRef.current = true;
-    setSaving(true);
     try {
       await task();
     } finally {
       savingRef.current = false;
-      setSaving(false);
     }
   }
 
@@ -225,7 +222,6 @@ export function useEventActions({
   }
 
   return {
-    saving,
     openCreateDialog,
     openEditDialog,
     saveEvent,
