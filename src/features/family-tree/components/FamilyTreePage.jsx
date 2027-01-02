@@ -5,21 +5,21 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   FamilyAccessPanel,
-  FamilyStorageRecovery,
 } from "@/features/family-management/client";
 import { useFamilyTreeWorkspace } from "@/features/family-tree/hooks/useFamilyTreeWorkspace";
 import { SpaceTreeWorkspace } from "@/features/family-tree/components/SpaceTreeWorkspace";
 
 export function FamilyTreePage() {
   const {
-    t, tree, state, storage, notice, loadError, spacesDrawerOpen, setSpacesDrawerOpen,
-    displaySpaces, preferredSpace, sessionUserId, sessionUserName, reloadDbSpaces, retryLoadSpaces, onAction, switchSpace, openSpaces,
+    t, tree, real, state, notice, loadError, spacesDrawerOpen, setSpacesDrawerOpen,
+    displaySpaces, preferredSpace, spacesLoading, sessionPending, sessionUserId, sessionUserName, reloadDbSpaces, retryLoadSpaces, onAction, switchSpace, openSpaces,
     handleExportGedcom, handleImportGedcom, exporting, importing,
   } = useFamilyTreeWorkspace();
-  const canImport = !preferredSpace?.isDbSpace || ["OWNER", "ADMIN"].includes(preferredSpace.role);
+  const canImport = Boolean(preferredSpace?.isDbSpace && ["OWNER", "ADMIN"].includes(preferredSpace.role));
 
   return (
     <main id="main-content" className="min-w-0 space-y-4">
+      <h1 className="sr-only">{tree("title")}</h1>
       {notice && (
         <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-2.5 text-caption text-destructive">
           {notice}
@@ -32,8 +32,10 @@ export function FamilyTreePage() {
         </p>
       )}
 
-      {storage === "corrupt" ? (
-        <FamilyStorageRecovery onAction={onAction} />
+      {spacesLoading ? (
+        <div className="rounded-2xl border border-dashed bg-surface p-10 text-center text-sm text-muted-foreground">
+          {real("loading")}
+        </div>
       ) : preferredSpace ? (
         <SpaceTreeWorkspace
           key={preferredSpace.id}
@@ -67,6 +69,7 @@ export function FamilyTreePage() {
             space={preferredSpace}
             onAction={onAction}
             showSwitcher={false}
+            sessionPending={sessionPending}
             sessionUserId={sessionUserId}
             sessionUserName={sessionUserName}
             onReloadSpaces={reloadDbSpaces}
@@ -77,7 +80,7 @@ export function FamilyTreePage() {
             <div className="space-y-1">
               <h3 className="text-sm font-semibold text-foreground">{tree("gedcomTitle")}</h3>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                {tree(!preferredSpace?.isDbSpace ? "gedcomHint" : canImport ? "gedcomDbHint" : "gedcomMemberHint")}
+                {tree(canImport ? "gedcomDbHint" : "gedcomMemberHint")}
               </p>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -88,12 +91,12 @@ export function FamilyTreePage() {
                 disabled={!preferredSpace || exporting || importing}
                 aria-busy={exporting}
                 onClick={handleExportGedcom}
-                className="h-9 w-full gap-1.5 rounded-xl bg-white text-xs font-semibold whitespace-nowrap"
+                className="h-9 w-full gap-1.5 rounded-xl bg-card text-xs font-semibold whitespace-nowrap"
               >
                 <Download aria-hidden="true" className="size-3.5 text-primary" />
                 {tree(exporting ? "gedcomExporting" : "gedcomExport")}
               </Button>
-              {canImport && <label className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-white px-3 text-xs font-semibold text-foreground whitespace-nowrap transition-colors hover:bg-secondary-surface">
+              {canImport && <label className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground whitespace-nowrap transition-colors hover:bg-secondary-surface">
                 <Upload aria-hidden="true" className="size-3.5 text-primary" />
                 {tree(importing ? "gedcomImporting" : "gedcomImport")}
                 <input
