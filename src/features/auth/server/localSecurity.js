@@ -5,10 +5,7 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
 import {
-  base32Encode,
-  base32Decode,
   generateTotpSecret,
-  computeTotpCode,
   verifyTotpToken,
   encryptTotpSecret,
   decryptTotpSecret,
@@ -17,19 +14,6 @@ import {
   hashRecoveryCode,
   buildOtpauthUri,
 } from "@/features/auth/server/totpCrypto";
-
-export {
-  base32Encode,
-  base32Decode,
-  generateTotpSecret,
-  computeTotpCode,
-  verifyTotpToken,
-  encryptTotpSecret,
-  decryptTotpSecret,
-  normalizeRecoveryCode,
-  generatePlainRecoveryCodes,
-  hashRecoveryCode,
-};
 
 const RESET_WINDOW_MS = 15 * 60 * 1000;
 const RESET_MAX_ATTEMPTS = 5;
