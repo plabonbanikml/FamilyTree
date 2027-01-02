@@ -54,7 +54,7 @@ function sanitizeAutomation(input, existing) {
   };
 }
 
-export function serializeCard(card, viewerId = null) {
+function serializeCard(card, viewerId = null) {
   const defaultContacts = [
     {
       id: "c-primary",
