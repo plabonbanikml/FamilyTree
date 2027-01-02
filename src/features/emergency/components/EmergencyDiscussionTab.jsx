@@ -48,6 +48,12 @@ export function EmergencyDiscussionTab({
         <Textarea
           value={commentText}
           onChange={(e) => onCommentTextChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (!busy && commentText.trim()) e.currentTarget.form?.requestSubmit();
+            }
+          }}
           placeholder={t("commentPlaceholder")}
           aria-label={t("commentPlaceholder")}
           className="min-h-12 flex-1"
@@ -57,8 +63,10 @@ export function EmergencyDiscussionTab({
           size="icon"
           disabled={busy || !commentText.trim()}
           aria-label={t("postComment")}
+          title={t("postComment")}
         >
           <Send aria-hidden="true" className="size-4" />
+          <span className="sr-only">{t("postComment")}</span>
         </Button>
       </form>
 
