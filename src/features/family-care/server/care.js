@@ -14,10 +14,8 @@ import {
 } from "@/features/family-care/server/carePolicy";
 
 export {
-  serializeTask,
   getAuthorizedCareContext,
   canManageCare,
-  hasAcceptedGrant,
   listCareOverview,
 };
 
