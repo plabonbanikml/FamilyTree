@@ -1,0 +1,66 @@
+================================================================================
+FamilyTree — Single-User Live QA Problems Log
+================================================================================
+Start Time   : 2026-12-25 22:58 (+06:00)
+Target URL   : http://localhost:3000
+Test Account : qa.live.2258@familytree.local
+Note         : Only real observed bugs, console/network errors, UI/UX issues,
+               and honest single-user limitations are logged here.
+--------------------------------------------------------------------------------
+
+[BATCH 1 PROBLEMS]
+1. [MEDIUM] Missing sample image 404: GET /images/family/Shawon%20gen3.png returns 404 on /, /bn, and /bn/register.
+2. [MEDIUM] Duplicate POST on single click (/social-feed): Clicking "Post to family" once fired POST /api/social-feed TWICE (both 400 {"error":"noSpace"}). Composer also stays enabled without a Family Space, and error toast appeared occluded behind the open dialog.
+3. [MEDIUM] Hardcoded memorial card on empty /dashboard: "Honoring Grandfather Abdul Karim · Digital Memorial" renders inside Family Overview even for a brand-new user with zero Family Spaces or members.
+4. [LOW] Misleading /register button copy: Submit button reads "Continue to email verification" (and "Step 1 of 2 · Account details") even though the self-hosted flow has no email verification and immediately shows "One-time recovery codes".
+5. [LOW] Transient loading banner on /dashboard: Right after post-registration redirect, "Loading your family overview..." remained visible after networkidle until manual page reload.
+6. [LOW] /bn hero wrapping at 1280x800: Bengali hero heading wraps to 4 lines, pushing primary CTA buttons near bottom edge and hero quick-links below the fold.
+
+[BATCH 2 PROBLEMS]
+7. [HIGH] /family-tree defaults to fictional Demo User space on load/reload: Even after creating a real DB Family Space ("LiveQA Family"), /family-tree selects index 0 (Demo User · FT-DEMO-001) instead of the user's real DB space, and shows two identical "LiveQA Family" entries in the dropdown.
+8. [MEDIUM] Stale selection target on sequential Add person (/family-tree): Adding "Abul Hasan" auto-selected him, so closing his drawer and clicking "Add person" again attached "Salma Begum" as Abul Hasan's parent (Dadi) instead of Rafiul's mother.
+9. [LOW] Stale "demo" copy on live-persisted flows: /profile save toast says "Profile changes saved in this demo." and /family-tree spaces drawer says "Explore a fictional, interactive family tree in the FamilyTree development preview."
+
+[BATCH 3 PROBLEMS]
+10. [MEDIUM] /events 6-hour timezone shift on save: Default local input 2026-12-26T12:00-16:00 was stored in DB as 2026-12-26T00:00:00Z-04:00:00Z and displayed back as 6:00 AM (+06:00), shifting event times 6 hours earlier.
+11. [LOW] Stale "demo" copy on Events poll: After persisting a poll vote to the DB, UI displayed "Your demo vote is recorded."
+12. [LOW] Avatar initials ("RL") instead of uploaded photo on Events guest badge and Family Care caregiver badge.
+
+[BATCH 4 PROBLEMS]
+13. [MEDIUM] Misleading copy on /bridge/identify: Banner still claims "automatically dispatches your live GPS, SMS, and voice calls to their family" even though self-hosted mode disables external SMS and calls (manual dialer only).
+14. [LOW] /rooms card displays a stale "LOCAL PREVIEW" badge even though Live Rooms are persisted in MariaDB.
+15. [LOW] /messages empty state shows "No family chats match your search." even when the search box is empty.
+16. [LOW] Grammar glitches on /emergency cards: "1 family members involved" and "1 Responses".
+17. [LOW] Avatar initials ("RL") instead of uploaded photo on /emergency alert card and public /bridge/[token] card.
+18. [LOW] /notifications "Mark as read" UI felt slightly delayed (~500ms) before badge/count updated.
+19. [SINGLE-USER LIMITATION] Direct 1-on-1 chat & Group creation on /messages & /groups are intentionally disabled without a second active family member.
+
+[BATCH 5 PROBLEMS]
+20. [MEDIUM] /login does not auto-redirect to /dashboard after sign-in: Submitting valid credentials stays on /login showing "Signed in · Your account session is active." with buttons "Open my family tree", "Back to home", and "Log out" (no auto-redirect and no "Go to dashboard" button).
+21. [MEDIUM] Delayed async feedback on /memorial "Save to Archive": First click gave no immediate toast/list update, causing a duplicate when retried (duplicate was deleted before reload).
+22. [LOW] Outdated "browser-only / mock" copy on live DB-backed modules:
+    - /death-vault setup card: "UI preview saved privately per account in this browser. Backend schema sync is the next step."
+    - /memorial setup card: "UI preview saved privately per account in this browser. API & MariaDB sync follow next."
+    - /settings Notifications tab: "Module-specific preferences are mock controls."
+23. [LOW] Memorial Portrait renders "RL" initials instead of uploaded avatar.
+24. [LOW] Topbar ProfileMenu briefly flashed "RL" initials on /settings initial load before hydrating the uploaded avatar.
+
+================================================================================
+CONSOLIDATED SEVERITY SUMMARY (24 Total Items)
+================================================================================
+CRITICAL : 0
+HIGH     : 1  (#7  /family-tree defaults to fictional Demo User space instead of real DB space)
+MEDIUM   : 8  (#1  Shawon gen3.png 404,
+               #2  /social-feed duplicate POST on single click + occluded toast,
+               #3  Hardcoded "Grandfather Abdul Karim" memorial card on /dashboard,
+               #8  /family-tree stale selected target on sequential Add person,
+               #10 /events 6-hour timezone shift on save (12:00 PM -> 6:00 AM),
+               #13 /bridge/identify copy still claims SMS/voice dispatch,
+               #20 /login missing auto-redirect to /dashboard,
+               #21 /memorial delayed async feedback causing duplicate on retry)
+LOW      : 14 (#4,#5,#6,#9,#11,#12,#14,#15,#16,#17,#18,#22,#23,#24)
+           - Mostly stale "demo / local preview / mock" copy, grammar ("1 Responses"),
+             and avatar initials ("RL") on secondary module cards.
+LIMITS   : 1  (#19 Single-user limitation: Direct 1-on-1 chat & Group creation intentionally
+               disabled until a second active family member exists.)
+================================================================================
