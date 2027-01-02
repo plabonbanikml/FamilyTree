@@ -53,8 +53,15 @@ export function CareTaskCard({ item, sessionUserName, busy, onRecordOccurrence }
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1">
                 <MemberAvatar
-                  person={{ name: recipientLabel }}
-                  className="size-4 text-[0.55rem]"
+                  person={{
+                    name: recipientLabel,
+                    avatar:
+                      item.task.recipientAvatar ||
+                      item.task.assignedToAvatar ||
+                      null,
+                  }}
+                  variant="compact"
+                  sizeClass="size-4 text-[0.55rem]"
                   sizes="16px"
                 />
                 <span>{recipientLabel}</span>
