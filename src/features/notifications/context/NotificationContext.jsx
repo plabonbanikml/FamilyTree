@@ -37,6 +37,7 @@ export function NotificationProvider({ children }) {
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const signedOutRef = useRef(false);
+  const inFlightReadIdsRef = useRef(new Set());
 
   const refresh = useCallback(async () => {
     try {
@@ -110,11 +111,12 @@ export function NotificationProvider({ children }) {
     mode === "real" ? Number(inbox.attentionCount || 0) : 0;
 
   async function markAsRead(id) {
-    if (mode !== "real" || busy) return;
+    if (mode !== "real" || inFlightReadIdsRef.current.has(id)) return;
     const target = (inbox.items || []).find((item) => item.id === id);
     const wasUnread = Boolean(target && !target.readAt);
-    const snapshot = inbox;
+    const previousReadAt = target?.readAt || null;
     const nowIso = new Date().toISOString();
+    inFlightReadIdsRef.current.add(id);
     setInbox((current) => ({
       ...current,
       unreadCount: wasUnread
@@ -124,7 +126,6 @@ export function NotificationProvider({ children }) {
         item.id === id && !item.readAt ? { ...item, readAt: nowIso } : item
       ),
     }));
-    setBusy(true);
     setError("");
     try {
       const result = await inboxRequest(
@@ -137,10 +138,18 @@ export function NotificationProvider({ children }) {
       }
       void refresh();
     } catch {
-      setInbox(snapshot);
+      setInbox((current) => ({
+        ...current,
+        unreadCount: wasUnread
+          ? Number(current.unreadCount || 0) + 1
+          : Number(current.unreadCount || 0),
+        items: (current.items || []).map((item) =>
+          item.id === id ? { ...item, readAt: previousReadAt } : item
+        ),
+      }));
       setError("notificationUpdateFailed");
     } finally {
-      setBusy(false);
+      inFlightReadIdsRef.current.delete(id);
     }
   }
 
