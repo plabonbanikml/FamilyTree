@@ -189,9 +189,6 @@ export function createWebRtcPeerManager({
   }
 
   return {
-    closePeerConnection,
-    ensurePeerConnection,
-    flushPendingIce,
     handleSignal,
     syncPeers,
     teardownMediaAndPeers,
