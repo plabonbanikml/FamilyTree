@@ -23,7 +23,8 @@ test("memorial consent and quorum determine publication stage", () => {
     state.protocol.reporterId,
     state.consent.verifierIds
   ), 2);
-  assert.equal(getMemorialStage({ ...state, protocol: { ...state.protocol, coolingEndsAt: "2026-12-31" } }), "cooling");
+  const futureCoolingEndsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  assert.equal(getMemorialStage({ ...state, protocol: { ...state.protocol, coolingEndsAt: futureCoolingEndsAt } }), "cooling");
   assert.equal(isMemorialLockedByReport(state), true);
 });
 
