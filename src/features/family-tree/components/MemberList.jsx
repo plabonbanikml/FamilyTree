@@ -64,7 +64,7 @@ export function MemberList({ members, roleKeyMap, selectedId, selfId = null, onS
                   className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all focus-visible:outline-2 focus-visible:outline-ring ${
                     active
                       ? "border-primary bg-primary-soft/60 shadow-2xs"
-                      : "border-border/75 bg-white hover:border-primary/40 hover:bg-secondary-surface/50"
+                      : "border-border/75 bg-card hover:border-primary/40 hover:bg-secondary-surface/50"
                   }`}
                 >
                   <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-primary-soft text-xs font-bold text-primary ring-2 ring-border/70">
