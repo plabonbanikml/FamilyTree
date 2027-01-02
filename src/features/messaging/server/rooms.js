@@ -16,7 +16,6 @@ export async function listLiveRooms(userId) {
         where: { active: true },
         include: { user: { select: { id: true, displayName: true } } },
       },
-      messages: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
 
@@ -26,7 +25,6 @@ export async function listLiveRooms(userId) {
       spaceId: r.spaceId,
       title: r.title || "Family Live Room",
       roomMode: r.roomMode || "voice",
-      roomMediaUrl: r.roomMediaUrl || null,
       activeParticipants: r.participants.map((p) => ({
         userId: p.userId,
         name: p.user?.displayName || "Family member",
@@ -53,7 +51,6 @@ export async function createLiveRoom(userId, body) {
 
   const roomMode =
     body.roomMode === "video" || body.roomMode === "cinema" ? "video" : "voice";
-  const roomMediaUrl = null;
 
   const created = await db.chatThread.create({
     data: {
@@ -61,7 +58,6 @@ export async function createLiveRoom(userId, body) {
       kind: "ROOM",
       title,
       roomMode,
-      roomMediaUrl,
       createdById: userId,
       lastMessageAt: new Date(),
       participants: {
