@@ -135,7 +135,8 @@ export function useFamilyCareWorkspace() {
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        toast.error(t("actionError"));
+        const data = await res.json().catch(() => null);
+        toast.error(data?.error === "noSpace" ? t("noSpaceError") : t("actionError"));
         return false;
       }
       await refresh();
@@ -161,7 +162,8 @@ export function useFamilyCareWorkspace() {
         }
       );
       if (!res.ok) {
-        toast.error(t("actionError"));
+        const data = await res.json().catch(() => null);
+        toast.error(data?.error === "noSpace" ? t("noSpaceError") : t("actionError"));
         return false;
       }
       await refresh();
