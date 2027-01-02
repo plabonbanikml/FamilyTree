@@ -449,7 +449,7 @@
   },
   "Auth": {
     "common": {
-      "demoNotice": "Development project. Use fictional information while testing.",
+      "demoNotice": "Your account and family data stay private inside this self-hosted instance.",
       "email": "Email address",
       "emailPlaceholder": "name@example.com",
       "password": "Password",
@@ -1583,7 +1583,8 @@
     "acceptInvitation": "Accept",
     "declineInvitation": "Decline",
     "invitationAccepted": "Invitation accepted! You are now a member.",
-    "invitationDeclined": "Invitation declined."
+    "invitationDeclined": "Invitation declined.",
+    "openDeathVault": "Open Death Vault"
   },
   "RealDashboard": {
     "metaTitle": "Your family overview | FamilyTree",
@@ -1934,8 +1935,8 @@
     "cancel": "Cancel",
     "viewProfile": "View profile",
     "youBadge": "You",
-    "statsMembers": "{count} members",
-    "statsGenerations": "{count} generations",
+    "statsMembers": "{count, plural, one {# member} other {# members}}",
+    "statsGenerations": "{count, plural, one {# generation} other {# generations}}",
     "printExport": "Print / PDF",
     "viewMemorial": "View Digital Memorial",
     "legendItems": {
@@ -2090,7 +2091,7 @@
       "stepKyc": "KYC identity verified",
       "stepVault": "Digital Vault active",
       "eligibleNote": "You are verified and discoverable in Social Feed suggestions (never added to others' Family Trees).",
-      "notEligibleNote": "Complete Profile + KYC verification to earn a Blue Verified badge and appear in Social Feed suggestions.",
+      "notEligibleNote": "Complete Profile + KYC verification to earn a Blue Verified badge and expand your verified Social Feed circle.",
       "suggestionsTitle": "Verified Suggestions",
       "socialFeedOnlyNotice": "Family space members and verified profiles appear here. Connecting adds them to Social Feed only — never to your Family Tree.",
       "viaVerifiedFamily": "Via {name}'s verified family",
@@ -3109,11 +3110,11 @@
     "cancel": "Cancel",
     "confirmDemo": "Confirm demo action",
     "passwordChanged": "Password change simulated.",
-    "deleteDraft": "Deletion is not connected in this frontend draft.",
+    "deleteDraft": "Account deletion requires an administrator or direct workspace owner review in this self-hosted setup.",
     "deleteError": "The account could not be deleted. Please try again.",
     "deleted": "Account deletion requested.",
     "ownedSpacesDeleteRequired": "Transfer ownership of every family space before deleting the account.",
-    "deactivateDraft": "Deactivation is not connected in this frontend draft.",
+    "deactivateDraft": "Temporary account deactivation is not enabled in this self-hosted setup.",
     "privacyDescription": "Choose what family members can see in your profile.",
     "controls": {
       "profileVisibility": "Profile visible to family",
@@ -3171,14 +3172,14 @@
     "requestExport": "Download account data",
     "exportRequested": "Your account data export has been downloaded.",
     "dataConsequences": "Account management",
-    "supportDescription": "Help and feedback are frontend drafts.",
+    "supportDescription": "Review your workspace information, account tools, and self-hosted privacy details.",
     "faqQuestion": "Is this a real account service?",
-    "faqAnswer": "No. This project preview uses fictional in-memory data.",
+    "faqAnswer": "Yes. Your account, family spaces, and settings are stored privately in this self-hosted database.",
     "feedback": "Feedback",
     "feedbackPlaceholder": "Share a suggestion",
     "sendFeedback": "Send feedback",
     "feedbackSent": "Feedback saved in this demo.",
-    "draftTerms": "Privacy information and terms are project drafts, not final legal documents.",
+    "draftTerms": "Privacy and usage terms are managed by the family or administrator hosting this FamilyTree instance.",
     "savePreferences": "Save preferences",
     "saveError": "Could not save preferences. Please try again.",
     "exportError": "Could not export account data right now.",
@@ -3881,7 +3882,7 @@
       "simulatedLiveBadge": "Published Memorial",
       "scheduledBadge": "Sealed Draft · Waiting on Passing",
       "autoPostHeading": "In Loving Memory",
-      "datasetSummary": "Built strictly from {count} consented archive entries."
+      "datasetSummary": "{count, plural, one {Built strictly from # consented archive entry.} other {Built strictly from # consented archive entries.}}"
     },
     "protocolInbox": {
       "title": "Family passing reports",
@@ -3929,7 +3930,7 @@
     },
     "sim": {
       "title": "Dry-Run Verification Preview",
-      "subtitle": "Local preview only. Test report → 2 verifier confirmations → cooling-off → Published Memorial safely.",
+      "subtitle": "Interactive dry-run only — does not change your saved memorial. Test report → 2 verifier confirmations → cooling-off → Published Memorial safely.",
       "resetBtn": "Reset",
       "resetToast": "Verification preview reset to Active.",
       "needMembersHint": "Link at least 1 family member account to run the verification preview.",
@@ -4290,7 +4291,7 @@
     "description": "Connect with verified family friends to share moments on Social Feed—keeping your private Family Tree completely separate.",
     "boundaryNotice": "Social Feed Circle Only: Friends connected here never join your private Family Tree, Death Vault, or Family Care.",
     "tabs": {
-      "suggestions": "Verified Suggestions",
+      "suggestions": "Suggested Connections",
       "requests": "Requests ({count})",
       "myFriends": "My Friends ({count})",
       "incoming": "Incoming ({count})",
