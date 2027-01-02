@@ -91,14 +91,13 @@ export function useRoomsDirectory() {
     });
   }, [rooms, filter, query]);
 
-  async function handleCreate({ name, mode, mediaUrl }) {
+  async function handleCreate({ name, mode }) {
     if (!name?.trim()) return false;
     setCreating(true);
     try {
       const res = await messagingMutation("/api/messages/rooms", "POST", {
         title: name.trim(),
         roomMode: mode,
-        roomMediaUrl: mediaUrl || null,
       });
       setCreateOpen(false);
       await loadRooms();
