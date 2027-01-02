@@ -58,7 +58,7 @@ function NotificationCard({ item, onNavigate }) {
   const router = useRouter();
   const { busy, markAsRead, refresh } = useNotifications();
   const [responding, setResponding] = useState(false);
-  const Icon = item.kind ? KIND_ICON[item.kind] || Bell : item.important ? CircleAlert : Bell;
+  const Icon = item.kind ? KIND_ICON[item.kind] || Bell : Bell;
   const title = item.kind ? t(`kinds.${item.kind}.title`) : t(`items.${item.key}.title`);
   const description = item.kind ? t(`kinds.${item.kind}.description`) : t(`items.${item.key}.description`);
   const expired = item.actionRequired && !item.resolvedAt && item.expiresAt && new Date(item.expiresAt) <= new Date();
@@ -98,9 +98,9 @@ function NotificationCard({ item, onNavigate }) {
     }
   }
 
-  return <article className={`rounded-xl border bg-card p-4 sm:p-5 ${item.important && item.needsAction ? "border-emergency bg-emergency-soft" : !item.read ? "border-primary/50" : "border-border"}`}>
+  return <article className={`rounded-xl border bg-card p-4 sm:p-5 ${!item.read ? "border-primary/50" : "border-border"}`}>
     <div className="flex items-start gap-3">
-      <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${item.important && item.needsAction ? "bg-emergency-soft text-emergency" : "bg-primary-soft text-primary"}`}><Icon className="size-5" /></span>
+      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><Icon className="size-5" /></span>
       <div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><h3 className="text-nav font-semibold">{title}</h3>{!item.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />}</div>
         {!item.read && <span className="sr-only">{t("unread")}</span>}
         <p className="mt-1 text-caption text-muted-foreground">{description}</p>
