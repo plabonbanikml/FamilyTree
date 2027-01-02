@@ -92,10 +92,10 @@ export async function getFamilyMemberProfile(actorId, personId) {
   const person = await permittedPerson(actorId, personId);
   const account = person.linkedUser;
   if (!account || (person.linkedUserId !== actorId && !account.profile?.visibleToFamily)) {
-    return { personId: person.id, name: person.name, lang: person.lang, private: true };
+    return { personId: person.id, name: person.name, lang: person.lang, private: true, isSelf: person.linkedUserId === actorId };
   }
   return {
-    personId: person.id, name: account.displayName, lang: person.lang, private: false,
+    personId: person.id, name: account.displayName, lang: person.lang, private: false, isSelf: person.linkedUserId === actorId,
     bio: account.profile?.bio || "", location: account.profile?.location || "",
     occupation: account.profile?.occupation || "", education: account.profile?.education || "",
     dateOfBirth: account.profile?.showBirthday ? dateOnly(account.dateOfBirth) : null,
