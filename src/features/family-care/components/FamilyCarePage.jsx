@@ -109,6 +109,7 @@ export function FamilyCarePage() {
 
         <TabsContent value="people" className="mt-0">
           <CareAccessTab
+            currentUserId={ws.currentUserId}
             familyMembers={ws.familyMembers}
             acceptedGrants={ws.acceptedGrants}
             pendingGrants={ws.pendingGrants}
