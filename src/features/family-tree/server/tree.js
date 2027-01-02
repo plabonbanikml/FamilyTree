@@ -22,7 +22,7 @@ function safePerson(person, viewerId) {
     : null;
   return { id: person.id, uid: person.uid || "", name: person.name, gender: person.gender || undefined, lang: person.lang,
     accountId: person.linkedUserId, linked: Boolean(person.linkedUserId), draft: person.status === "DRAFT", revision: person.revision,
-    birthYear: person.birthYear, deathYear: person.deathYear, biography: person.biography, visibility: person.visibility,
+    birthYear: person.birthYear, deathYear: person.deathYear, isDeceased: Boolean(person.isDeceased || person.deathYear), biography: person.biography, visibility: person.visibility,
     customPhoto };
 }
 
@@ -39,7 +39,7 @@ function publicPerson(person, userId, canReview) {
 }
 
 const PERSON_SELECT = { id: true, uid: true, name: true, gender: true, lang: true, status: true, revision: true,
-  linkedUserId: true, birthYear: true, deathYear: true, biography: true, visibility: true,
+  linkedUserId: true, birthYear: true, deathYear: true, isDeceased: true, biography: true, visibility: true,
   linkedUser: { select: { image: true, profile: { select: { visibleToFamily: true } },
     profileImages: { select: { kind: true, updatedAt: true } } } } };
 const EDGE_SELECT = { id: true, fromPersonId: true, toPersonId: true, type: true };
@@ -110,13 +110,43 @@ export async function getFamilyTree(userId, spaceId, requestedLimit = 200) {
       },
     } });
   if (!space) throw new FamilyAccessError("notFound", 404);
-  const [totalPeople, drafts, myLinkedPerson, recentClaims] = await Promise.all([
+  const [totalPeople, drafts, myLinkedPerson, recentClaims, unplacedRaw] = await Promise.all([
     db.person.count({ where: { spaceId, ...publishedWhere } }),
     db.person.findMany({ where: { spaceId, status: "DRAFT", ...(canReview ? {} : { createdById: userId }) }, orderBy: { createdAt: "desc" }, select: PERSON_SELECT }),
     db.person.findFirst({ where: { spaceId, status: "PUBLISHED", linkedUserId: userId }, select: { id: true } }),
     db.personClaim.findMany({ where: { spaceId, userId, status: { not: "PENDING" } }, orderBy: { createdAt: "desc" },
       take: 100, select: { id: true, personId: true, status: true, createdAt: true } }),
+    canReview
+      ? db.membership.findMany({
+          where: {
+            spaceId,
+            status: "ACTIVE",
+            user: { linkedPersons: { none: { spaceId } } },
+          },
+          select: {
+            userId: true,
+            role: true,
+            user: {
+              select: {
+                displayName: true,
+                dateOfBirth: true,
+                profile: { select: { showBirthday: true } },
+              },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
+  const unplacedMembers = unplacedRaw.map((item) => ({
+    userId: item.userId,
+    displayName: item.user.displayName,
+    role: item.role,
+    birthYear:
+      item.user.profile?.showBirthday && item.user.dateOfBirth
+        ? item.user.dateOfBirth.getUTCFullYear()
+        : null,
+  }));
   const reviewIds = [...new Set([
     ...space.proposals.flatMap((proposal) => [proposal.fromPersonId, proposal.toPersonId]),
     ...space.claims.map((claim) => claim.personId),
@@ -130,6 +160,7 @@ export async function getFamilyTree(userId, spaceId, requestedLimit = 200) {
   return { id: space.id, name: space.name, lang: space.lang, ownerId: space.ownerId,
     role: membership.role, graphRevision: space.graphRevision, totalPeople, myLinkedPersonId: myLinkedPerson?.id || null,
     hasMorePeople: space.persons.length < totalPeople,
+    unplacedMembers,
     persons: persons.map((person) => publicPerson(person, userId, canReview)),
     reviewPeople: reviewPeople.map((person) => ({ id: person.id, name: person.name, lang: person.lang })),
     relationships: relationships.map(safeEdge),
@@ -221,7 +252,7 @@ export async function renamePerson(userId, spaceId, personId, input) {
     catch { throw new FamilyAccessError("invalidInput"); }
     if (details.visibility === "RESTRICTED" && !["OWNER", "ADMIN"].includes(membership.role) && person.linkedUserId !== userId) throw new FamilyAccessError("forbidden", 403);
     const identityChanged = name !== person.name || details.birthYear !== person.birthYear ||
-      details.deathYear !== person.deathYear || details.visibility !== person.visibility;
+      details.deathYear !== person.deathYear || details.isDeceased !== person.isDeceased || details.visibility !== person.visibility;
     const becameRestricted = person.visibility !== "RESTRICTED" && details.visibility === "RESTRICTED";
     const changed = await tx.person.updateMany({ where: { id: personId, spaceId, revision }, data: {
       name, lang: /[\u0980-\u09ff]/.test(name) ? "bn" : "en", ...details,
