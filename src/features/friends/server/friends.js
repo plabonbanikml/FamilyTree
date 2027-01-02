@@ -2,13 +2,19 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
 
 export async function listFriendsOverview(userId) {
   const db = getPrisma();
   const userSelect = {
     id: true,
     displayName: true,
-    profile: { select: { trustPoints: true, verifiedTier: true } },
+    image: true,
+    profile: { select: { trustPoints: true, verifiedTier: true, visibleToFamily: true } },
+    profileImages: {
+      where: { kind: "avatar" },
+      select: { kind: true, updatedAt: true },
+    },
   };
   const spaceIds = await getActiveSpaceIds(db, userId);
   const [connections, spaceMembers] = await Promise.all([
@@ -50,7 +56,7 @@ export async function listFriendsOverview(userId) {
   const formatUser = (u) => ({
     userId: u.id,
     name: u.displayName,
-    avatar: null,
+    avatar: resolveVisibleUserAvatar(u, userId),
     verificationStatus: u.profile?.verifiedTier || "none",
     points: u.profile?.trustPoints ?? 70,
     initials: u.displayName.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase(),
