@@ -5,13 +5,10 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { authClient } from "@/features/auth/authClient";
 import {
-  activeSpaces,
   replaceSessionFamilySpaces,
   updateWorkspace,
   useFamilyWorkspace,
 } from "@/features/family-management/client";
-import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
-import { exportSpaceToGedcom, parseGedcomToSpace } from "@/features/family-tree/utils/gedcom";
 import {
   dbSpaceFromResponse,
   useFamilyTreeSpace,
@@ -20,9 +17,43 @@ import { useFamilyTreeKinship } from "@/features/family-tree/hooks/useFamilyTree
 
 export { useFamilyTreeSpace, useFamilyTreeKinship };
 
-function displayTreeSpaces(state) {
-  const activeDemoSpaces = activeSpaces(state, DEMO_ACCOUNT_ID);
-  return state.spaces.filter((space) => space.isDbSpace || activeDemoSpaces.includes(space));
+function activeSpaceStorageKey(userId) {
+  return userId ? `familytree-active-space:${userId}` : null;
+}
+
+function readSavedSpaceId(userId) {
+  const key = activeSpaceStorageKey(userId);
+  if (!key || typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedSpaceId(userId, spaceId) {
+  const key = activeSpaceStorageKey(userId);
+  if (!key || typeof window === "undefined") return;
+  try {
+    if (spaceId) window.sessionStorage.setItem(key, spaceId);
+    else window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore sessionStorage restrictions.
+  }
+}
+
+function displayTreeSpaces(state, { isLoadingDb = false } = {}) {
+  if (isLoadingDb) return [];
+  const seenIds = new Set();
+  const dbSpaces = [];
+  for (const space of state.spaces) {
+    if (!space?.id || seenIds.has(space.id)) continue;
+    if (space.isDbSpace === true) {
+      seenIds.add(space.id);
+      dbSpaces.push(space);
+    }
+  }
+  return dbSpaces;
 }
 
 export function useFamilyTreeWorkspace() {
@@ -37,7 +68,7 @@ export function useFamilyTreeWorkspace() {
   const dbLoadRef = useRef(0);
   const state = useMemo(() => ({
     ...workspaceState,
-    spaces: workspaceState.spaces.filter((space) => !space.isDbSpace || verifiedSessionUserId === sessionUserId),
+    spaces: workspaceState.spaces.filter((space) => space.isDbSpace === true && verifiedSessionUserId === sessionUserId),
   }), [workspaceState, verifiedSessionUserId, sessionUserId]);
   const [notice, setNotice] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -80,8 +111,19 @@ export function useFamilyTreeWorkspace() {
       setLoadError(dbSpaces.length !== list.length);
       replaceSessionFamilySpaces(dbSpaces, retryable);
       setVerifiedSessionUserId(sessionUserId);
+      let nextActiveId = null;
       if (selectSpaceId) {
-        updateWorkspace((current) => ({ ...current, activeSpaceId: selectSpaceId }));
+        nextActiveId = selectSpaceId;
+        if (dbSpaces.some((item) => item.id === selectSpaceId)) {
+          writeSavedSpaceId(sessionUserId, selectSpaceId);
+        }
+      } else if (dbSpaces.length > 0) {
+        const savedId = readSavedSpaceId(sessionUserId);
+        nextActiveId = dbSpaces.some((item) => item.id === savedId) ? savedId : dbSpaces[0].id;
+        writeSavedSpaceId(sessionUserId, nextActiveId);
+      }
+      if (nextActiveId) {
+        updateWorkspace((current) => ({ ...current, activeSpaceId: nextActiveId }));
       }
       return dbSpaces;
     } catch (error) {
@@ -107,11 +149,24 @@ export function useFamilyTreeWorkspace() {
     };
   }, [sessionPending, sessionUserId, reloadDbSpaces]);
 
-  const displaySpaces = displayTreeSpaces(state);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("action") === "join") {
+      setSpacesDrawerOpen(true);
+    }
+  }, []);
+
+  const spacesLoading = sessionPending || (Boolean(sessionUserId) && verifiedSessionUserId !== sessionUserId);
+  const displaySpaces = useMemo(
+    () => displayTreeSpaces(state, { isLoadingDb: spacesLoading }),
+    [state, spacesLoading]
+  );
   const preferredSpace = useMemo(() => {
+    if (spacesLoading) return null;
     const active = displaySpaces.find((item) => item.id === state.activeSpaceId);
     return active || displaySpaces[0] || null;
-  }, [displaySpaces, state.activeSpaceId]);
+  }, [displaySpaces, state.activeSpaceId, spacesLoading]);
 
   function onAction(action) {
     try {
@@ -128,6 +183,12 @@ export function useFamilyTreeWorkspace() {
   }
 
   function switchSpace(id) {
+    const target = displaySpaces.find((item) => item.id === id);
+    if (target?.isDbSpace) {
+      writeSavedSpaceId(sessionUserId, id);
+    } else {
+      writeSavedSpaceId(sessionUserId, null);
+    }
     return onAction(() => updateWorkspace((current) => ({ ...current, activeSpaceId: id })));
   }
 
@@ -136,21 +197,16 @@ export function useFamilyTreeWorkspace() {
   }
 
   async function handleExportGedcom() {
-    if (!preferredSpace || exporting) return;
+    if (!preferredSpace?.isDbSpace || exporting) return;
     setExporting(true);
     try {
-      if (preferredSpace.isDbSpace) {
-        const response = await fetch(`/api/family-spaces/${preferredSpace.id}/gedcom`, { cache: "no-store" });
-        const result = await response.json();
-        if (!response.ok || typeof result?.gedcom !== "string" || !Number.isSafeInteger(result.count) ||
-            result.count < 0 || (result.gedcom.match(/^0 @[^@\r\n]+@ INDI\r?$/gm) || []).length !== result.count) {
-          throw new Error("gedcomExportFailed");
-        }
-        downloadGedcom(result.gedcom, result.spaceName, result.count);
-      } else {
-        const count = preferredSpace.persons.filter((person) => !person.draft).length;
-        downloadGedcom(exportSpaceToGedcom(preferredSpace), preferredSpace.name, count);
+      const response = await fetch(`/api/family-spaces/${preferredSpace.id}/gedcom`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || typeof result?.gedcom !== "string" || !Number.isSafeInteger(result.count) ||
+          result.count < 0 || (result.gedcom.match(/^0 @[^@\r\n]+@ INDI\r?$/gm) || []).length !== result.count) {
+        throw new Error("gedcomExportFailed");
       }
+      downloadGedcom(result.gedcom, result.spaceName, result.count);
     } catch {
       toast.error(tree("gedcomExportFailed"));
     } finally {
@@ -182,38 +238,25 @@ export function useFamilyTreeWorkspace() {
     setImporting(true);
     try {
       const gedcom = await file.text();
-      if (preferredSpace?.isDbSpace) {
-        if (!["OWNER", "ADMIN"].includes(preferredSpace.role)) throw new Error("forbidden");
-        const response = await fetch(`/api/family-spaces/${preferredSpace.id}/gedcom`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ gedcom, name: file.name }),
-        });
-        const result = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(result?.error || "generic");
-        if (!Number.isInteger(result?.importedPeople) || !Number.isInteger(result?.importedLinks)) {
-          throw new Error("generic");
-        }
-        toast.success(tree("gedcomImportedToast", {
-          name: file.name, count: result.importedPeople, links: result.importedLinks,
-        }));
-        setSpacesDrawerOpen(false);
-        // The import is already committed. A failed refresh should offer a reload,
-        // never suggest repeating the import.
-        await reloadDbSpaces().catch(() => {});
-        return;
+      if (!preferredSpace?.isDbSpace) throw new Error("forbidden");
+      if (!["OWNER", "ADMIN"].includes(preferredSpace.role)) throw new Error("forbidden");
+      const response = await fetch(`/api/family-spaces/${preferredSpace.id}/gedcom`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gedcom, name: file.name }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error || "generic");
+      if (!Number.isInteger(result?.importedPeople) || !Number.isInteger(result?.importedLinks)) {
+        throw new Error("generic");
       }
-      const importedSpace = parseGedcomToSpace(gedcom, file.name, DEMO_ACCOUNT_ID);
-      const saved = onAction(() => updateWorkspace((current) => ({
-        ...current,
-        activeSpaceId: importedSpace.id,
-        spaces: [...current.spaces, importedSpace],
-      })));
-      if (!saved) return;
       toast.success(tree("gedcomImportedToast", {
-        name: importedSpace.name, count: importedSpace.persons.length, links: importedSpace.relationships.length,
+        name: file.name, count: result.importedPeople, links: result.importedLinks,
       }));
       setSpacesDrawerOpen(false);
+      // The import is already committed. A failed refresh should offer a reload,
+      // never suggest repeating the import.
+      await reloadDbSpaces().catch(() => {});
     } catch (error) {
       if (error.message === "gedcomEmpty") toast.error(tree("gedcomInvalidError"));
       else onAction(() => { throw error; });
@@ -225,6 +268,7 @@ export function useFamilyTreeWorkspace() {
   return {
     t,
     tree,
+    real,
     state,
     storage,
     notice,
@@ -233,6 +277,8 @@ export function useFamilyTreeWorkspace() {
     setSpacesDrawerOpen,
     displaySpaces,
     preferredSpace,
+    spacesLoading,
+    sessionPending,
     sessionUserId,
     sessionUserName,
     reloadDbSpaces,
