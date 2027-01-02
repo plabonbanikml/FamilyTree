@@ -22,10 +22,18 @@ import {
 export function DashboardFamilyHubCard({
   familyCircleItems,
   dbUpcomingEvent,
+  memorialSummary = null,
 }) {
   const t = useTranslations("Dashboard");
   const nav = useTranslations("AppNav");
   const format = useFormatter();
+  const memorialTitle = memorialSummary?.publishedMemorial?.displayName
+    ? t("remembrance.honoring", {
+        name: memorialSummary.publishedMemorial.displayName,
+      })
+    : memorialSummary?.hasOwnArchive
+      ? t("remembrance.ownArchiveTitle")
+      : t("remembrance.emptyTitle");
 
   return (
     <section className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-xs">
@@ -75,7 +83,7 @@ export function DashboardFamilyHubCard({
                     >
                       <div className="relative size-11">
                         <MemberAvatar
-                          person={{ name: person.name }}
+                          person={{ name: person.name, avatar: person.avatar }}
                           className="size-11 border-2 border-primary/20 text-xs transition-colors group-hover:border-primary"
                           sizes="44px"
                         />
@@ -136,7 +144,7 @@ export function DashboardFamilyHubCard({
           </span>
           <div className="min-w-0">
             <p className="truncate text-caption font-semibold text-foreground">
-              {t("remembrance.title")}
+              {memorialTitle}
             </p>
             <p className="truncate text-timestamp text-muted-foreground">
               {nav("memorial")}
