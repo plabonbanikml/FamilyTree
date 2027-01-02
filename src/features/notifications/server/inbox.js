@@ -5,6 +5,8 @@ import { HttpError } from "@/lib/httpError";
 const PREFERENCE_BY_KIND = {
   FAMILY_INVITATION: "familyInvitationAlerts",
   INVITATION_REVOKED: "familyInvitationAlerts",
+  INVITATION_ACCEPTED: "familyInvitationAlerts",
+  INVITATION_DECLINED: "familyInvitationAlerts",
   JOIN_REQUEST: "familyReviewAlerts",
   JOIN_APPROVED: "familyReviewAlerts",
   JOIN_DECLINED: "familyReviewAlerts",
