@@ -482,6 +482,7 @@
       "invalid": "Email or password was not accepted.",
       "successTitle": "Signed in",
       "successDescription": "Your account session is active.",
+      "openDashboard": "Go to dashboard",
       "openFamilyTree": "Open my family tree",
       "demoButton": "Development Demo Access",
       "demoDescription": "Open the fictional development space without signing in. Available only while running the development server.",
@@ -490,7 +491,7 @@
     "register": {
       "metaTitle": "Register | FamilyTree",
       "metaDescription": "Create your FamilyTree account.",
-      "step": "Step 1 of 2 · Account details",
+      "step": "Account details",
       "title": "Begin your family story",
       "description": "Create your local self-hosted account. No email server or SMS provider is required.",
       "firstName": "First name",
@@ -512,7 +513,7 @@
       "termsRequired": "Please acknowledge the development notice.",
       "termsRead": "Read the development notice",
       "termsDetails": "This is a university project. Registration stores your account details in the configured database. Avoid entering real family or health data while the project is in development. This notice is not final legal terms or a privacy policy.",
-      "submit": "Continue to email verification",
+      "submit": "Create account & generate recovery codes",
       "hasAccount": "Already have an account?",
       "loginLink": "Log in",
       "mailUnavailable": "Email delivery is not configured. Registration is available for local development; production requires AUTH_SMTP_HOST and AUTH_SMTP_FROM.",
@@ -848,7 +849,11 @@
     "cancelScheduleTitle": "Cancel this care schedule?",
     "cancelScheduleDescription": "This stops upcoming reminders for this schedule.",
     "revokeConfirmTitle": "Revoke care access?",
-    "revokeConfirmDescription": "This member will no longer view these care details."
+    "revokeConfirmDescription": "This member will no longer view these care details.",
+    "noSpaceError": "Create or join a Family Space in Family Tree before saving care items.",
+    "outgoingCareRequests": "Sent requests awaiting approval",
+    "waitingForResponse": "Waiting for response",
+    "cancelRequest": "Cancel request"
   },
   "Events": {
     "metaTitle": "Events | FamilyTree",
@@ -963,7 +968,7 @@
     "closePoll": "Close poll",
     "votes": "{count} {count, plural, one {vote} other {votes}}",
     "pollClosed": "This poll is closed.",
-    "alreadyVoted": "Your demo vote is recorded.",
+    "alreadyVoted": "Your vote is recorded.",
     "voteOnce": "Each family member can vote once.",
     "eventDiscussion": "Family conversation",
     "messagingIntegrationNote": "Coordinate event updates with your family below.",
@@ -1072,7 +1077,8 @@
     "deleteConfirm": {
       "title": "Cancel and remove this event?",
       "desc": "\"{name}\" will be permanently removed from your Family Space."
-    }
+    },
+    "noSpaceError": "Create or join a Family Space in Family Tree before creating an event."
   },
   "Messaging": {
     "metaTitle": "Messages | FamilyTree",
@@ -1085,6 +1091,7 @@
     "searchConversations": "Search conversations",
     "searchPlaceholder": "Search family chats",
     "noMatches": "No family chats match your search.",
+    "noChatsYet": "No family chats yet. Start a conversation once another member joins your space.",
     "filters": "Conversation filters",
     "all": "All",
     "unread": "Unread",
@@ -1224,7 +1231,7 @@
         "newGroup": "New Group"
       },
       "rooms": {
-        "liveBadge": "LOCAL PREVIEW",
+        "liveBadge": "LIVE ROOM",
         "cinemaSubtitle": "Preview room UI; synchronized playback and voice are not connected",
         "voiceSubtitle": "Self-hosted WebRTC voice room with live chat",
         "mute": "Mute",
@@ -1276,7 +1283,8 @@
         "callJoinFailed": "Could not join the WebRTC call. Please try again.",
         "familyMember": "Family member",
         "noActivePeers": "No one is in the live call yet. Join to notify room members in-app.",
-        "inVideoCount": "{count} in video room"
+        "videoRoomMembers": "Video room · members: {count, number}",
+        "voiceRoomMembers": "Voice room · members: {count, number}"
       },
       "groupsCreate": {
         "title": "Create a Group Chat",
@@ -1433,8 +1441,8 @@
     "openFamilyTree": "Open Family Tree",
     "kinds": {
       "FAMILY_INVITATION": {
-        "title": "Invitation to a family space",
-        "description": "A family administrator invited your account. Ask them for your private code to join."
+        "title": "Family invitation waiting",
+        "description": "You were invited to join a private family space. Accept to join immediately or decline."
       },
       "INVITATION_REVOKED": {
         "title": "Family invitation withdrawn",
@@ -1511,6 +1519,14 @@
       "ROOM_CALL_STARTED": {
         "title": "Live family room call started",
         "description": "A family member started a live voice or video call in a room."
+      },
+      "INVITATION_ACCEPTED": {
+        "title": "Invitation accepted",
+        "description": "A family member accepted your invitation and joined the space."
+      },
+      "INVITATION_DECLINED": {
+        "title": "Invitation declined",
+        "description": "An invited person declined your invitation to join the space."
       }
     },
     "metaTitle": "Notifications | FamilyTree",
@@ -1562,7 +1578,12 @@
     "openEmergency": "Open Emergency Feed",
     "openEmergencyBridge": "Open Emergency Bridge",
     "openMessages": "Open Messages",
-    "openBeneficiaryAccess": "Open Beneficiary Access"
+    "openBeneficiaryAccess": "Open Beneficiary Access",
+    "viewInvitation": "View invitation",
+    "acceptInvitation": "Accept",
+    "declineInvitation": "Decline",
+    "invitationAccepted": "Invitation accepted! You are now a member.",
+    "invitationDeclined": "Invitation declined."
   },
   "RealDashboard": {
     "metaTitle": "Your family overview | FamilyTree",
@@ -1686,8 +1707,11 @@
     "overviewLoadError": "Could not load your family overview right now.",
     "retryOverview": "Retry overview",
     "remembrance": {
-      "title": "Honoring Grandfather Abdul Karim",
-      "subtitle": "Visit his Digital Memorial to leave a prayer or read his stories"
+      "title": "Preserve family memories",
+      "subtitle": "Create or visit a consent-based Digital Memorial archive",
+      "emptyTitle": "Preserve family memories",
+      "ownArchiveTitle": "Your Digital Memorial archive",
+      "honoring": "Honoring {name}"
     },
     "trustStrip": {
       "bridgeTitle": "Protecting Loved Ones · Emergency Bridge",
@@ -1765,7 +1789,7 @@
   "FamilyTree": {
     "showMoreMembers": "Show more members ({remaining} remaining)",
     "metaTitle": "Family Tree | FamilyTree",
-    "metaDescription": "Explore a fictional, interactive family tree in the FamilyTree development preview.",
+    "metaDescription": "Manage your private family spaces, invitations, and interactive family tree.",
     "eyebrow": "FAMILY CONNECTIONS",
     "title": "Family Tree",
     "description": "Explore three generations, find a relative, and try a mock invitation.",
@@ -1921,6 +1945,7 @@
     },
     "quickAddTitle": "Quick add relative",
     "quickAddSubtitle": "Adding {relation} for {name} directly onto the tree.",
+    "connectTargetLabel": "Connect to family member",
     "connectToPerson": "Relationship to {name}",
     "quickRelations": {
       "none": "Standalone (connect later)",
@@ -2067,7 +2092,7 @@
       "eligibleNote": "You are verified and discoverable in Social Feed suggestions (never added to others' Family Trees).",
       "notEligibleNote": "Complete Profile + KYC verification to earn a Blue Verified badge and appear in Social Feed suggestions.",
       "suggestionsTitle": "Verified Suggestions",
-      "socialFeedOnlyNotice": "Only Blue & Golden verified members appear here. Connecting adds them to Social Feed only — never to your Family Tree.",
+      "socialFeedOnlyNotice": "Family space members and verified profiles appear here. Connecting adds them to Social Feed only — never to your Family Tree.",
       "viaVerifiedFamily": "Via {name}'s verified family",
       "connectFeedOnly": "Connect in Feed",
       "connectedInFeed": "Connected (Feed Only)",
@@ -2107,6 +2132,7 @@
       "activeNow": "Active now",
       "recent": "{time} ago",
       "emptyHint": "Invite family members in Family Tree to see them here.",
+      "noSpaceHint": "Create or join a Family Space to see active family members here.",
       "goToTree": "Open Family Tree"
     },
     "publishing": "Posting…",
@@ -2124,7 +2150,11 @@
     "friendsEmptyTitle": "No circle posts yet",
     "friendsEmptyDescription": "Posts shared with your verified circle will appear here.",
     "photosEmptyTitle": "No photo posts yet",
-    "photosEmptyDescription": "Share a photo moment to see it in this gallery."
+    "photosEmptyDescription": "Share a photo moment to see it in this gallery.",
+    "noSpaceError": "Create or join a Family Space in Family Tree before posting.",
+    "noSpaceBannerTitle": "Create a Family Space to post",
+    "noSpaceBannerDesc": "Family posts live inside your private Family Space. Set up your space or accept an invitation first.",
+    "noSpaceBannerCta": "Open Family Tree"
   },
   "EmergencyFeed": {
     "metaTitle": "Family Emergency Feed | FamilyTree",
@@ -2182,7 +2212,7 @@
     "coordinatedBy": "Coordinated by",
     "you": "Family member",
     "coveredCount": "{covered} of {needed} support places filled",
-    "participantCount": "{count} family members involved",
+    "participantCount": "{count, plural, =1 {1 family member involved} other {# family members involved}}",
     "openEmergency": "Open coordination",
     "backToFeed": "Back to emergency feed",
     "priorities": {
@@ -2220,7 +2250,7 @@
     "notEmergencyService": "For life-threatening emergencies, always call local emergency services first.",
     "supportNeeded": "Support needed",
     "slotCount": "{count} support shifts",
-    "taskCount": "{count} help requests",
+    "taskCount": "{count, plural, one {# help request} other {# help requests}}",
     "coordinateSupport": "Coordinate family support",
     "latestSituationUpdate": "Latest situation update",
     "noUpdates": "No updates yet.",
@@ -2327,7 +2357,7 @@
       "iCanDonate": "I Can Donate",
       "callNow": "Call Now",
       "viewDetails": "View Details",
-      "responsesCount": "{count} Responses",
+      "responsesCount": "{count, plural, =1 {1 Response} other {# Responses}}",
       "boostUrgency": "Boost urgency",
       "lowerUrgency": "Lower urgency",
       "helpingToast": "You offered to help — the family coordinator has been notified."
@@ -2347,7 +2377,8 @@
     "noTasksYet": "No help requests added yet.",
     "claimedBy": "Claimed by {name}",
     "deleteCommentTitle": "Delete this comment?",
-    "deleteCommentDescription": "This permanently removes your comment from the discussion."
+    "deleteCommentDescription": "This permanently removes your comment from the discussion.",
+    "noSpaceError": "Create or join a Family Space in Family Tree before posting an emergency alert."
   },
   "DeathVault": {
     "eyebrow": "Legacy planning · Private vault",
@@ -2355,7 +2386,7 @@
     "description": "Prepare private letters, wishes, deeds, and instructions for your real Family Tree members. Protected by 2-of-N independent verifier quorum and cooling-off safeguards.",
     "addItem": "Add vault item",
     "simulationNotice": "Frontend simulation only. No real verification, encryption, secure storage, legal inheritance, or automatic release.",
-    "saved": "Vault item added to this temporary demo.",
+    "saved": "Vault item saved to your private vault.",
     "reauthRequired": "Unlock the demo vault before adding an item.",
     "yourVault": "Your private vault",
     "receivedLegacy": "Received legacy",
@@ -2671,7 +2702,7 @@
       "spaceSwitchedToast": "Vault linked to {space}.",
       "singleSpaceNote": "Currently linked to \"{space}\". Create or join another Family Space to switch.",
       "deleteVaultTitle": "Delete this vault",
-      "deleteVaultDesc": "Permanently remove this vault and all locally saved items while the vault is Active.",
+      "deleteVaultDesc": "Permanently remove this vault and all saved items while the vault is Active.",
       "deleteVaultBtn": "Delete vault",
       "deleteVaultConfirmTitle": "Delete your Legacy Vault?",
       "deleteVaultConfirmDesc": "This removes your vault items, access key, and role assignments from this browser.",
@@ -2749,7 +2780,7 @@
     "unassignedBadge": "Unassigned",
     "ownerOnlyBadge": "Owner-only",
     "assignedCountShort": "{count} assigned",
-    "unassignedReminder": "{count} releasable item(s) currently have no beneficiary assigned.",
+    "unassignedReminder": "{count, plural, one {# releasable item has} other {# releasable items have}} no beneficiary assigned.",
     "unassignedSaveHint": "No beneficiary selected — this item will be saved as Unassigned until you assign someone.",
     "noBeneficiariesYetHint": "No beneficiaries added yet. You can save now as Unassigned and assign members later in People & Quorum.",
     "neverRuleOwnerOnlyNote": "Private only: this item will never be released to anyone and always stays visible only to you.",
@@ -2778,7 +2809,7 @@
       "pinInvalid": "PIN must be 4 to 6 digits.",
       "requireKeyLabel": "Require Emergency Access Key for beneficiaries",
       "requireKeyDesc": "When turned on, released beneficiaries must enter your FT-VAULT key once before viewing unlocked items.",
-      "localStorageNote": "UI preview saved privately per account in this browser. Backend schema sync is the next step.",
+      "localStorageNote": "Saved privately to your encrypted Death Vault in MariaDB with owner-only access until quorum release.",
       "createBtn": "Create My Vault",
       "createdToast": "Your Legacy Vault has been created.",
       "createError": "Could not create your Legacy Vault. Please try again.",
@@ -2875,7 +2906,7 @@
     "profileEyebrow": "Family profile",
     "privateToFamily": "Private to family",
     "browseFeed": "Explore social feed",
-    "saved": "Profile changes saved in this demo.",
+    "saved": "Profile changes saved.",
     "copied": "Profile UID copied.",
     "coverAlt": "Profile cover",
     "avatarAlt": "Profile photo",
@@ -3122,7 +3153,7 @@
     "sessionsEnded": "Other demo sessions marked signed out.",
     "loginActivity": "Login activity",
     "recentLogin": "Recent demo sign-in · Dhaka · today",
-    "criticalAlertNote": "Module-specific preferences are mock controls.",
+    "criticalAlertNote": "Notification preferences are saved to your account settings. Critical safety alerts always remain highlighted.",
     "quietStart": "Quiet hours start",
     "quietEnd": "Quiet hours end",
     "criticalAlerts": "Critical emergency and safety alerts remain clearly identified.",
@@ -3460,11 +3491,11 @@
     "openFamilySetup": "Explore family space setup",
     "spaces": "Family spaces",
     "privacyScope": "Each family space has its own people and relationships. This is a fictional local demo.",
-    "privacyScopeDb": "Each family space has its own members and relationships. Access requires approval from the owner or an administrator.",
+    "privacyScopeDb": "Each family space has its own members and relationships. Only owners and admins can invite members.",
     "switchSpace": "Choose family space",
     "chooseSpace": "Choose a space",
     "skipped": "You can set up a family space whenever you are ready.",
-    "setup": "Create or join a family space",
+    "setup": "Create a family space",
     "familyName": "Family space name",
     "createFamily": "Create family space",
     "joinCode": "16-digit invitation code",
@@ -3484,13 +3515,13 @@
     "leave": "Leave this space",
     "invites": "Invitations",
     "inviteNote": "Codes are for this fictional demo. A code is bound to one recipient and expires after 48 hours.",
-    "inviteNoteDb": "Each invitation is tied to a recipient account and expires after 7 days.",
+    "inviteNoteDb": "Search by email or name to preview a profile and send a direct invitation. Invitations expire after 7 days.",
     "recipientAccountId": "Recipient’s account ID",
     "recipient": "Recipient",
     "generateInvite": "Generate invitation code",
     "expires": "Expires {date}",
     "simulateRedeem": "Simulate recipient using code",
-    "revoke": "Revoke code",
+    "revoke": "Revoke invitation",
     "simulateRecipientConsent": "Simulate recipient consent",
     "revokeAccess": "Revoke access",
     "unknown": "Unknown person",
@@ -3589,11 +3620,40 @@
     },
     "jumpToManagement": "Review changes",
     "incomingInvitations": "Incoming invitations",
-    "incomingInvitationsNote": "You have open invitations below. Enter the 16-digit invitation code shared by the family owner or admin above to request access.",
+    "incomingInvitationsNote": "You have open family invitations below. Accept to join immediately as a member, or decline.",
     "transferOwnership": "Transfer family ownership",
     "transferOwnershipDesc": "Choose an active family member to become the new OWNER. Required before you can leave this space or delete your account.",
     "transferOwnershipConfirm": "Are you sure? Ownership will transfer immediately and you will become a regular active member.",
-    "transferOwnershipButton": "Transfer ownership"
+    "transferOwnershipButton": "Transfer ownership",
+    "searchMemberLabel": "Search by email or name",
+    "searchMemberPlaceholder": "Type an email address or name...",
+    "searchingAccounts": "Searching accounts...",
+    "noMatchingAccounts": "No matching accounts found.",
+    "sendInvite": "Send invite",
+    "inviteAlreadySent": "Invite sent",
+    "alreadyMember": "Already a member",
+    "privateProfileBadge": "Private profile",
+    "inviteSentToast": "Invitation sent to {name}.",
+    "acceptInvite": "Accept",
+    "declineInvite": "Decline",
+    "invitedBy": "Invited by {name}",
+    "inviteAcceptedToast": "You joined {name}.",
+    "inviteDeclinedToast": "Invitation to {name} declined.",
+    "sentInvitations": "Sent invitations",
+    "activeMembers": "Active members",
+    "inviteMember": "Invite",
+    "inviteDrawerTitle": "Invite family members",
+    "inviteDrawerDescription": "Search by email or name, preview a profile, and send a direct invitation. Manage pending invites and active members here.",
+    "unplacedMembersTitle": "{count, plural, one {# joined member isn't on the tree yet} other {# joined members aren't on the tree yet}}",
+    "unplacedMembersHint": "Click a name below to place them on your family tree and link their relationship.",
+    "placeOnTree": "Place {name}",
+    "pickJoinedMember": "Joined family member (optional)",
+    "pickJoinedMemberHint": "Select someone who already joined this family space, or type a new relative below.",
+    "manualPersonOption": "Someone without an account",
+    "linkedAccountBadge": "Linked to this member's account",
+    "visibilityLabel": "Who can see this person",
+    "visibilityFamily": "Visible to family",
+    "visibilityRestricted": "Restricted (Owner & Admin only)"
   },
   "Memorial": {
     "metaTitle": "Digital Memorial | FamilyTree",
@@ -3672,7 +3732,7 @@
       "epitaphLabel": "Short epitaph or life motto (optional)",
       "epitaphPlaceholder": "A short line you want remembered beside your name…",
       "optInNotice": "Strict opt-in privacy: New entries default to Private Draft, and Memorial publishing, Auto-Post, and AI Companion all start OFF.",
-      "localStorageNote": "UI preview saved privately per account in this browser. API & MariaDB sync follow next.",
+      "localStorageNote": "Saved privately to your Digital Memorial archive in MariaDB. Nothing is published without your explicit opt-in consent.",
       "createBtn": "Create My Archive",
       "createdToast": "Your private Digital Memorial archive is ready."
     },
@@ -4049,7 +4109,7 @@
     },
     "scans": {
       "title": "QR Scan & Live GPS Alert Log",
-      "subtitle": "Every QR scan or AI Photo Identification logs responder GPS coordinates, map pin, and automated SMS/Call receipts.",
+      "subtitle": "Every QR scan or AI Photo Identification logs responder GPS coordinates (when shared) and in-app family alert receipts. External SMS and automated carrier calls are not sent in self-hosted mode.",
       "simulateScan": "Test Automated GPS Scan",
       "simulatedLocation": "Test Emergency GPS Scan",
       "testScan": "Test Emergency Scan - Location Not Captured",
@@ -4082,7 +4142,7 @@
       "resendUpdate": "Send Updated Location & Note",
       "smsShort": "SMS",
       "callShort": "Call",
-      "inAppSummary": "Alert saved — {count} active family member(s) notified in-app.",
+      "inAppSummary": "Alert saved — {count, plural, one {# active family member} other {# active family members}} notified in-app.",
       "noExternalCarrierNote": "Self-hosted mode: no external SMS or automated phone call was placed. Use the contact buttons above to dial manually from your device.",
       "inAppDelivered": "In-app delivered",
       "externalSmsDisabled": "External SMS off",
@@ -4125,7 +4185,7 @@
       "emergencyOnlyBadge": "Emergency Responders Only",
       "consentFirstBadge": "Consent-First AI",
       "portalTitle": "Identify Accident Victim & Unlock Emergency QR",
-      "portalSubtitle": "If a person is unconscious or hospitalized without a visible QR card, upload or snap a photo. For opted-in members, FamilyTree instantly unlocks their Emergency QR Card and automatically dispatches your live GPS, SMS, and voice calls to their family.",
+      "portalSubtitle": "If a person is unconscious or hospitalized without a visible QR card, upload or snap a photo. For opted-in members, FamilyTree unlocks their Emergency QR Card, logs an in-app family alert with your shared GPS location, and shows manual tap-to-call numbers. External SMS and automated carrier calls are disabled in self-hosted mode.",
       "openPortal": "Open Public AI Photo ID Portal",
       "openPortalShort": "AI Photo ID Portal",
       "noQrPrompt": "Found an unconscious person without a QR card?",
@@ -4150,7 +4210,7 @@
       "identifyAndAlert": "Identify Member & Auto-Alert Family",
       "scanning": "Matching opted-in emergency index (≥85% threshold)...",
       "matchConfirmed": "Verified Opt-In Match: {name} ({confidence}% confidence)",
-      "autoNotifiedNote": "Live GPS pin, SMS, and automated family calls have been dispatched.",
+      "autoNotifiedNote": "An in-app family alert with your shared GPS location (if available) has been logged. Use the contact buttons below to dial manually — external SMS and automated calls are disabled in self-hosted mode.",
       "qrUnlockedTitle": "Emergency QR Bridge Unlocked",
       "qrUnlockedDesc": "Doctors or relatives can scan this QR directly for blood group, allergies, and medical contacts.",
       "openDirectQrPage": "Open Full Public QR Page",
@@ -4381,6 +4441,8 @@
       "desc": "Notify independent Trusted Verifiers to review evidence and begin the safeguard protocol. Nothing releases immediately.",
       "submitBtn": "Submit report",
       "submittedToast": "Passing report submitted for Trusted Verifier review."
-    }
+    },
+    "verifierAcceptedToast": "You accepted the trusted verifier role.",
+    "verifierDeclinedToast": "You declined the trusted verifier role."
   }
 }
