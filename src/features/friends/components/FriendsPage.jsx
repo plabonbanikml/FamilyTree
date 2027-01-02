@@ -18,7 +18,6 @@ import { useFriendsWorkspace } from "@/features/friends/hooks/useFriendsWorkspac
 export function FriendsPage() {
   const t = useTranslations("Friends");
   const sf = useTranslations("SocialFeed");
-  const nav = useTranslations("AppNav");
   const format = useFormatter();
   const ws = useFriendsWorkspace();
 
