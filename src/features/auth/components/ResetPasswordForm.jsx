@@ -100,7 +100,7 @@ export function ResetPasswordForm({ expired = false }) {
           <AlertDescription>{t("reset.successDescription")}</AlertDescription>
         </Alert>
       ) : (
-        <form noValidate onSubmit={handleSubmit} className="space-y-5">
+        <form method="post" noValidate onSubmit={handleSubmit} className="space-y-5">
           <FormField
             id="reset-email"
             label={t("common.email")}
