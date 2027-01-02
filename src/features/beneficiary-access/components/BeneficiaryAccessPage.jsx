@@ -227,6 +227,7 @@ export function BeneficiaryAccessPage() {
             manualItems={ws.manualItems}
             canSubmitReport={ws.canSubmitReport}
             onOpenReport={() => ws.setReportOpen(true)}
+            onSetAcceptance={ws.setAcceptance}
             onVoteAsVerifier={ws.voteAsVerifier}
             onToggleManualApproval={ws.toggleManualApproval}
           />
