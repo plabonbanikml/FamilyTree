@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   MAX_IMAGES_PER_ENTRY,
@@ -31,6 +31,8 @@ export function useArchiveItemForm({ initialItem, onSave, onOpenChange }) {
   const [media, setMedia] = useState(() => normalizeEntryMedia(initialItem));
   const [mediaError, setMediaError] = useState("");
   const [readingFiles, setReadingFiles] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const hasVideo = media.some((entry) => entry.kind === "video");
   const imageCount = media.filter((entry) => entry.kind === "image").length;
@@ -118,21 +120,30 @@ export function useArchiveItemForm({ initialItem, onSave, onOpenChange }) {
     setMediaError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    if (!title.trim() || !summary.trim()) return;
-    onSave({
-      id: initialItem?.id || null,
-      category,
-      title: title.trim(),
-      year: String(year || "").trim(),
-      summary: summary.trim(),
-      visibility,
-      allowAi: visibility === "memorial" ? allowAi : false,
-      media,
-      updatedAt: todayIso(),
-    });
-    onOpenChange(false);
+    if (savingRef.current || readingFiles || !title.trim() || !summary.trim()) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const ok = await onSave({
+        id: initialItem?.id || null,
+        category,
+        title: title.trim(),
+        year: String(year || "").trim(),
+        summary: summary.trim(),
+        visibility,
+        allowAi: visibility === "memorial" ? allowAi : false,
+        media,
+        updatedAt: todayIso(),
+      });
+      if (ok !== false) {
+        onOpenChange(false);
+      }
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   }
 
   return {
@@ -151,6 +162,7 @@ export function useArchiveItemForm({ initialItem, onSave, onOpenChange }) {
     media,
     mediaError,
     readingFiles,
+    saving,
     hasVideo,
     imageCount,
     handleVisibilityChange,
