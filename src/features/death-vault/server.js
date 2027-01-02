@@ -20,11 +20,9 @@ export {
 } from "./server/vault";
 
 export {
-  syncVaultProtocolState,
   submitPassingReport,
   voteOnVaultReport,
   disputeOrResetVault,
-  isActiveSpaceMember,
 } from "./server/protocol";
 
 export {
@@ -32,8 +30,6 @@ export {
   deleteVaultItemAttachment,
   getAuthorizedVaultAttachmentFile,
   getAuthorizedVaultEvidenceFile,
-  resolveSafeVaultFilePath,
-  removePrivateVaultFile,
   queuePrivateVaultFiles,
   cleanupPrivateVaultFiles,
 } from "./server/attachments";
