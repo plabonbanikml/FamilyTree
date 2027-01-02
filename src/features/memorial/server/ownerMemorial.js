@@ -2,10 +2,22 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
 import { syncMemorialStage } from "@/features/memorial/server/protocol";
 import { removeMemorialMedia, queueMemorialMediaFiles } from "@/features/memorial/server/media";
 import { serializeProfile } from "@/features/memorial/server/serialize";
 import { isActiveSpaceMember, assertMutableProfile } from "@/features/memorial/server/memorialPolicy";
+
+const AVATAR_USER_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: { select: { visibleToFamily: true } },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
 
 function generateInviteToken() {
   return `mem-${randomBytes(12).toString("hex")}`;
@@ -24,6 +36,7 @@ export async function getOwnerMemorial(userId) {
   const profile = await db.memorialProfile.findUnique({
     where: { id: meta.id },
     include: {
+      owner: { select: AVATAR_USER_SELECT },
       space: { select: { id: true, name: true } },
       entries: {
         orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
@@ -45,7 +58,10 @@ export async function getOwnerMemorial(userId) {
     },
   });
   if (!profile) return { memorialCreated: false, memorial: null };
-  return { memorialCreated: true, memorial: serializeProfile(profile) };
+  return {
+    memorialCreated: true,
+    memorial: serializeProfile(profile, resolveVisibleUserAvatar(profile.owner, userId)),
+  };
 }
 
 export async function createOwnerMemorial(userId, input) {
@@ -68,6 +84,7 @@ export async function createOwnerMemorial(userId, input) {
       ownerUserId: userId,
       spaceId,
       displayName,
+      portraitUrl: input.portraitUrl ? String(input.portraitUrl) : null,
       epitaph: input.epitaph ? String(input.epitaph).slice(0, 240) : null,
       farewellHeadline: input.farewellHeadline
         ? String(input.farewellHeadline).slice(0, 200)
@@ -87,6 +104,7 @@ export async function createOwnerMemorial(userId, input) {
       },
     },
     include: {
+      owner: { select: AVATAR_USER_SELECT },
       space: { select: { id: true, name: true } },
       entries: { include: { media: true } },
       verifiers: { include: { user: { select: { id: true, displayName: true } } } },
@@ -94,7 +112,9 @@ export async function createOwnerMemorial(userId, input) {
       auditEvents: { include: { actor: { select: { id: true, displayName: true } } } },
     },
   });
-  return { memorial: serializeProfile(profile) };
+  return {
+    memorial: serializeProfile(profile, resolveVisibleUserAvatar(profile.owner, userId)),
+  };
 }
 
 export async function updateOwnerMemorial(userId, input) {
