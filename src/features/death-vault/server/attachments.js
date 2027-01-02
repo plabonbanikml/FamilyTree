@@ -11,12 +11,12 @@ import {
   detectAllowedFileMime,
 } from "@/lib/vaultCrypto";
 
-export const VAULT_STORAGE_DIR = resolve(
+const VAULT_STORAGE_DIR = resolve(
   process.cwd(),
   "storage",
   "vault-attachments"
 );
-export const MAX_ATTACHMENTS_PER_ITEM = 5;
+const MAX_ATTACHMENTS_PER_ITEM = 5;
 
 export async function savePrivateVaultFile(file) {
   if (!file || typeof file.arrayBuffer !== "function") {
@@ -65,7 +65,7 @@ export async function cleanupPrivateVaultFiles(storageKeys = []) {
   return { cleaned: uniqueKeys.length };
 }
 
-export function resolveSafeVaultFilePath(storageKey) {
+function resolveSafeVaultFilePath(storageKey) {
   if (!storageKey || storageKey.includes("..") || storageKey.includes("/") || storageKey.includes("\\")) {
     throw new HttpError("notFound", 404);
   }
