@@ -51,15 +51,13 @@ export function ResponderDispatchPanel({
                       {t("dispatch.inAppDelivered")}
                     </span>
                   )}
-                  {(ch.externalSms === "not_supported_self_hosted" ||
-                    ch.smsStatus === "not_supported_self_hosted") && (
+                  {ch.externalSms === "not_supported_self_hosted" && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary-surface px-2 py-0.5 font-medium text-muted-foreground">
                       <MessageSquare aria-hidden="true" className="size-3" />
                       {t("dispatch.externalSmsDisabled")}
                     </span>
                   )}
-                  {(ch.externalPhoneCall === "manual_device_dialer_only" ||
-                    ch.callStatus === "manual_device_dialer_only") && (
+                  {ch.externalPhoneCall === "manual_device_dialer_only" && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-secondary-surface px-2 py-0.5 font-medium text-muted-foreground">
                       <PhoneCall aria-hidden="true" className="size-3" />
                       {t("dispatch.manualDialerOnly")}
