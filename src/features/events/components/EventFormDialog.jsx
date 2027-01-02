@@ -189,7 +189,6 @@ export function EventFormDialog({
       photos: event?.photos || [],
       announcements: event?.announcements || [],
       coOrganizers: event?.coOrganizers || [],
-      invited: event?.invited ?? false,
     });
     setOpen(false);
   }
