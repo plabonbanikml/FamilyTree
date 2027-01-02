@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { CheckCircle2, CircleAlert, Copy, KeyRound } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import { AuthCard } from "@/features/auth/components/AuthCard";
 import { FormField } from "@/features/auth/components/FormField";
 import { PasswordField } from "@/features/auth/components/PasswordField";
@@ -24,7 +24,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function RegisterForm() {
   const t = useTranslations("Auth");
-  const router = useRouter();
+  const locale = useLocale();
+  const dashboardPath = locale === "en" ? "/dashboard" : `/${locale}/dashboard`;
   const [values, setValues] = useState({
     firstName: "",
     lastName: "",
@@ -83,8 +84,7 @@ export function RegisterForm() {
           return;
         }
       }
-      router.push("/dashboard");
-      router.refresh();
+      window.location.assign(dashboardPath);
     } catch {
       setSubmitError(true);
     } finally {
@@ -142,8 +142,7 @@ export function RegisterForm() {
               type="button"
               className="flex-1"
               onClick={() => {
-                router.push("/dashboard");
-                router.refresh();
+                window.location.assign(dashboardPath);
               }}
             >
               {t("localSecurity.continueDashboard")}
@@ -161,7 +160,7 @@ export function RegisterForm() {
       eyebrow={t("register.step")}
       wide
     >
-      <form noValidate onSubmit={handleSubmit} className="space-y-5">
+      <form method="post" noValidate onSubmit={handleSubmit} className="space-y-5">
         <div className="grid gap-5 sm:grid-cols-2">
           <FormField
             id="firstName"
