@@ -63,10 +63,11 @@ export function createMemorialActions({
         : "/api/memorial/entries",
       { method: isEdit ? "PATCH" : "POST", body: JSON.stringify(payload) }
     );
-    if (!res) return;
+    if (!res) return false;
     await loadMemorial();
     toast.success(isEdit ? t("notices.itemUpdated") : t("notices.itemAdded"));
     setEditingItem(null);
+    return true;
   }
 
   async function handleConfirmDeleteItem() {
