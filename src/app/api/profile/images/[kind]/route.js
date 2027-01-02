@@ -10,8 +10,10 @@ export async function GET(request, { params }) {
   if (!userId) return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
   try {
     const { kind } = await params;
-    const personId = new URL(request.url).searchParams.get("personId");
-    const image = await getProfileImage(userId, kind, personId);
+    const paramsUrl = new URL(request.url).searchParams;
+    const personId = paramsUrl.get("personId");
+    const targetUserId = paramsUrl.get("userId");
+    const image = await getProfileImage(userId, kind, personId, targetUserId);
     return new Response(image.data, { headers: { ...NO_STORE, "Content-Type": image.contentType } });
   } catch (error) {
     if (error instanceof HttpError) return Response.json({ error: error.message }, { status: error.status, headers: NO_STORE });
