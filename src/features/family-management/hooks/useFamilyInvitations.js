@@ -166,6 +166,7 @@ export function useFamilyInvitations({ space, onAction, sessionUserId, onRefresh
       setResults((current) =>
         current.map((item) => (item.id === invite.targetUserId ? { ...item, hasOpenInvite: false } : item)),
       );
+      toast.success(t("inviteRevokedToast", { name: invite.recipientName || t("unknown") }));
       await reloadDbData();
       await onRefresh?.();
     } catch (error) {
