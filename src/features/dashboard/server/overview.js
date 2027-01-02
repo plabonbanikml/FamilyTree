@@ -1,13 +1,36 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
+
+const AVATAR_USER_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: { select: { visibleToFamily: true } },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
 
 export async function getDashboardOverview(userId) {
   const db = getPrisma();
-  const [user, spaceIds] = await Promise.all([
+  const [user, spaceIds, ownMemorial] = await Promise.all([
     db.user.findUnique({ where: { id: userId }, select: { id: true, displayName: true, email: true } }),
     getActiveSpaceIds(db, userId),
+    db.memorialProfile.findUnique({
+      where: { ownerUserId: userId },
+      select: { id: true, displayName: true, stage: true },
+    }),
   ]);
+
+  const buildMemorialSummary = (publishedMemorial = null) => ({
+    hasOwnArchive: Boolean(ownMemorial),
+    ownDisplayName: ownMemorial?.displayName || null,
+    ownStage: ownMemorial?.stage || null,
+    publishedMemorial: publishedMemorial || null,
+  });
 
   if (!spaceIds.length) {
     return {
@@ -18,6 +41,7 @@ export async function getDashboardOverview(userId) {
       activeEmergencies: [],
       recentPosts: [],
       unreadNotifications: 0,
+      memorialSummary: buildMemorialSummary(null),
     };
   }
 
@@ -30,7 +54,7 @@ export async function getDashboardOverview(userId) {
     primaryMembership?.status === "ACTIVE" &&
     ["OWNER", "ADMIN"].includes(primaryMembership.role);
 
-  const [persons, upcomingEvents, activeEmergencies, recentPosts, unreadNotifications] = await Promise.all([
+  const [persons, upcomingEvents, activeEmergencies, recentPosts, unreadNotifications, publishedMemorial] = await Promise.all([
     db.person.findMany({
       where: {
         spaceId: spaceIds[0],
@@ -44,7 +68,14 @@ export async function getDashboardOverview(userId) {
               ],
             }),
       },
-      select: { id: true, name: true, gender: true, linkedUserId: true, birthYear: true },
+      select: {
+        id: true,
+        name: true,
+        gender: true,
+        linkedUserId: true,
+        birthYear: true,
+        linkedUser: { select: AVATAR_USER_SELECT },
+      },
       orderBy: { createdAt: "asc" },
       take: 12,
     }),
@@ -91,13 +122,23 @@ export async function getDashboardOverview(userId) {
         createdAt: true,
         visibility: true,
         authorId: true,
-        author: { select: { displayName: true } },
+        author: { select: AVATAR_USER_SELECT },
       },
       orderBy: { createdAt: "desc" },
       take: 5,
     }),
     db.notification.count({
       where: { recipientId: userId, readAt: null },
+    }),
+    db.memorialProfile.findFirst({
+      where: {
+        spaceId: { in: spaceIds },
+        stage: "PUBLISHED",
+        publishMemorial: true,
+        audience: { in: ["FAMILY", "PUBLIC"] },
+      },
+      select: { id: true, displayName: true },
+      orderBy: { publishedAt: "desc" },
     }),
   ]);
 
@@ -143,14 +184,33 @@ export async function getDashboardOverview(userId) {
       post.authorId === userId
   );
 
+  const familyCircle = persons.map((person) => ({
+    id: person.id,
+    name: person.name,
+    gender: person.gender,
+    linkedUserId: person.linkedUserId,
+    birthYear: person.birthYear,
+    avatar: resolveVisibleUserAvatar(person.linkedUser, userId),
+  }));
+  const serializedRecentPosts = visibleRecentPosts.map((post) => ({
+    id: post.id,
+    content: post.content,
+    createdAt: post.createdAt,
+    visibility: post.visibility,
+    authorId: post.authorId,
+    author: { displayName: post.author?.displayName || "" },
+    authorAvatar: resolveVisibleUserAvatar(post.author, userId),
+  }));
+
   return {
     user,
     spacesCount: spaceIds.length,
     primarySpaceId: spaceIds[0],
-    familyCircle: persons,
+    familyCircle,
     upcomingEvents: visibleUpcomingEvents,
     activeEmergencies: visibleEmergencies,
-    recentPosts: visibleRecentPosts,
+    recentPosts: serializedRecentPosts,
     unreadNotifications,
+    memorialSummary: buildMemorialSummary(publishedMemorial),
   };
 }
