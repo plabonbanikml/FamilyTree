@@ -16,7 +16,6 @@ export function PasswordField({ id, label, error, hint, ...inputProps }) {
       <div className="relative">
         <Input
           id={id}
-          name={id}
           type={visible ? "text" : "password"}
           className="pr-13"
           aria-invalid={Boolean(error)}
