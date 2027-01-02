@@ -9,6 +9,7 @@ import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
 export function ActivePresenceBar({
   members = [],
   loading = false,
+  hasSpace = true,
   myActive = true,
   onToggleActive,
 }) {
@@ -64,7 +65,7 @@ export function ActivePresenceBar({
         </div>
       ) : members.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-secondary-surface/40 px-3.5 py-3 text-caption text-muted-foreground">
-          <span>{t("presence.emptyHint")}</span>
+          <span>{t(hasSpace ? "presence.emptyHint" : "presence.noSpaceHint")}</span>
           <Link
             href="/family-tree"
             className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
