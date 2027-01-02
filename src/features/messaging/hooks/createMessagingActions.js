@@ -201,14 +201,13 @@ export function createMessagingActions({
     }
   }
 
-  async function handleCreateRoom({ name, mode, mediaUrl }) {
+  async function handleCreateRoom({ name, mode }) {
     if (!name?.trim()) return false;
     setCreating(true);
     try {
       const res = await messagingMutation("/api/messages/rooms", "POST", {
         title: name.trim(),
         roomMode: mode,
-        roomMediaUrl: mediaUrl || null,
         spaceId: spaces[0]?.id || undefined,
       });
       setRoomDialogOpen(false);
