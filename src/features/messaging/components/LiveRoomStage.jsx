@@ -21,8 +21,9 @@ import { Input } from "@/components/ui/input";
 import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { useWebRtcRoom } from "@/features/messaging/hooks/useWebRtcRoom";
 
-function MediaStreamTile({ stream, label, muted = false, audioOnly = false }) {
+function MediaStreamTile({ stream, label, avatarName = null, muted = false, audioOnly = false }) {
   const ref = useRef(null);
+  const cleanAvatarName = avatarName || String(label || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || label;
 
   useEffect(() => {
     if (ref.current && stream) {
@@ -34,7 +35,7 @@ function MediaStreamTile({ stream, label, muted = false, audioOnly = false }) {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3">
         <audio ref={ref} autoPlay playsInline muted={muted} />
-        <MemberAvatar person={{ name: label }} className="size-9" sizes="36px" />
+        <MemberAvatar person={{ name: cleanAvatarName }} className="size-9" sizes="36px" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-caption font-semibold text-foreground">
             {label}
@@ -237,6 +238,7 @@ export function LiveRoomStage({
                 <MediaStreamTile
                   stream={rtc.localStream}
                   label={`${myName} (${t("living.rooms.you")})`}
+                  avatarName={myName}
                   muted
                   audioOnly={!localHasVideo}
                 />
