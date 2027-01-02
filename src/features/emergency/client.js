@@ -4,7 +4,9 @@ export async function createEmergencyAlert(payload) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return res.ok;
+  if (res.ok) return { ok: true, error: null };
+  const data = await res.json().catch(() => null);
+  return { ok: false, error: data?.error || null };
 }
 
 export async function patchEmergencyAlert(alertId, payload) {
