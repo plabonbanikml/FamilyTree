@@ -1,6 +1,6 @@
 import { toIsoDate, todayIso, addDaysIso } from "../../../lib/dateUtils.js";
 
-export { toIsoDate, todayIso, addDaysIso };
+export { todayIso, addDaysIso };
 
 export const CARE_CATEGORIES = [
   "medical",
@@ -110,51 +110,5 @@ export function listOccurrences(tasks, from, days = 1) {
   }
   return result.sort(
     (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)
-  );
-}
-
-export function updateOccurrence(
-  tasks,
-  taskId,
-  date,
-  time,
-  status,
-  actorId,
-  now = new Date().toISOString()
-) {
-  if (!["completed", "snoozed", "skipped", "unconfirmed"].includes(status)) {
-    return tasks;
-  }
-  return (tasks || []).map((task) => {
-    if (task.id !== taskId) return task;
-    const occ = Array.isArray(task.occurrences) ? task.occurrences : [];
-    const existing = occ.find(
-      (item) => item.date === date && item.time === time
-    );
-    if (existing && existing.status === status) return task;
-    const nextOcc = { date, time, status, actorId, confirmedAt: now };
-    return {
-      ...task,
-      occurrences: existing
-        ? occ.map((item) =>
-            item.date === date && item.time === time ? nextOcc : item
-          )
-        : [...occ, nextOcc],
-    };
-  });
-}
-
-export function hasScheduleConflict(tasks, candidate) {
-  return (tasks || []).some(
-    (task) =>
-      !task.cancelled &&
-      task.id !== candidate.id &&
-      (task.recipientPersonId || task.recipientName) ===
-        (candidate.recipientPersonId || candidate.recipientName) &&
-      task.category === candidate.category &&
-      task.startDate === candidate.startDate &&
-      (task.times || []).some((time) => (candidate.times || []).includes(time)) &&
-      task.title.trim().toLocaleLowerCase() ===
-        candidate.title.trim().toLocaleLowerCase()
   );
 }
