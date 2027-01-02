@@ -77,15 +77,13 @@ export function useEventActions({
             body: JSON.stringify(event),
           });
           const data = await res.json().catch(() => null);
-          if (!res.ok) throw new Error("save_failed");
+          if (!res.ok) throw new Error(data?.error || "save_failed");
           if (data?.event?.id) {
             setEvents((current) =>
               current.map((item) =>
                 item.id === event.id
                   ? {
-                      ...item,
-                      id: data.event.id,
-                      organizerId: data.event.organizerId,
+                      ...data.event,
                       organizerName: data.event.organizerName || sessionUserName,
                     }
                   : item
@@ -94,9 +92,9 @@ export function useEventActions({
           }
         }
         toast.success(t("eventSavedNotice"));
-      } catch {
+      } catch (error) {
         setEvents(snapshot);
-        toast.error(t("eventSaveError"));
+        toast.error(error?.message === "noSpace" ? t("noSpaceError") : t("eventSaveError"));
       }
     });
   }
@@ -140,9 +138,9 @@ export function useEventActions({
         });
         if (!res.ok) throw new Error("delete_failed");
         toast.success(t("eventCancelledNotice"));
-      } catch {
+      } catch (error) {
         setEvents(snapshot);
-        toast.error(t("eventSaveError"));
+        toast.error(error?.message === "noSpace" ? t("noSpaceError") : t("eventSaveError"));
       }
     });
   }
@@ -216,7 +214,8 @@ export function useEventActions({
         }),
       });
       if (!res.ok) {
-        toast.error(t("eventSaveError"));
+        const data = await res.json().catch(() => null);
+        toast.error(data?.error === "noSpace" ? t("noSpaceError") : t("eventSaveError"));
         return;
       }
       toast.success(t("wishSent", { name: item.name }));
