@@ -4,7 +4,6 @@ import { getCurrentUserId } from "@/features/auth/server/currentUser";
 import { NotificationProvider } from "@/features/notifications/context/NotificationContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { SocialFeedProvider } from "@/features/social-feed/context/SocialFeedContext";
-import { MessagingProvider } from "@/features/messaging/context/MessagingContext";
 import { CareProvider } from "@/features/family-care/context/CareContext";
 import { EmergencyProvider } from "@/features/emergency/context/EmergencyContext";
 
@@ -15,5 +14,5 @@ export default async function ApplicationLayout({ children, params }) {
     const { locale } = await params;
     redirect({ href: "/login", locale });
   }
-  return <NotificationProvider><SocialFeedProvider><MessagingProvider><CareProvider><EmergencyProvider><AppShell>{children}</AppShell></EmergencyProvider></CareProvider></MessagingProvider></SocialFeedProvider></NotificationProvider>;
+  return <NotificationProvider><SocialFeedProvider><CareProvider><EmergencyProvider><AppShell>{children}</AppShell></EmergencyProvider></CareProvider></SocialFeedProvider></NotificationProvider>;
 }
