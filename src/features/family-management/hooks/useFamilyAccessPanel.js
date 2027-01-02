@@ -27,15 +27,10 @@ export function useFamilyAccessPanel({
   const [saving, setSaving] = useState(false);
   const [incomingInvites, setIncomingInvites] = useState([]);
   const savingRef = useRef(false);
-  const onActionRef = useRef(onAction);
   const invitesLoadRef = useRef(0);
 
   const isDbMode = Boolean(sessionUserId);
   const isDbSpace = Boolean(space?.isDbSpace);
-
-  useEffect(() => {
-    onActionRef.current = onAction;
-  }, [onAction]);
 
   useEffect(() => {
     if (!isDbMode) {
