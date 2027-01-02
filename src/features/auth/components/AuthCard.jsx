@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Card, CardContent } from "@/components/ui/card";
 
-export function AuthCard({ title, description, eyebrow, footer, children, wide = false, sideContent }) {
+export function AuthCard({ title, description, eyebrow, children, wide = false, sideContent }) {
   const t = useTranslations("Auth.common");
   const formContent = (
     <div className="mx-auto w-full min-w-0 max-w-lg">
@@ -14,7 +14,6 @@ export function AuthCard({ title, description, eyebrow, footer, children, wide =
       <Card className="border bg-surface shadow-sm">
         <CardContent className="space-y-5">{children}</CardContent>
       </Card>
-      {footer}
       <p className="mt-5 text-center text-caption text-muted-foreground">{t("demoNotice")}</p>
     </div>
   );
