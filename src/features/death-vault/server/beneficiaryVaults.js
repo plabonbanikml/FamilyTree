@@ -13,7 +13,11 @@ async function requireBeneficiaryRole(
   db,
   vaultId,
   userId,
-  { requireAccepted = false, vaultSelect = { id: true, spaceId: true } } = {}
+  {
+    requireAccepted = false,
+    allowedRoles = ["BENEFICIARY"],
+    vaultSelect = { id: true, spaceId: true },
+  } = {}
 ) {
   const role = await db.vaultRoleAssignment.findUnique({
     where: { vaultId_userId: { vaultId, userId } },
@@ -21,7 +25,7 @@ async function requireBeneficiaryRole(
   });
   if (
     !role ||
-    role.role !== "BENEFICIARY" ||
+    !allowedRoles.includes(role.role) ||
     (requireAccepted && role.acceptanceStatus !== "ACCEPTED")
   ) {
     throw new HttpError("notFound", 404);
@@ -42,6 +46,7 @@ export async function respondToBeneficiaryAssignment(userId, vaultId, rawStatus)
   return db.$transaction(async (tx) => {
     const role = await requireBeneficiaryRole(tx, vaultId, userId, {
       requireAccepted: false,
+      allowedRoles: ["BENEFICIARY", "TRUSTED_VERIFIER"],
       vaultSelect: { id: true, ownerUserId: true, spaceId: true },
     });
 
@@ -141,6 +146,13 @@ export async function listBeneficiaryVaults(userId) {
     const isReleased = status === "RELEASED" && !role.vault.releaseCase?.disputedAt;
     const keyOk = !role.vault.requireAccessKey || Boolean(role.accessKeyVerifiedAt);
 
+    const assignedItemCount =
+      role.role === "BENEFICIARY"
+        ? role.vault.items.filter((item) =>
+            item.recipients.some((r) => r.beneficiaryUserId === userId)
+          ).length
+        : 0;
+
     const eligibleItems =
       role.role === "BENEFICIARY" &&
       role.acceptanceStatus === "ACCEPTED" &&
@@ -177,6 +189,7 @@ export async function listBeneficiaryVaults(userId) {
       acceptanceStatus: role.acceptanceStatus,
       requireAccessKey: role.vault.requireAccessKey,
       accessKeyVerified: Boolean(role.accessKeyVerifiedAt),
+      assignedItemCount,
       triageCompleted: Array.isArray(role.triageCompletedJson)
         ? role.triageCompletedJson
         : [],
