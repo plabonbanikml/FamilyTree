@@ -7,10 +7,3 @@ export const FAMILY_MEMBERS = [
   { id: "sami", uid: "FT-MOCK-006", name: "Sami Hasan", initials: "SH", roleKey: "son", generation: 2, parentIds: ["amina", "rafiq"], spouseIds: [], relationLinks: [] },
   { id: "tara", uid: "FT-MOCK-007", name: "Tara Hasan", initials: "TH", roleKey: "daughter", generation: 2, parentIds: ["amina", "rafiq"], spouseIds: [], relationLinks: [] },
 ];
-
-export const INVITATION_DIRECTORY = [
-  { id: "samira", uid: "FT-MOCK-008", name: "Samira Karim", initials: "SK" },
-  { id: "imran", uid: "FT-MOCK-009", name: "Imran Hasan", initials: "IH" },
-  { id: "rina", uid: "FT-MOCK-010", name: "Rina Karim", initials: "RK" },
-  { id: "sadia", uid: "FT-MOCK-011", name: "Sadia Ali", initials: "SA" },
-];
