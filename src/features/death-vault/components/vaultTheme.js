@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-export const CATEGORY_META = {
+const CATEGORY_META = {
   letters: {
     icon: Feather,
     badge: "bg-primary-soft text-primary border-primary/20",
