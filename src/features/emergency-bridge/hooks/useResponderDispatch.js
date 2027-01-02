@@ -45,8 +45,7 @@ export function useResponderDispatch({
     autoPostEmergencyFeed: true,
   };
   const contacts = Array.isArray(card?.contacts) ? card.contacts : [];
-  const showContacts =
-    visibility.showEmergencyContacts !== false && visibility.showContacts !== false;
+  const showContacts = visibility.showEmergencyContacts !== false;
 
   async function dispatchAlert(resolvedCoords, noteText = "") {
     if (!card?.token) return;
@@ -132,7 +131,6 @@ export function useResponderDispatch({
     dispatching,
     dispatchResult,
     visibility,
-    automation,
     contacts,
     showContacts,
     dispatchAlert,
