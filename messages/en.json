@@ -427,7 +427,7 @@
         },
         "free": {
           "q": "How do we start building our family space?",
-          "a": "Create an account, start your family space, and invite relatives using a private invitation code. You can build your tree, track care routines, and organize events right away."
+          "a": "Create an account, start your family space, and invite relatives directly by email or name. You can build your tree, track care routines, and organize events right away."
         }
       }
     },
@@ -2504,7 +2504,7 @@
     "itemDeletedToast": "Vault item removed.",
     "unlockedToast": "Vault unlocked.",
     "unlockVault": "Unlock vault",
-    "lockedPinDescription": "{count} sealed items are protected behind your private vault PIN.",
+    "lockedPinDescription": "{count, plural, one {# sealed item is protected behind your private vault PIN.} other {# sealed items are protected behind your private vault PIN.}}",
     "enterPinPlaceholder": "Enter 4–6 digit PIN",
     "wrongPin": "Incorrect PIN. Try the preview PIN below.",
     "demoPinHint": "Preview PIN: {pin}",
@@ -2641,7 +2641,7 @@
       "beneficiariesSubtitle": "Receive only the specific items assigned to them after verified release.",
       "verifiersTitle": "Independent Trusted Verifiers",
       "verifiersSubtitle": "At least 2 independent family guardians must confirm before any release begins.",
-      "assignedCount": "{count} items assigned",
+      "assignedCount": "{count, plural, one {# item assigned} other {# items assigned}}",
       "addBeneficiary": "Add beneficiary",
       "appointVerifier": "Appoint verifier",
       "remove": "Remove",
@@ -3253,7 +3253,7 @@
       "addPerson": "Add a person"
     },
     "emptyTitle": "Start your family tree",
-    "emptyDescription": "Create a private family space or use a 16-digit invitation code to request access to an existing one.",
+    "emptyDescription": "Create a private family space or accept a direct family invitation to join an existing one.",
     "newSpace": "Create a family space",
     "joinSpace": "Join with a code",
     "pendingRequests": "Your family requests",
@@ -3587,7 +3587,7 @@
     "savedLocally": "Demo changes are saved in this browser.",
     "storageUnavailable": "Browser storage is unavailable or contains invalid data. Changes may be lost after refresh.",
     "emptyTitle": "No family space selected",
-    "emptyDescription": "Create a space, or join one using an invitation code.",
+    "emptyDescription": "Create a space, or accept a family invitation from your notifications.",
     "importedNotice": "This space contains data imported from the earlier local demo.",
     "viewMode": "Tree display",
     "treeView": "Tree",
@@ -4373,13 +4373,13 @@
     "sealedState": {
       "title": "Vault items are safely sealed",
       "needAccept": "Please accept your beneficiary designation above. Even after accepting, private contents stay strictly locked until the full verification protocol completes.",
-      "protectedDesc": "{count} items are reserved for you, but remain encrypted and locked while the owner's vault is active or under safeguard protection.",
+      "protectedDesc": "{count, plural, one {# item is reserved for you, but remains encrypted and locked while the owner's vault is active or under safeguard protection.} other {# items are reserved for you, but remain encrypted and locked while the owner's vault is active or under safeguard protection.}}",
       "testInVault": "Test release flow in Death Vault"
     },
     "incomingTitle": "Vaults naming you as beneficiary",
     "incomingSubtitle": "Items stay strictly sealed until the owner's verified release protocol completes.",
     "vaultOf": "{name}'s Death Vault",
-    "assignedItems": "{count} sealed items assigned",
+    "assignedItems": "{count, plural, one {# sealed item assigned} other {# sealed items assigned}}",
     "statusSealed": "Sealed · Awaiting verified protocol",
     "acceptRole": "Accept role",
     "declineRole": "Decline",
