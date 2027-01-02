@@ -36,8 +36,15 @@ export function createBeneficiaryActions({
     );
     if (res.ok) {
       await loadData();
+      const isVerifier = activeAssigned?.role === "TRUSTED_VERIFIER";
       toast.success(
-        decision === "accepted" ? t("acceptedToast") : t("declinedToast")
+        isVerifier
+          ? decision === "accepted"
+            ? t("verifierAcceptedToast")
+            : t("verifierDeclinedToast")
+          : decision === "accepted"
+            ? t("acceptedToast")
+            : t("declinedToast")
       );
     }
   }
