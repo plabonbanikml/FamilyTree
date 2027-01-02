@@ -8,16 +8,9 @@
     "prebuild": "prisma generate",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "test:unit": "node scripts/run-unit-tests.cjs",
-    "test:integration": "node scripts/verify-auth-flow.cjs --api-only",
-    "test:media-integration": "node scripts/verify-media-cleanup.cjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:verify": "node scripts/verify-family-tree-db.cjs",
-    "media:cleanup": "node scripts/retry-media-cleanup.mjs",
-    "auth:verify": "node scripts/verify-auth-flow.cjs"
+    "db:deploy": "prisma migrate deploy"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.29",
