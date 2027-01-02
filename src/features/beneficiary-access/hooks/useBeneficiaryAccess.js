@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   createEmptyVaultState,
   getAcceptedQuorumCount,
+  getBeneficiaryItems,
   getPersonFromMembers,
   getProtocolStage,
   isReportExpired,
@@ -34,7 +35,11 @@ function mapAssignedVaultToUiState(assigned, sessionUserId) {
     manualReleasedAt: item.manualReleasedAt
       ? item.manualReleasedAt.slice(0, 10)
       : null,
-    beneficiaries: Array.isArray(item.beneficiaries) ? item.beneficiaries : [],
+    beneficiaries: isBen
+      ? [...new Set([...(Array.isArray(item.beneficiaries) ? item.beneficiaries : []), sessionUserId])]
+      : Array.isArray(item.beneficiaries)
+        ? item.beneficiaries
+        : [],
     attachments: (Array.isArray(item.attachments) ? item.attachments : []).map(
       (a) => ({
         id: a.id,
@@ -54,10 +59,14 @@ function mapAssignedVaultToUiState(assigned, sessionUserId) {
     vaultTitle: assigned.title,
     spaceName: assigned.spaceName || "",
     requireAccessKey: Boolean(assigned.requireAccessKey),
+    assignedItemCount:
+      typeof assigned.assignedItemCount === "number"
+        ? assigned.assignedItemCount
+        : releasedItems.length,
     items: releasedItems,
     beneficiaryIds: isBen ? [sessionUserId] : [],
     trustedVerifierIds: isVer ? [sessionUserId] : [],
-    acceptances: isBen
+    acceptances: isBen || isVer
       ? { [sessionUserId]: String(assigned.acceptanceStatus || "PENDING").toLowerCase() }
       : {},
     accessKeyVerified: assigned.accessKeyVerified ? { [sessionUserId]: true } : {},
@@ -237,20 +246,16 @@ export function useBeneficiaryAccess() {
   });
 
   const activeBeneficiary = getPersonFromMembers(members, effectiveBeneficiaryId);
-  const activeBundle = activeBeneficiary
+  const baseBundle = activeBeneficiary
+    ? getBeneficiaryItems(state, activeBeneficiary.id)
+    : null;
+  const activeBundle = baseBundle
     ? {
-        unlockedItems: state.items.filter((i) =>
-          activeAssigned
-            ? true
-            : i.beneficiaries.includes(activeBeneficiary.id) &&
-              Boolean(i.manualReleasedAt || stage === "released")
-        ),
-        lockedItems: [],
-        blockedByKey: Boolean(
-          state.requireAccessKey && !state.accessKeyVerified[activeBeneficiary.id]
-        ),
-        blockedByAcceptance:
-          (state.acceptances[activeBeneficiary.id] || "pending") !== "accepted",
+        ...baseBundle,
+        assignedCount:
+          activeAssigned && typeof state.assignedItemCount === "number"
+            ? Math.max(baseBundle.assigned.length, state.assignedItemCount)
+            : baseBundle.assigned.length,
       }
     : null;
   const checkedTriageSteps = activeBeneficiary
