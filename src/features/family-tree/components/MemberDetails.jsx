@@ -123,7 +123,7 @@ export function MemberDetails({
                     {roleLabel}
                   </span>
                   {hasKnownGeneration && (
-                    <span className="rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-medium text-muted-foreground ring-1 ring-border/70">
+                    <span className="rounded-full bg-card/85 px-2 py-0.5 text-[11px] font-medium text-muted-foreground ring-1 ring-border/70">
                       {t("generationValue", { count: generationIndex })}
                     </span>
                   )}
@@ -155,7 +155,7 @@ export function MemberDetails({
                     {t("kinshipTitle")}
                   </p>
                   {kinship.connected && kinship.stepsCount > 0 && (
-                    <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground ring-1 ring-border/70">
+                    <span className="rounded-full bg-card/90 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground ring-1 ring-border/70">
                       {t("kinshipSteps", { count: kinship.stepsCount })}
                     </span>
                   )}
@@ -168,7 +168,7 @@ export function MemberDetails({
                   <Select value={compareFromId} onValueChange={setCompareFromOverride} onOpenChange={setCompareOpen}>
                     <SelectTrigger
                       aria-label={t("kinshipCompareLabel")}
-                      className="h-7 min-w-0 flex-1 rounded-lg border-border/80 bg-white px-2 text-xs font-medium shadow-none"
+                      className="h-7 min-w-0 flex-1 rounded-lg border-border/80 bg-card px-2 text-xs font-medium shadow-none"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -187,7 +187,7 @@ export function MemberDetails({
 
                 {kinship.connected ? (
                   <>
-                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-white/90 px-2.5 py-2 ring-1 ring-border/60">
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-card/90 px-2.5 py-2 ring-1 ring-border/60">
                       <span className="text-xs font-bold text-primary">{kinshipRoleLabel}</span>
                       {kinship.lineage !== "self" && (
                         <span
@@ -216,13 +216,13 @@ export function MemberDetails({
                                 className={`rounded-md px-1.5 py-0.5 font-medium transition-colors ${
                                   step.id === member.id
                                     ? "bg-primary/10 font-semibold text-primary"
-                                    : "bg-white/80 text-foreground/85 hover:bg-primary-soft/60 hover:text-primary"
+                                    : "bg-card/80 text-foreground/85 hover:bg-primary-soft/60 hover:text-primary"
                                 }`}
                               >
                                 {step.name}
                               </button>
                             ) : (
-                              <span className="rounded-md bg-white/80 px-1.5 py-0.5 font-medium text-foreground/85">
+                              <span className="rounded-md bg-card/80 px-1.5 py-0.5 font-medium text-foreground/85">
                                 {step.name}
                               </span>
                             )}
@@ -237,7 +237,7 @@ export function MemberDetails({
                         variant={isPathHighlighted ? "secondary" : "outline"}
                         size="sm"
                         onClick={() => onHighlightPath(isPathHighlighted ? [] : kinship.pathIds)}
-                        className="h-7 w-full gap-1.5 rounded-lg bg-white text-[11px] font-semibold hover:border-primary/40 hover:text-primary"
+                        className="h-7 w-full gap-1.5 rounded-lg bg-card text-[11px] font-semibold hover:border-primary/40 hover:text-primary"
                       >
                         <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
                         {isPathHighlighted ? t("kinshipClearPath") : t("kinshipHighlightPath")}
@@ -245,7 +245,7 @@ export function MemberDetails({
                     )}
                   </>
                 ) : (
-                  <p className="rounded-lg bg-white/80 px-2.5 py-2 text-[11px] text-muted-foreground">
+                  <p className="rounded-lg bg-card/80 px-2.5 py-2 text-[11px] text-muted-foreground">
                     {t("kinshipNotConnected")}
                   </p>
                 )}
@@ -267,7 +267,7 @@ export function MemberDetails({
                       variant="outline"
                       size="sm"
                       onClick={() => onQuickAdd(member, rel)}
-                      className="h-8 justify-start gap-1 rounded-lg bg-white px-2.5 text-[11px] font-semibold hover:border-primary/40 hover:text-primary"
+                      className="h-8 justify-start gap-1 rounded-lg bg-card px-2.5 text-[11px] font-semibold hover:border-primary/40 hover:text-primary"
                     >
                       + {t(`quickRelations.${rel}`)}
                     </Button>
