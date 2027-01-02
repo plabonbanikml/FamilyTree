@@ -84,7 +84,10 @@ export function SettingsPage({ initial = "account" }) {
 
   return (
     <main id="main-content" className="mx-auto max-w-6xl space-y-4 pb-10">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-section font-bold tracking-tight text-foreground">
+          {t("title")}
+        </h1>
         <Button
           size="sm"
           disabled={ws.saving}
