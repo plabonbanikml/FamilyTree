@@ -4,8 +4,20 @@ import { validateCoOrganizers } from "@/features/events/server/coOrganizers";
 import { readJson } from "@/lib/protectedApi";
 import { HttpError } from "@/lib/httpError";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
 import { EVENT_INCLUDE, serializeEvent } from "@/features/events/server/serialize";
 import { canViewEvent } from "@/features/events/domain/visibility";
+
+const AVATAR_USER_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: { select: { visibleToFamily: true } },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
 
 export async function listEventsOverview(userId) {
   const db = getPrisma();
@@ -29,6 +41,7 @@ export async function listEventsOverview(userId) {
         birthYear: true,
         deathYear: true,
         linkedUserId: true,
+        linkedUser: { select: AVATAR_USER_SELECT },
         visibility: true,
       },
       orderBy: { name: "asc" },
@@ -67,6 +80,7 @@ export async function listEventsOverview(userId) {
       gender: p.gender,
       birthYear: p.birthYear,
       deathYear: p.deathYear,
+      avatar: resolveVisibleUserAvatar(p.linkedUser, userId),
       initials: p.name
         .trim()
         .split(/\s+/)
@@ -209,6 +223,6 @@ export async function duplicateEvent(userId, eventId) {
     event: serializeEvent(copy),
     eventId: copy.id,
     name: copy.name,
-    start: copy.startAt.toISOString().slice(0, 16),
+    start: copy.startAt.toISOString(),
   };
 }
