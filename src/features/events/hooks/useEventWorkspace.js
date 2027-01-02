@@ -7,6 +7,7 @@ import {
   getDefaultCover,
   rsvpCount,
   taskProgress,
+  toLocalDateTimeInput,
 } from "@/features/events/utils/events";
 import { readFileAsDataUrl } from "@/lib/browserFiles";
 
@@ -145,7 +146,7 @@ export function useEventWorkspace({
     e.preventDefault();
     const title = task.trim();
     if (!title) return;
-    const due = event.start.slice(0, 10);
+    const due = (toLocalDateTimeInput(event.start) || event.start).slice(0, 10);
     const assignee = currentUserName || t("you");
     update({
       tasks: [
