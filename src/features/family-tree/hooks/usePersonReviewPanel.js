@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { updateActiveSpace, requestClaim, reviewClaim } from "@/features/family-management/client";
-import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
 
 async function readApiResponse(response) {
   const result = await response.json().catch(() => null);
@@ -99,7 +98,6 @@ export function usePersonReviewPanel({
   const personName = (id) => space.persons.find((person) => person.id === id)?.name || t("unknown");
   const accountName = (id) => {
     if (space.isDbSpace) return id === sessionUserId ? sessionUserName || t("unknown") : t("unknown");
-    if (id === DEMO_ACCOUNT_ID) return t("demoAccount");
     return space.persons.find((person) => person.accountId === id)?.name || t("unknown");
   };
   const drafts = space.persons.filter((person) => person.draft);
