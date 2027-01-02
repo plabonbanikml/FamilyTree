@@ -23,10 +23,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { FeedAvatar } from "@/features/social-feed/components/FeedAvatar";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { Comments } from "@/features/social-feed/components/Comments";
 import { ShareDialog } from "@/features/social-feed/components/ShareDialog";
-import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
+import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 import {
   PostImageLightbox,
   PostPhotoGrid,
@@ -61,15 +61,6 @@ export function PostCard({
       ? [post.image]
       : [];
 
-  const hasOriginal = post.kind === "share" && Boolean(post.original);
-  const originalImages = hasOriginal
-    ? post.original.images?.length
-      ? post.original.images
-      : post.original.image
-        ? [post.original.image]
-        : []
-    : [];
-
   const visibleText = post.content || "";
   const liked = Boolean(post.likedByMe);
   const reactionTotal = Number(post.likeCount || 0);
@@ -84,7 +75,7 @@ export function PostCard({
   return (
     <article className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xs">
       <header className="flex min-w-0 items-center gap-3 p-4 sm:p-5">
-        <FeedAvatar person={post.author} className="size-11" sizes="44px" />
+        <MemberAvatar person={post.author} className="size-11" sizes="44px" />
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -92,7 +83,7 @@ export function PostCard({
               {post.author.name}
             </p>
             <VerifiedBadge tier={post.author.badge} />
-            {post.kind === "share" && !hasOriginal && (
+            {post.kind === "share" && (
               <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[0.68rem] font-medium text-primary">
                 <Repeat2 aria-hidden="true" className="size-3" />
                 {t("sharedToProfile")}
@@ -104,7 +95,6 @@ export function PostCard({
               {format.dateTime(timestamp, "short")} ·{" "}
               {format.dateTime(timestamp, "time")}
             </time>
-            {post.updatedAt && <span>· {t("edited")}</span>}
             <span>
               ·{" "}
               {post.scope === "verifiedCircle"
@@ -222,41 +212,6 @@ export function PostCard({
         )}
 
         <PostPhotoGrid images={images} prefix={post.id} onOpenImage={setViewerIndex} />
-
-        {hasOriginal && (
-          <div className="space-y-3 rounded-xl border border-border bg-secondary-surface/60 p-3 sm:p-4">
-            <p className="text-caption font-medium text-muted-foreground">
-              {t("originalPost")}
-            </p>
-            <div className="flex items-center gap-2">
-              <FeedAvatar person={post.original.author} className="size-8" sizes="32px" />
-              <div>
-                <p className="text-nav font-semibold text-foreground">
-                  {post.original.author.name}
-                </p>
-                <time
-                  dateTime={post.original.createdAt}
-                  className="text-timestamp text-muted-foreground"
-                >
-                  {format.dateTime(new Date(post.original.createdAt), "short")}
-                </time>
-              </div>
-            </div>
-            {post.original.content && (
-              <p
-                className="whitespace-pre-wrap break-words text-body text-foreground"
-                lang={post.original.language}
-              >
-                {post.original.content}
-              </p>
-            )}
-            <PostPhotoGrid
-              images={originalImages}
-              prefix={`original-${post.id}`}
-              onOpenImage={setViewerIndex}
-            />
-          </div>
-        )}
       </div>
 
       {/* Counts row */}
