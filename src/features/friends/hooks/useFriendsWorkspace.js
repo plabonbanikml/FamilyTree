@@ -145,7 +145,6 @@ export function useFriendsWorkspace() {
     setBadgeFilter,
     friends,
     incoming,
-    outgoing,
     suggestions,
     filteredSuggestions,
     filteredIncoming,
