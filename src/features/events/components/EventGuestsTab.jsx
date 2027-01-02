@@ -26,6 +26,7 @@ export function EventGuestsTab({
   selectedCoOrg,
   onSelectCoOrg,
   onAddCoOrganizer,
+  canManage = false,
 }) {
   const t = useTranslations("Events");
 
@@ -79,7 +80,7 @@ export function EventGuestsTab({
           </p>
         ))}
 
-        {availableCoOrgs.length > 0 && (
+        {canManage && availableCoOrgs.length > 0 && (
           <div className="space-y-2 border-t border-border pt-3">
             <Select value={selectedCoOrg} onValueChange={onSelectCoOrg}>
               <SelectTrigger className="w-full rounded-xl text-xs">
