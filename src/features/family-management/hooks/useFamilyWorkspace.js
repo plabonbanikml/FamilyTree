@@ -5,7 +5,6 @@ import { useSyncExternalStore } from "react";
 const EMPTY_STATE = {
   version: 2,
   revision: 0,
-  onboarding: "new",
   activeSpaceId: null,
   spaces: [],
 };
