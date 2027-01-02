@@ -12,5 +12,5 @@ export async function generateMetadata({ params }) {
 }
 
 export default function LoginPage() {
-  return <LoginForm demoEnabled={process.env.NODE_ENV === "development"} />;
+  return <LoginForm />;
 }
