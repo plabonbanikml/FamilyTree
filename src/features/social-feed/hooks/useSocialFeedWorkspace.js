@@ -33,6 +33,7 @@ export function useSocialFeedWorkspace() {
   const [profileInfo, setProfileInfo] = useState(null);
   const [connectingId, setConnectingId] = useState(null);
   const sideReqRef = useRef(0);
+  const publishInFlightRef = useRef(false);
 
   const loadSidebarData = useCallback(
     async (signal) => {
@@ -122,9 +123,9 @@ export function useSocialFeedWorkspace() {
       name: sessionUserName || t("currentUserFallback"),
       initials: derivePersonInitials({ name: sessionUserName }),
       badge: trust.tier !== "unverified" ? trust.tier : null,
-      avatar: session?.user?.image || null,
+      avatar: profileInfo?.images?.avatar || session?.user?.image || null,
     }),
-    [sessionUserId, sessionUserName, trust.tier, session?.user?.image, t]
+    [sessionUserId, sessionUserName, trust.tier, profileInfo?.images?.avatar, session?.user?.image, t]
   );
 
   const familyPresenceMembers = useMemo(() => {
@@ -167,6 +168,8 @@ export function useSocialFeedWorkspace() {
   }, [posts, filter, query]);
 
   async function publish(content, images, scope = "family") {
+    if (publishInFlightRef.current) return { ok: false, skipped: true };
+    publishInFlightRef.current = true;
     try {
       const res = await fetch("/api/social-feed", {
         method: "POST",
@@ -179,15 +182,20 @@ export function useSocialFeedWorkspace() {
         }),
       });
       if (!res.ok) {
-        toast.error(t("actionError"));
-        return false;
+        const data = await res.json().catch(() => null);
+        const message = data?.error === "noSpace" ? t("noSpaceError") : t("actionError");
+        toast.error(message);
+        return { ok: false, message };
       }
       await refresh();
       toast.success(t("postPublished"));
-      return true;
+      return { ok: true };
     } catch {
-      toast.error(t("actionError"));
-      return false;
+      const message = t("actionError");
+      toast.error(message);
+      return { ok: false, message };
+    } finally {
+      publishInFlightRef.current = false;
     }
   }
 
@@ -286,6 +294,7 @@ export function useSocialFeedWorkspace() {
     error,
     refresh,
     spacesLoading,
+    hasSpace: spaces.length > 0,
     filter,
     setFilter,
     query,
