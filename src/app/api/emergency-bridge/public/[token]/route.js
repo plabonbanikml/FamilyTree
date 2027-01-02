@@ -1,11 +1,13 @@
 import { HttpError } from "@/lib/httpError";
 import { readJsonObject } from "@/lib/protectedApi";
+import { getCurrentUserId } from "@/features/auth/server/currentUser";
 import { getPublicBridgeCard } from "@/features/emergency-bridge/server/cards";
 import { logPublicBridgeScan } from "@/features/emergency-bridge/server/dispatch";
 
 export async function GET(_request, context) {
   const { token } = await context.params;
-  const card = await getPublicBridgeCard(token);
+  const viewerId = await getCurrentUserId().catch(() => null);
+  const card = await getPublicBridgeCard(token, viewerId);
   if (!card) {
     return Response.json({ error: "notFound" }, { status: 404 });
   }
