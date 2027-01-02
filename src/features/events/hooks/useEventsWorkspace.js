@@ -24,7 +24,6 @@ export function useEventsWorkspace() {
   const [members, setMembers] = useState([]);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [pendingCancelEvent, setPendingCancelEvent] = useState(null);
 
@@ -44,20 +43,16 @@ export function useEventsWorkspace() {
         return;
       }
       setLoading(true);
-      setLoadError(false);
       try {
         const res = await fetch("/api/events", { cache: "no-store", signal });
-        if (!res.ok) {
-          setLoadError(true);
-          return;
-        }
+        if (!res.ok) return;
         const data = await res.json();
         if (signal?.aborted) return;
         if (data?.currentUserId) setCurrentUserId(data.currentUserId);
         if (Array.isArray(data?.members)) setMembers(data.members);
         setEvents(mapApiEvents(data?.events));
       } catch {
-        if (!signal?.aborted) setLoadError(true);
+        // Keep current state on transient fetch error
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -124,7 +119,7 @@ export function useEventsWorkspace() {
     return [...fromEvents, ...livingMembers];
   }, [upcoming, members, effectiveUserId, intlLocale, locale, t]);
 
-  const { saving, ...actions } = useEventActions({
+  const actions = useEventActions({
     t,
     events,
     sessionUserName,
@@ -136,11 +131,6 @@ export function useEventsWorkspace() {
     setFormOpen,
     loadEvents,
   });
-
-  async function retryLoadEvents() {
-    const controller = new AbortController();
-    await loadEvents(controller.signal);
-  }
 
   const featuredDaysLeft = featured
     ? Math.max(0, Math.ceil((new Date(featured.start) - now) / 86400000))
@@ -154,9 +144,6 @@ export function useEventsWorkspace() {
     sessionUserName,
     effectiveUserId,
     effectiveLoading,
-    loadError,
-    saving,
-    retryLoadEvents,
     now,
     events,
     members,
