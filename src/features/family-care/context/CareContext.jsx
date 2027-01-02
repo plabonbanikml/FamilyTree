@@ -72,7 +72,6 @@ export function CareProvider({ children }) {
   const value = useMemo(
     () => ({
       care: effectiveCare,
-      setCare,
       currentUserId: sessionUserId,
       loading: effectiveLoading,
       error: effectiveError,
