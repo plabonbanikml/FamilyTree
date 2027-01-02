@@ -133,7 +133,7 @@ export function EventWorkspace({
                 {ws.isPast ? "—" : formatLocalizedNumber(ws.countdown, locale)}
               </p>
               <p className="text-[11px] font-medium text-muted-foreground">
-                {ws.isPast ? t("eventCompleted") : t("daysToGo")}
+                {ws.isPast ? t("eventCompleted") : ws.countdown === 1 ? t("dayToGo") : t("daysToGo")}
               </p>
             </div>
           </div>
