@@ -1,14 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DEMO_ACCOUNT_ID, DEMO_PERSON } from "@/mocks/familyWorkspaces";
-import {
-  activeSpaces,
-  changeMembership,
-  createSpace,
-  requestMembership,
-} from "@/features/family-management/domain/workspace";
-import { updateWorkspace } from "@/features/family-management/hooks/useFamilyWorkspace";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 
 async function readApiJson(response) {
   const data = await response.json().catch(() => null);
@@ -22,19 +16,19 @@ export function useFamilyAccessPanel({
   space,
   locale,
   onAction,
+  sessionPending = false,
   sessionUserId = null,
   sessionUserName = "",
   onReloadSpaces = null,
 }) {
+  const t = useTranslations("FamilyWorkspace");
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
   const [leaveConfirm, setLeaveConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [dbMemberships, setDbMemberships] = useState([]);
   const [incomingInvites, setIncomingInvites] = useState([]);
   const savingRef = useRef(false);
   const onActionRef = useRef(onAction);
-  const membershipsLoadRef = useRef(0);
+  const invitesLoadRef = useRef(0);
 
   const isDbMode = Boolean(sessionUserId);
   const isDbSpace = Boolean(space?.isDbSpace);
@@ -45,28 +39,20 @@ export function useFamilyAccessPanel({
 
   useEffect(() => {
     if (!isDbMode) {
-      setDbMemberships([]);
       setIncomingInvites([]);
       return undefined;
     }
     const controller = new AbortController();
-    const request = ++membershipsLoadRef.current;
-    Promise.all([
-      fetch("/api/family-memberships", { cache: "no-store", signal: controller.signal }).then(readApiJson),
-      fetch("/api/family-invitations", { cache: "no-store", signal: controller.signal })
-        .then((res) => (res.ok ? res.json() : []))
-        .catch(() => []),
-    ])
-      .then(([list, invites]) => {
-        if (controller.signal.aborted || request !== membershipsLoadRef.current) return;
-        if (Array.isArray(list)) setDbMemberships(list);
+    const request = ++invitesLoadRef.current;
+    fetch("/api/family-invitations", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((invites) => {
+        if (controller.signal.aborted || request !== invitesLoadRef.current) return;
         if (Array.isArray(invites)) setIncomingInvites(invites);
       })
-      .catch((error) => {
-        if (!controller.signal.aborted && request === membershipsLoadRef.current) {
-          onActionRef.current(() => {
-            throw error;
-          });
+      .catch(() => {
+        if (!controller.signal.aborted && request === invitesLoadRef.current) {
+          setIncomingInvites([]);
         }
       });
     return () => {
@@ -74,18 +60,14 @@ export function useFamilyAccessPanel({
     };
   }, [isDbMode]);
 
-  async function reloadMemberships() {
+  async function reloadInvites() {
     if (!isDbMode) return;
-    const request = ++membershipsLoadRef.current;
-    const [list, invites] = await Promise.all([
-      fetch("/api/family-memberships", { cache: "no-store" }).then(readApiJson),
-      fetch("/api/family-invitations", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : []))
-        .catch(() => []),
-    ]);
-    if (request === membershipsLoadRef.current) {
-      if (Array.isArray(list)) setDbMemberships(list);
-      if (Array.isArray(invites)) setIncomingInvites(invites);
+    const request = ++invitesLoadRef.current;
+    const invites = await fetch("/api/family-invitations", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .catch(() => []);
+    if (request === invitesLoadRef.current && Array.isArray(invites)) {
+      setIncomingInvites(invites);
     }
   }
 
@@ -107,42 +89,11 @@ export function useFamilyAccessPanel({
     }
   }
 
-  const available = activeSpaces(state, DEMO_ACCOUNT_ID);
-  const requests = isDbMode
-    ? dbMemberships
-        .filter((member) => String(member.status || "").toLowerCase() !== "active")
-        .map((member) => ({
-          space: { id: member.spaceId, name: member.space?.name || "", lang: member.space?.lang || "en" },
-          member: { status: String(member.status || "unknown").toLowerCase() },
-        }))
-    : state.spaces.flatMap((item) =>
-        item.memberships
-          .filter((member) => member.accountId === DEMO_ACCOUNT_ID && member.status !== "active")
-          .map((member) => ({ space: item, member })),
-      );
-  const transition = (spaceId, status) =>
-    onAction(() => updateWorkspace((current) => changeMembership(current, spaceId, DEMO_ACCOUNT_ID, status)));
+  const available = isDbMode ? state.spaces.filter((item) => item?.isDbSpace) : [];
 
   async function handleCreateFamily(event) {
     event.preventDefault();
-    if (!isDbMode) {
-      if (
-        onAction(() =>
-          updateWorkspace((current) =>
-            createSpace(current, {
-              id: crypto.randomUUID(),
-              name,
-              lang: locale,
-              accountId: DEMO_ACCOUNT_ID,
-              person: DEMO_PERSON,
-            }),
-          ),
-        )
-      ) {
-        setName("");
-      }
-      return;
-    }
+    if (sessionPending || !isDbMode) return;
     await runDbAction(async () => {
       const created = await readApiJson(
         await fetch("/api/family-spaces", {
@@ -161,69 +112,51 @@ export function useFamilyAccessPanel({
     });
   }
 
-  async function handleJoinByCode(event) {
-    event.preventDefault();
-    if (!isDbMode) {
-      if (onAction(() => updateWorkspace((current) => requestMembership(current, code, DEMO_ACCOUNT_ID, Date.now())))) {
-        setCode("");
-      }
-      return;
-    }
+  async function handleRespondInvitation(invitation, decision) {
+    if (!isDbMode || !invitation?.id) return;
     await runDbAction(async () => {
-      await readApiJson(
-        await fetch("/api/family-invitations/accept", {
+      const result = await readApiJson(
+        await fetch(`/api/family-invitations/${encodeURIComponent(invitation.id)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: code.trim() }),
+          body: JSON.stringify({ decision }),
         }),
       );
-      setCode("");
-      await reloadMemberships();
-      await onReloadSpaces?.();
-    });
-  }
-
-  async function handleActivateMembership(spaceId) {
-    await runDbAction(async () => {
-      await readApiJson(await fetch(`/api/family-spaces/${spaceId}/membership/activate`, { method: "POST" }));
-      await reloadMemberships();
-      await onReloadSpaces?.(spaceId);
+      await reloadInvites();
+      window.dispatchEvent(new Event("familytree:notifications-refresh"));
+      if (decision === "ACCEPT") {
+        toast.success(t("inviteAcceptedToast", { name: invitation.space?.name || t("unknown") }));
+        await onReloadSpaces?.(result.spaceId);
+      } else {
+        toast.success(t("inviteDeclinedToast", { name: invitation.space?.name || t("unknown") }));
+      }
     });
   }
 
   async function handleLeaveSpace() {
-    if (!isDbSpace) {
-      transition(space.id, "left");
-      setLeaveConfirm(false);
-      return;
-    }
+    if (!isDbSpace) return;
     await runDbAction(async () => {
       await readApiJson(await fetch(`/api/family-spaces/${space.id}/membership/leave`, { method: "POST" }));
       setLeaveConfirm(false);
-      await reloadMemberships();
+      await reloadInvites();
       await onReloadSpaces?.();
     });
   }
 
-  const canLeave = Boolean(space && (isDbSpace ? space.role !== "OWNER" : space.ownerId !== DEMO_ACCOUNT_ID));
+  const canLeave = Boolean(space && isDbSpace && space.role !== "OWNER");
 
   return {
     name,
     setName,
-    code,
-    setCode,
     leaveConfirm,
     setLeaveConfirm,
     saving,
     incomingInvites,
     isDbMode,
     available,
-    requests,
     canLeave,
-    transition,
     handleCreateFamily,
-    handleJoinByCode,
-    handleActivateMembership,
+    handleRespondInvitation,
     handleLeaveSpace,
   };
 }
