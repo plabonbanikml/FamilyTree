@@ -6,8 +6,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { ImagePlus, Lock, Plus, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { FeedAvatar } from "@/features/social-feed/components/FeedAvatar";
-import { VerifiedBadge } from "@/features/social-feed/components/VerifiedBadge";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
+import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 import {
   ALLOWED_IMAGE_TYPES,
   canPublishPost,
@@ -108,7 +108,7 @@ export function PostComposer({
     <Dialog open={open} onOpenChange={setOpen}>
       <div className="rounded-2xl border border-border bg-card p-3.5 text-card-foreground shadow-xs sm:p-4">
         <div className="flex items-center gap-3">
-          <FeedAvatar person={author} />
+          <MemberAvatar person={author} />
           <DialogTrigger asChild>
             <button
               type="button"
@@ -166,7 +166,7 @@ export function PostComposer({
         <form onSubmit={submit} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <FeedAvatar person={author} />
+              <MemberAvatar person={author} />
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate font-semibold text-foreground">
                   <span className="truncate">{author.name}</span>
