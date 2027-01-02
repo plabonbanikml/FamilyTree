@@ -162,6 +162,12 @@ export function Comments({ post, currentUser, onAdd, onEdit, onDelete }) {
           id={`comment-${post.id}`}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              submit(event);
+            }
+          }}
           maxLength={1000}
           placeholder={t("commentPlaceholder")}
           className="min-h-11 flex-1 resize-y"
