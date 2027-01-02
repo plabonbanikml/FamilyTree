@@ -54,7 +54,7 @@ export function useEmergencyForm({ members = [], currentUserName = "", onCreated
         .map((item) => item.trim())
         .filter(Boolean);
 
-      const ok = await createEmergencyAlert({
+      const result = await createEmergencyAlert({
         title: form.title.trim(),
         category: form.category,
         priority: form.priority,
@@ -66,8 +66,8 @@ export function useEmergencyForm({ members = [], currentUserName = "", onCreated
         visibility: form.visibility,
         tasks,
       });
-      if (!ok) {
-        setError(t("actionError"));
+      if (!result.ok) {
+        setError(result.error === "noSpace" ? t("noSpaceError") : t("actionError"));
         return;
       }
       toast.success(t("savedLocal"));
