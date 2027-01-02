@@ -60,8 +60,10 @@ export function useProfileWorkspace() {
             : []
       );
       setUpcomingEvent(overviewRes?.upcomingEvents?.[0] || null);
+      return profileRes;
     } catch {
       toast.error(t("loadError"));
+      return null;
     } finally {
       setLoading(false);
     }
@@ -137,7 +139,9 @@ export function useProfileWorkspace() {
         body: file,
       });
       if (!res.ok) throw new Error("upload_failed");
-      await loadMyData();
+      const fresh = await loadMyData();
+      if (fresh?.id) notifyProfileUpdated(fresh);
+      if (kind === "avatar") await refreshFeed?.();
       toast.success(t("saved"));
     } catch {
       toast.error(t("saveError"));
