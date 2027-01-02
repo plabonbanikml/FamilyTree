@@ -20,7 +20,6 @@ export function TreeCanvas({
   hiddenCounts,
   highlightedPathIds = [],
   onSelect,
-  topOverlay = null,
 }) {
   const t = useTranslations("FamilyTree");
   const workspace = useTranslations("FamilyWorkspace");
@@ -209,13 +208,6 @@ export function TreeCanvas({
           <span aria-hidden="true" className="size-1 rounded-full bg-border" />
           <span>{t("statsGenerations", { count: generationRows.length })}</span>
         </div>
-
-        {/* Top floating search / filter overlay */}
-        {topOverlay && (
-          <div data-canvas-ui="true" className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
-            <div className="pointer-events-auto w-full">{topOverlay}</div>
-          </div>
-        )}
 
         {/* Pan & Zoom Transform Layer */}
         <div
