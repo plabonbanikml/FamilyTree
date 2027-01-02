@@ -116,7 +116,7 @@ export function BeneficiaryPortalTab({
                   </h2>
                   <p className="text-xs text-muted-foreground">
                     {t("assignedItems", {
-                      count: activeBundle.assigned.length,
+                      count: activeBundle.assignedCount ?? activeBundle.assigned.length,
                     })}
                   </p>
                 </div>
@@ -361,7 +361,7 @@ export function BeneficiaryPortalTab({
                     {!activeBundle.accepted
                       ? t("sealedState.needAccept")
                       : t("sealedState.protectedDesc", {
-                          count: activeBundle.assigned.length,
+                          count: activeBundle.assignedCount ?? activeBundle.assigned.length,
                         })}
                   </p>
                 </div>
