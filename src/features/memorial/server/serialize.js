@@ -23,14 +23,14 @@ export function serializeEntry(entry) {
   };
 }
 
-export function serializeProfile(profile) {
+export function serializeProfile(profile, fallbackPortraitUrl = null) {
   return {
     id: profile.id,
     ownerUserId: profile.ownerUserId,
     spaceId: profile.spaceId,
     spaceName: profile.space?.name || "",
     displayName: profile.displayName,
-    portraitUrl: profile.portraitUrl || null,
+    portraitUrl: profile.portraitUrl || fallbackPortraitUrl || null,
     epitaph: profile.epitaph || "",
     farewellHeadline: profile.farewellHeadline || "",
     publishMemorial: profile.publishMemorial,
