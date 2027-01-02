@@ -20,34 +20,37 @@ export function EventPollsTab({
   onAddPoll,
   onUpdate,
   onPersist,
+  canManage = false,
 }) {
   const t = useTranslations("Events");
 
   return (
     <div className="space-y-4">
-      <form
-        onSubmit={onAddPoll}
-        className="grid gap-2.5 rounded-2xl border border-border bg-surface p-5 shadow-2xs"
-      >
-        <h2 className="text-sm font-bold text-foreground">{t("createPoll")}</h2>
-        <Input
-          value={pollQuestion}
-          onChange={(e) => onPollQuestionChange(e.target.value)}
-          placeholder={t("pollQuestion")}
-          aria-label={t("pollQuestion")}
-          className="rounded-xl text-xs"
-        />
-        <Input
-          value={pollOptions}
-          onChange={(e) => onPollOptionsChange(e.target.value)}
-          placeholder={t("pollOptionsHint")}
-          aria-label={t("pollOptionsHint")}
-          className="rounded-xl text-xs"
-        />
-        <Button type="submit" size="sm" className="justify-self-end rounded-xl text-xs">
-          {t("createPoll")}
-        </Button>
-      </form>
+      {canManage && (
+        <form
+          onSubmit={onAddPoll}
+          className="grid gap-2.5 rounded-2xl border border-border bg-surface p-5 shadow-2xs"
+        >
+          <h2 className="text-sm font-bold text-foreground">{t("createPoll")}</h2>
+          <Input
+            value={pollQuestion}
+            onChange={(e) => onPollQuestionChange(e.target.value)}
+            placeholder={t("pollQuestion")}
+            aria-label={t("pollQuestion")}
+            className="rounded-xl text-xs"
+          />
+          <Input
+            value={pollOptions}
+            onChange={(e) => onPollOptionsChange(e.target.value)}
+            placeholder={t("pollOptionsHint")}
+            aria-label={t("pollOptionsHint")}
+            className="rounded-xl text-xs"
+          />
+          <Button type="submit" size="sm" className="justify-self-end rounded-xl text-xs">
+            {t("createPoll")}
+          </Button>
+        </form>
+      )}
       {polls.map((poll) => {
         const voterIds = Array.isArray(poll.voterIds) ? poll.voterIds : [];
         const total = voterIds.length;
@@ -61,7 +64,7 @@ export function EventPollsTab({
               <h2 className="text-sm font-bold text-foreground">
                 {poll.question}
               </h2>
-              {!poll.closed && (
+              {canManage && !poll.closed && (
                 <Button
                   type="button"
                   variant="outline"
