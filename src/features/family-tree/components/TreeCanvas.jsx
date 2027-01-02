@@ -135,7 +135,7 @@ export function TreeCanvas({
             actions[event.key]();
           }
         }}
-        className={`relative h-[60dvh] min-h-[24rem] max-h-[38rem] min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-[#FAF7F2] shadow-xs sm:h-[32rem] sm:max-h-none xl:h-[36rem] ${
+        className={`relative h-[60dvh] min-h-[24rem] max-h-[38rem] min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-background shadow-xs sm:h-[32rem] sm:max-h-none xl:h-[36rem] ${
           dragging ? "cursor-grabbing select-none" : "cursor-grab"
         }`}
         style={{
@@ -159,7 +159,7 @@ export function TreeCanvas({
                 unoptimized={watermarkPortrait.startsWith("data:") || watermarkPortrait.startsWith("/api/")}
               />
             )}
-            <div className="absolute inset-0 bg-gradient-to-br from-[#FAF7F2]/75 via-[#FAF7F2]/55 to-primary-soft/40" />
+            <div className="absolute inset-0 bg-gradient-to-br from-background/85 via-surface/65 to-primary-soft/30" />
             <div
               className="absolute inset-0 opacity-60"
               style={{
@@ -169,7 +169,7 @@ export function TreeCanvas({
             />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center">
               {watermarkPortrait && (
-                <div className="relative size-28 overflow-hidden rounded-full border-4 border-white/60 opacity-[0.16] shadow-sm sm:size-36">
+                <div className="relative size-28 overflow-hidden rounded-full border-4 border-border/60 opacity-[0.16] shadow-sm sm:size-36">
                   <Image
                     src={watermarkPortrait}
                     alt=""
@@ -294,7 +294,7 @@ export function TreeCanvas({
                   aria-hidden="true"
                   className={`pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-2xs ${
                     active
-                      ? "border-amber-300 bg-amber-50 text-amber-700"
+                      ? "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700/70 dark:bg-amber-950/80 dark:text-amber-300"
                       : "border-border/80 bg-card/95 text-amber-600/80"
                   }`}
                   style={{ left: (from.x + to.x) / 2, top: (from.y + to.y) / 2 }}
