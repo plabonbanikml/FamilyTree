@@ -99,7 +99,6 @@ export function PhotoIdentifyResultPanel({
                 label={t("card.qrAlt", { name: matchedCard.personName })}
                 downloadLabel={t("card.downloadPng")}
                 fileName={`emergency-qr-${matchedCard.id}`}
-                size={112}
               />
             </div>
           </div>
