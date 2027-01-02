@@ -24,7 +24,7 @@ function initialsFromName(name) {
     .toUpperCase();
 }
 
-export function normalizeApiPost(post) {
+function normalizeApiPost(post) {
   if (!post || !post.id) return null;
   if (post.author && Array.isArray(post.comments)) return post;
 
@@ -42,7 +42,6 @@ export function normalizeApiPost(post) {
     scope:
       post.visibility === "verifiedCircle" ? "verifiedCircle" : "family",
     category: post.category || "family",
-    destination: isShare ? "profile" : "feed",
     profileOwnerId: isShare ? post.authorId : null,
     author: {
       id: post.authorId,
@@ -53,13 +52,11 @@ export function normalizeApiPost(post) {
         post.authorBadge && post.authorBadge !== "none"
           ? post.authorBadge
           : null,
-      trustPoints: post.authorTrustPoints ?? 30,
     },
     content: post.content || "",
     image: imageUrl ? { src: imageUrl, name: "" } : null,
     images: imageUrl ? [{ src: imageUrl, name: "" }] : [],
     createdAt: post.createdAt || new Date().toISOString(),
-    updatedAt: null,
     likeCount: Number(post.likeCount || 0),
     likedByMe: Boolean(post.likedByMe),
     sharedFromPostId: post.sharedFromPostId || null,
@@ -154,36 +151,15 @@ export function SocialFeedProvider({ children }) {
 
   const refresh = useCallback(() => fetchFeed(), [fetchFeed]);
 
-  const getProfileShares = useCallback(
-    (userId) =>
-      effectivePosts
-        .filter(
-          (post) =>
-            post.profileOwnerId === userId ||
-            (post.kind === "share" && post.author?.id === userId)
-        )
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
-    [effectivePosts]
-  );
-
   const value = useMemo(
     () => ({
       posts: effectivePosts,
-      setPosts,
       currentUserId: sessionUserId,
       loading: effectiveLoading,
       error: effectiveError,
       refresh,
-      getProfileShares,
     }),
-    [
-      effectivePosts,
-      sessionUserId,
-      effectiveLoading,
-      effectiveError,
-      refresh,
-      getProfileShares,
-    ]
+    [effectivePosts, sessionUserId, effectiveLoading, effectiveError, refresh]
   );
 
   return (
