@@ -42,6 +42,7 @@ export function VaultItemDialog({
 }) {
   const t = useTranslations("DeathVault");
   const [step, setStep] = useState("content");
+  const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState(
     editingItem?.title || (initialTemplate ? t(initialTemplate.titleKey) : "")
   );
@@ -142,8 +143,9 @@ export function VaultItemDialog({
     setFileError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (saving || readingFiles) return;
     if (!title.trim()) {
       setStep("content");
       return;
@@ -151,20 +153,25 @@ export function VaultItemDialog({
     const today = todayIso();
     const nextBeneficiaries = rule === "never" ? [] : beneficiaries;
 
-    onSave({
-      id: editingItem?.id || makeId(),
-      title: title.trim(),
-      category,
-      priority,
-      note: note.trim(),
-      beneficiaries: nextBeneficiaries,
-      rule,
-      releaseDate: rule === "date" ? releaseDate : null,
-      manualReleasedAt: editingItem?.manualReleasedAt || null,
-      attachments,
-      updatedAt: today,
-    });
-    onOpenChange(false);
+    setSaving(true);
+    try {
+      await onSave({
+        id: editingItem?.id || makeId(),
+        title: title.trim(),
+        category,
+        priority,
+        note: note.trim(),
+        beneficiaries: nextBeneficiaries,
+        rule,
+        releaseDate: rule === "date" ? releaseDate : null,
+        manualReleasedAt: editingItem?.manualReleasedAt || null,
+        attachments,
+        updatedAt: today,
+      });
+      onOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -282,7 +289,7 @@ export function VaultItemDialog({
               )}
               <Button
                 type="submit"
-                disabled={!title.trim() || readingFiles}
+                disabled={!title.trim() || readingFiles || saving}
                 className="rounded-xl"
               >
                 {t("save")}
