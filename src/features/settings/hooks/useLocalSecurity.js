@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { authClient } from "@/features/auth/authClient";
 
 export function useLocalSecurity(t) {
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const sessionUserId = session?.user?.id || null;
   const [status, setStatus] = useState({
     totpEnabled: false,
     totpVerifiedAt: null,
     recoveryCodesRemaining: 0,
   });
-  const [loading, setLoading] = useState(true);
+  const [loadedUserId, setLoadedUserId] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const [enrollment, setEnrollment] = useState(null);
@@ -21,7 +24,7 @@ export function useLocalSecurity(t) {
   const [disableCode, setDisableCode] = useState("");
 
   const loadStatus = useCallback(async () => {
-    setLoading(true);
+    if (!sessionUserId) return;
     try {
       const res = await fetch("/api/auth/local/security", { cache: "no-store" });
       if (!res.ok) return;
@@ -32,11 +35,12 @@ export function useLocalSecurity(t) {
         recoveryCodesRemaining: Number(data?.recoveryCodesRemaining || 0),
       });
     } finally {
-      setLoading(false);
+      setLoadedUserId(sessionUserId);
     }
-  }, []);
+  }, [sessionUserId]);
 
   useEffect(() => {
+    if (sessionPending || !sessionUserId) return undefined;
     let alive = true;
     fetch("/api/auth/local/security", { cache: "no-store" })
       .then(async (res) => {
@@ -51,12 +55,14 @@ export function useLocalSecurity(t) {
       })
       .catch(() => {})
       .finally(() => {
-        if (alive) setLoading(false);
+        if (alive) setLoadedUserId(sessionUserId);
       });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [sessionPending, sessionUserId]);
+
+  const loading = sessionPending || (Boolean(sessionUserId) && loadedUserId !== sessionUserId);
 
   async function startTotp() {
     setBusy(true);
