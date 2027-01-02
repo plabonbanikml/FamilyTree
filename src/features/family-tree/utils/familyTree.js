@@ -1,5 +1,5 @@
 export const MIN_ZOOM = 0.2;
-export const MAX_ZOOM = 2;
+const MAX_ZOOM = 2;
 const NODE_SPACING = 212;
 
 export function clampZoom(value, minimum = MIN_ZOOM) {
