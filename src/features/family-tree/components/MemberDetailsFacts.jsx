@@ -1,6 +1,6 @@
 
 export function MemberDetailsFacts({ member, t, detailsText, format }) {
-  const hasFacts = Boolean(member.uid || member.birthYear || member.deathYear || member.visibility === "RESTRICTED");
+  const hasFacts = Boolean(member.uid || member.birthYear || member.deathYear || member.isDeceased || member.visibility === "RESTRICTED");
 
   return (
     <>
@@ -23,14 +23,21 @@ export function MemberDetailsFacts({ member, t, detailsText, format }) {
               </dd>
             </div>
           )}
-          {member.deathYear && (
+          {member.deathYear ? (
             <div>
               <dt className="text-muted-foreground">{detailsText("deathYear")}</dt>
               <dd className="mt-0.5 font-semibold text-foreground">
                 {format.number(member.deathYear, { useGrouping: false })}
               </dd>
             </div>
-          )}
+          ) : member.isDeceased ? (
+            <div>
+              <dt className="text-muted-foreground">{detailsText("deathYear")}</dt>
+              <dd className="mt-0.5 font-semibold text-foreground">
+                {t("deceasedLabel")}
+              </dd>
+            </div>
+          ) : null}
           {member.visibility === "RESTRICTED" && (
             <div className="col-span-2">
               <dt className="text-muted-foreground">{detailsText("visibility")}</dt>
