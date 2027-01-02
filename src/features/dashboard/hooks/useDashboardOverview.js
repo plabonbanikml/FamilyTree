@@ -34,39 +34,34 @@ export function useDashboardOverview() {
 
   useEffect(() => {
     if (sessionPending) return undefined;
-    if (!session?.user?.id) {
-      queueMicrotask(() => {
+    const controller = new AbortController();
+    async function loadOverview() {
+      if (!session?.user?.id) {
         setDbOverview(null);
+        setOverviewError(false);
         setOverviewLoading(false);
-        setOverviewError(false);
-      });
-      return undefined;
-    }
-    let active = true;
-    queueMicrotask(() => {
-      if (active) {
-        setDbOverview(null);
-        setOverviewLoading(true);
-        setOverviewError(false);
+        return;
       }
-    });
-    fetch("/api/dashboard/overview", { cache: "no-store" })
-      .then((res) => {
+      setOverviewLoading(true);
+      setOverviewError(false);
+      try {
+        const res = await fetch("/api/dashboard/overview", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error("overview_fetch_failed");
-        return res.json();
-      })
-      .then((data) => {
+        const data = await res.json();
         if (!data?.user) throw new Error("overview_payload_invalid");
-        if (active) setDbOverview(data);
-      })
-      .catch(() => {
-        if (active) setOverviewError(true);
-      })
-      .finally(() => {
-        if (active) setOverviewLoading(false);
-      });
+        if (!controller.signal.aborted) setDbOverview(data);
+      } catch {
+        if (!controller.signal.aborted) setOverviewError(true);
+      } finally {
+        if (!controller.signal.aborted) setOverviewLoading(false);
+      }
+    }
+    void loadOverview();
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [sessionPending, session?.user?.id, retryVersion]);
 
@@ -91,6 +86,7 @@ export function useDashboardOverview() {
         name: person.name,
         linkedUserId: person.linkedUserId || null,
         birthYear: person.birthYear || null,
+        avatar: person.avatar || null,
         online: Boolean(person.linkedUserId),
       })),
     [dbOverview?.familyCircle]
@@ -114,7 +110,7 @@ export function useDashboardOverview() {
         const name = p.author?.displayName || "";
         merged.push({
           id: p.id,
-          author: { id: p.id, name },
+          author: { id: p.authorId || p.id, name, avatar: p.authorAvatar || null },
           content: p.content,
           createdAt: p.createdAt,
         });
@@ -176,6 +172,7 @@ export function useDashboardOverview() {
     pending,
     familyCircleItems,
     dbUpcomingEvent,
+    memorialSummary: dbOverview?.memorialSummary || null,
     carouselPosts,
     overviewLoading,
     overviewError,
