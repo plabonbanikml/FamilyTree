@@ -65,34 +65,36 @@ export function EventWorkspace({
           {t("backToEvents")}
         </Button>
 
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => onEdit?.(event)} className="gap-1.5 rounded-xl text-xs">
-            <Settings2 aria-hidden="true" className="size-3.5" />
-            {t("editEvent")}
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs text-destructive hover:bg-destructive/10 hover:text-destructive">
-                <Trash2 aria-hidden="true" className="size-3.5" />
-                {t("cancelEvent")}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t("deleteConfirm.title")}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {t("deleteConfirm.desc", { name: event.name })}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => onCancel(event.id)}>
+        {ws.canManage && (
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => onEdit?.(event)} className="gap-1.5 rounded-xl text-xs">
+              <Settings2 aria-hidden="true" className="size-3.5" />
+              {t("editEvent")}
+            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs text-destructive hover:bg-destructive/10 hover:text-destructive">
+                  <Trash2 aria-hidden="true" className="size-3.5" />
                   {t("cancelEvent")}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t("deleteConfirm.title")}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t("deleteConfirm.desc", { name: event.name })}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction variant="destructive" onClick={() => onCancel(event.id)}>
+                    {t("cancelEvent")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        )}
       </div>
 
       <section className="relative overflow-hidden rounded-2xl border border-border bg-secondary-surface shadow-xs">
@@ -230,6 +232,7 @@ export function EventWorkspace({
             selectedCoOrg={ws.selectedCoOrg}
             onSelectCoOrg={ws.setSelectedCoOrg}
             onAddCoOrganizer={ws.addCoOrganizer}
+            canManage={ws.canManage}
           />
         </TabsContent>
 
@@ -246,6 +249,7 @@ export function EventWorkspace({
                 locale={locale}
                 onUpdate={ws.update}
                 onPersist={ws.persistPatch}
+                canManage={ws.canManage}
               />
             </TabsContent>
 
@@ -263,6 +267,7 @@ export function EventWorkspace({
                 money={ws.money}
                 onUpdate={ws.update}
                 onPersist={ws.persistPatch}
+                canManage={ws.canManage}
               />
             </TabsContent>
 
@@ -278,6 +283,7 @@ export function EventWorkspace({
                 onAddPoll={ws.addPoll}
                 onUpdate={ws.update}
                 onPersist={ws.persistPatch}
+                canManage={ws.canManage}
               />
             </TabsContent>
 
@@ -303,53 +309,56 @@ export function EventWorkspace({
                 photos={ws.photos}
                 onAddPhotos={ws.addPhotos}
                 onSelectPhoto={ws.setViewer}
+                canManage={ws.canManage}
               />
             </TabsContent>
           </>
         )}
 
-        <TabsContent value="settings" className="mt-0">
-          <section className="mx-auto max-w-2xl rounded-2xl border border-border bg-surface p-5 shadow-2xs">
-            <h2 className="text-card-heading font-semibold text-foreground">
-              {t("eventSettings")}
-            </h2>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              {t("settingsDescription")}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onEdit?.(event)}
-                className="rounded-xl text-xs"
-              >
-                {t("editEvent")}
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button type="button" variant="destructive" size="sm" className="rounded-xl text-xs">
-                    {t("cancelEvent")}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t("deleteConfirm.title")}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t("deleteConfirm.desc", { name: event.name })}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" onClick={() => onCancel(event.id)}>
+        {ws.canManage && (
+          <TabsContent value="settings" className="mt-0">
+            <section className="mx-auto max-w-2xl rounded-2xl border border-border bg-surface p-5 shadow-2xs">
+              <h2 className="text-card-heading font-semibold text-foreground">
+                {t("eventSettings")}
+              </h2>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {t("settingsDescription")}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onEdit?.(event)}
+                  className="rounded-xl text-xs"
+                >
+                  {t("editEvent")}
+                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button type="button" variant="destructive" size="sm" className="rounded-xl text-xs">
                       {t("cancelEvent")}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </div>
-          </section>
-        </TabsContent>
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t("deleteConfirm.title")}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {t("deleteConfirm.desc", { name: event.name })}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                      <AlertDialogAction variant="destructive" onClick={() => onCancel(event.id)}>
+                        {t("cancelEvent")}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </section>
+          </TabsContent>
+        )}
       </Tabs>
 
       <Dialog
