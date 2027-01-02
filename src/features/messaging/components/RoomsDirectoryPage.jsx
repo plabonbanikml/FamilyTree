@@ -83,7 +83,6 @@ export function RoomsDirectoryPage() {
             room={dir.activeRoom}
             messages={dir.roomMessages}
             currentUser={{ id: dir.sessionUserId, name: dir.sessionUserName }}
-            overlayOpen={dir.createOpen}
             onSendMessage={dir.handleRoomMessage}
           />
         </div>
