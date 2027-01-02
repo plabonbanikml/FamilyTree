@@ -66,7 +66,7 @@ export function DashboardFamilyHubCard({
             {t("emptyFamilyCircle")}
           </p>
         ) : (
-          <div className="mt-3.5 flex items-center gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mt-3.5 flex items-center gap-3.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {familyCircleItems.map((person) => {
               const href = person.linkedUserId
                 ? `/messages?userId=${encodeURIComponent(person.linkedUserId)}`
@@ -79,7 +79,7 @@ export function DashboardFamilyHubCard({
                   <TooltipTrigger asChild>
                     <Link
                       href={href}
-                      className="group flex shrink-0 flex-col items-center gap-1"
+                      className="group flex min-w-14 shrink-0 flex-col items-center gap-1"
                     >
                       <div className="relative size-11">
                         <MemberAvatar
@@ -94,7 +94,7 @@ export function DashboardFamilyHubCard({
                           />
                         )}
                       </div>
-                      <span className="max-w-18 truncate text-timestamp font-medium text-muted-foreground group-hover:text-foreground">
+                      <span className="max-w-20 truncate text-timestamp font-medium text-muted-foreground group-hover:text-foreground">
                         {person.name.split(" ")[0]}
                       </span>
                       {yearLabel && (
