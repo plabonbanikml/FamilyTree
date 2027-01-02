@@ -39,7 +39,9 @@ export function BeneficiaryOverviewTab({
             </div>
             <div>
               <p className="text-xl font-bold tabular-nums text-foreground">
-                {state.items.length}
+                {typeof state.assignedItemCount === "number"
+                  ? Math.max(state.items.length, state.assignedItemCount)
+                  : state.items.length}
               </p>
               <p className="text-caption text-muted-foreground">
                 {t("stats.sealedItems")}
@@ -98,6 +100,10 @@ export function BeneficiaryOverviewTab({
               <div className="space-y-3">
                 {beneficiaries.map((person) => {
                   const bundle = getBeneficiaryItems(state, person.id);
+                  const assignedCount =
+                    typeof state.assignedItemCount === "number"
+                      ? Math.max(bundle.assigned.length, state.assignedItemCount)
+                      : bundle.assigned.length;
                   const acceptance = state.acceptances[person.id] || "pending";
                   return (
                     <article
@@ -117,7 +123,7 @@ export function BeneficiaryOverviewTab({
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {t("assignedItems", {
-                              count: bundle.assigned.length,
+                              count: assignedCount,
                             })}
                           </p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
