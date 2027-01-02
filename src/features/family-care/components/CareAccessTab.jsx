@@ -33,6 +33,7 @@ import {
 import { CARE_CATEGORIES } from "@/features/family-care/utils/care";
 
 export function CareAccessTab({
+  currentUserId,
   familyMembers,
   acceptedGrants,
   pendingGrants,
@@ -48,6 +49,12 @@ export function CareAccessTab({
 }) {
   const t = useTranslations("FamilyCare");
   const format = useFormatter();
+  const incomingPending = pendingGrants.filter(
+    (req) => req.caregiverId !== currentUserId
+  );
+  const outgoingPending = pendingGrants.filter(
+    (req) => req.caregiverId === currentUserId
+  );
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -221,12 +228,12 @@ export function CareAccessTab({
           )}
         </div>
 
-        {pendingGrants.length > 0 && (
+        {incomingPending.length > 0 && (
           <>
             <h3 className="mt-5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
               {t("pendingCareRequests")}
             </h3>
-            {pendingGrants.map((req) => (
+            {incomingPending.map((req) => (
               <div key={req.id} className="mt-2 rounded-xl border border-border p-3">
                 <p className="text-xs font-semibold text-foreground">
                   {req.caregiverName} → {req.recipientName}
@@ -267,6 +274,51 @@ export function CareAccessTab({
                     {t("decline")}
                   </Button>
                 </div>
+              </div>
+            ))}
+          </>
+        )}
+
+        {outgoingPending.length > 0 && (
+          <>
+            <h3 className="mt-5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {t("outgoingCareRequests")}
+            </h3>
+            {outgoingPending.map((req) => (
+              <div
+                key={req.id}
+                className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border p-3"
+              >
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    {req.caregiverName} → {req.recipientName}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {req.categories
+                      .map((key) => t(`categories.${key}`))
+                      .join(", ")}
+                    {" · "}
+                    {t("waitingForResponse")}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  className="h-8 rounded-lg text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() =>
+                    onPostCare(
+                      {
+                        action: "respondAccess",
+                        grantId: req.id,
+                        status: "revoked",
+                      },
+                      "accessRevoked"
+                    )
+                  }
+                >
+                  {t("cancelRequest")}
+                </Button>
               </div>
             ))}
           </>
