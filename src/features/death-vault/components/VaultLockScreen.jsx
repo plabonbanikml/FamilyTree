@@ -113,7 +113,7 @@ export function VaultLockScreen({
         </div>
 
         <div>
-          <h2 className="text-lg font-bold text-foreground">{t("lockedTitle")}</h2>
+          <h1 className="text-lg font-bold text-foreground">{t("lockedTitle")}</h1>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {t("lockedPinDescription", { count: itemCount })}
           </p>
