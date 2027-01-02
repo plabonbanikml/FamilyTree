@@ -8,7 +8,7 @@ import { useFamilySpaceMembers } from "@/features/family-management/client";
 
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-export const EMPTY_NEW_CARD = {
+const EMPTY_NEW_CARD = {
   personName: "",
   relationLabel: "Family Member",
   bloodGroup: "O+",
