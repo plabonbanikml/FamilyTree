@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   AlertCircle,
   ArrowLeft,
@@ -20,7 +20,6 @@ import { CreateRoomDialog } from "@/features/messaging/components/CreateRoomDial
 
 export function RoomsDirectoryPage() {
   const t = useTranslations("Messaging");
-  const format = useFormatter();
   const dir = useRoomsDirectory();
 
   return (
@@ -178,11 +177,11 @@ export function RoomsDirectoryPage() {
                       <p className="mt-1 flex items-center gap-1.5 text-caption text-muted-foreground">
                         <Users aria-hidden="true" className="size-3.5" />
                         {room.roomMode === "video" || room.roomMode === "cinema"
-                          ? t("living.rooms.inVideoCount", {
-                              count: format.number(count),
+                          ? t("living.rooms.videoRoomMembers", {
+                              count,
                             })
-                          : t("living.rooms.inVoiceCount", {
-                              count: format.number(count),
+                          : t("living.rooms.voiceRoomMembers", {
+                              count,
                             })}
                       </p>
                     </div>
