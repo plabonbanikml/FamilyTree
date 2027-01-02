@@ -1,7 +1,6 @@
 ﻿import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { APP_NAVIGATION } from "@/config/navigation";
-import { ModulePlaceholder } from "@/features/dashboard/components/ModulePlaceholder";
 import { MessagingPage } from "@/features/messaging/components/MessagingPage";
 import { EventsPage } from "@/features/events/components/EventsPage";
 import { FamilyCarePage } from "@/features/family-care/components/FamilyCarePage";
@@ -92,7 +91,5 @@ export default async function Page({ params, searchParams }) {
     const initial = module === "privacy-security" ? "privacy" : "account";
     return <SettingsPage initial={initial} />;
   }
-  const item = [...APP_NAVIGATION, ...EXTRA_MODULES].find((entry) => entry.href === `/${module}`);
-  if (!item) notFound();
-  return <ModulePlaceholder titleKey={item.key} />;
+  notFound();
 }
