@@ -2,14 +2,27 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
 import { createFamilyNotifications } from "@/features/notifications/server";
 
-export function serializeAlert(alert) {
+const AVATAR_USER_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: { select: { visibleToFamily: true } },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
+
+export function serializeAlert(alert, viewerId = null) {
   return {
     id: alert.id,
     spaceId: alert.spaceId,
     authorId: alert.authorId,
     authorName: alert.author?.displayName || "Family member",
+    authorAvatar: resolveVisibleUserAvatar(alert.author, viewerId),
     affectedMemberName: alert.affectedMemberName || "",
     title: alert.title,
     category: alert.category,
@@ -76,7 +89,7 @@ export async function listEmergencyAlerts(userId) {
     where: { spaceId: { in: spaceIds } },
     orderBy: [{ lifecycle: "asc" }, { urgencyScore: "desc" }, { createdAt: "desc" }],
     include: {
-      author: { select: { id: true, displayName: true } },
+      author: { select: AVATAR_USER_SELECT },
       tasks: { orderBy: { createdAt: "asc" } },
       slots: { orderBy: { startAt: "asc" } },
       updates: {
@@ -98,7 +111,7 @@ export async function listEmergencyAlerts(userId) {
         alert.coordinatorsJson.includes(userId))
   );
 
-  return { currentUserId: userId, alerts: visible.map(serializeAlert) };
+  return { currentUserId: userId, alerts: visible.map((alert) => serializeAlert(alert, userId)) };
 }
 
 export async function createEmergencyAlert(userId, body) {
@@ -140,7 +153,7 @@ export async function createEmergencyAlert(userId, body) {
         },
       },
       include: {
-        author: { select: { id: true, displayName: true } },
+        author: { select: AVATAR_USER_SELECT },
         tasks: true,
         slots: true,
         updates: { include: { author: { select: { id: true, displayName: true } } } },
@@ -166,7 +179,7 @@ export async function createEmergencyAlert(userId, body) {
     return alert;
   });
 
-  return { alert: serializeAlert(created) };
+  return { alert: serializeAlert(created, userId) };
 }
 
 export async function updateEmergencyAlert(userId, alertId, body) {
