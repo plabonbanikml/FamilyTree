@@ -41,7 +41,7 @@ function getEmbeddingEncryptionKey() {
     .digest();
 }
 
-export function encryptEmbeddingTemplate(templateObj) {
+function encryptEmbeddingTemplate(templateObj) {
   const key = getEmbeddingEncryptionKey();
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -57,7 +57,7 @@ export function encryptEmbeddingTemplate(templateObj) {
   });
 }
 
-export function decryptEmbeddingTemplate(rawJson) {
+function decryptEmbeddingTemplate(rawJson) {
   let envelope;
   try {
     envelope = JSON.parse(rawJson);
@@ -99,7 +99,7 @@ export function decryptEmbeddingTemplate(rawJson) {
   return parsed;
 }
 
-export function isLoopbackUrl(rawUrl) {
+function isLoopbackUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== "string") return false;
   let parsed;
   try {
@@ -112,7 +112,7 @@ export function isLoopbackUrl(rawUrl) {
   return LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
 }
 
-export function getLocalPhotoIdBaseUrl() {
+function getLocalPhotoIdBaseUrl() {
   const configured = String(
     process.env.LOCAL_PHOTO_ID_URL || DEFAULT_LOCAL_PHOTO_ID_URL
   )
