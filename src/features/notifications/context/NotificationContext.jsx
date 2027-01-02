@@ -103,7 +103,6 @@ export function NotificationProvider({ children }) {
       ? (inbox.items || []).map((item) => ({
           ...item,
           read: Boolean(item.readAt),
-          important: false,
         }))
       : [];
   const unreadCount = mode === "real" ? Number(inbox.unreadCount || 0) : 0;
