@@ -72,7 +72,7 @@ export function VaultOnboardingCard({
             <LockKeyhole aria-hidden="true" className="size-6" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-foreground">{t("onboarding.signInTitle")}</h2>
+            <h1 className="text-xl font-bold text-foreground">{t("onboarding.signInTitle")}</h1>
             <p className="text-sm leading-relaxed text-muted-foreground">{t("onboarding.signInDesc")}</p>
           </div>
           <div className="flex flex-wrap justify-center gap-2.5">
@@ -99,7 +99,7 @@ export function VaultOnboardingCard({
             <AlertCircle aria-hidden="true" className="size-6" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-lg font-bold text-foreground">{t("onboarding.loadErrorTitle")}</h2>
+            <h1 className="text-lg font-bold text-foreground">{t("onboarding.loadErrorTitle")}</h1>
             <p className="text-sm text-muted-foreground">{t("onboarding.loadErrorDesc")}</p>
           </div>
           <Button type="button" variant="outline" onClick={onRetry} className="gap-1.5 rounded-xl">
@@ -119,7 +119,7 @@ export function VaultOnboardingCard({
             <TreeDeciduous aria-hidden="true" className="size-7" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-foreground">{t("onboarding.noSpaceTitle")}</h2>
+            <h1 className="text-xl font-bold text-foreground">{t("onboarding.noSpaceTitle")}</h1>
             <p className="text-sm leading-relaxed text-muted-foreground">{t("onboarding.noSpaceDesc")}</p>
           </div>
           <Button asChild className="gap-1.5 rounded-xl">
@@ -166,7 +166,7 @@ export function VaultOnboardingCard({
             <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
               {t("onboarding.eyebrow")}
             </p>
-            <h2 className="text-xl font-bold text-foreground">{t("onboarding.title")}</h2>
+            <h1 className="text-xl font-bold text-foreground">{t("onboarding.title")}</h1>
             <p className="text-xs leading-relaxed text-muted-foreground">{t("onboarding.subtitle")}</p>
           </div>
         </div>
