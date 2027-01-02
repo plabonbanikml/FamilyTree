@@ -35,7 +35,7 @@ export function TreeMemberNode({
       }
       aria-pressed={selected}
       onClick={() => onSelect(member.id)}
-      className={`group absolute flex h-[108px] w-[176px] flex-col items-center justify-center overflow-visible rounded-2xl border bg-white px-3 pt-2.5 pb-2 text-center transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+      className={`group absolute flex h-[108px] w-[176px] flex-col items-center justify-center overflow-visible rounded-2xl border bg-card px-3 pt-2.5 pb-2 text-center transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
         onKinshipPath
           ? "z-10 border-amber-500 shadow-md ring-4 ring-amber-400/25"
           : selected
@@ -74,7 +74,11 @@ export function TreeMemberNode({
 
       <span className="mt-0.5 max-w-full truncate text-[11px] font-medium text-muted-foreground">
         {roleLabel}
-        {member.deathYear ? ` · ${member.birthYear ? `${member.birthYear}–` : ""}${member.deathYear}` : ""}
+        {member.deathYear
+          ? ` · ${member.birthYear ? `${member.birthYear}–` : ""}${member.deathYear}`
+          : member.isDeceased
+            ? ` · ${t("deceasedLabel")}`
+            : ""}
       </span>
 
       {hiddenCount > 0 && (
