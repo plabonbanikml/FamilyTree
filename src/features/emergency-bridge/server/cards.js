@@ -3,6 +3,18 @@ import { randomBytes } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
 import { getActiveSpaceIds } from "@/lib/activeSpaces";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
+
+const AVATAR_USER_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: { select: { visibleToFamily: true } },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
 
 function sanitizeContacts(input, fallback) {
   if (!Array.isArray(input)) return fallback;
@@ -42,7 +54,7 @@ function sanitizeAutomation(input, existing) {
   };
 }
 
-export function serializeCard(card) {
+export function serializeCard(card, viewerId = null) {
   const defaultContacts = [
     {
       id: "c-primary",
@@ -56,6 +68,7 @@ export function serializeCard(card) {
     id: card.id,
     spaceId: card.spaceId,
     personName: card.personName,
+    personAvatar: resolveVisibleUserAvatar(card.owner, viewerId),
     relationLabel: card.relationLabel,
     age: card.age ?? null,
     token: card.token,
@@ -113,10 +126,13 @@ export async function listBridgeCards(userId) {
       ownerUserId: userId,
     },
     orderBy: { createdAt: "asc" },
-    include: { logs: { orderBy: { createdAt: "desc" }, take: 25 } },
+    include: {
+      owner: { select: AVATAR_USER_SELECT },
+      logs: { orderBy: { createdAt: "desc" }, take: 25 },
+    },
   });
 
-  return { currentUserId: userId, cards: cards.map(serializeCard) };
+  return { currentUserId: userId, cards: cards.map((card) => serializeCard(card, userId)) };
 }
 
 export async function mutateBridgeCard(userId, body) {
@@ -234,11 +250,14 @@ export async function mutateBridgeCard(userId, body) {
   return { card: serializeCard(created) };
 }
 
-export async function getPublicBridgeCard(token) {
+export async function getPublicBridgeCard(token, viewerId = null) {
   const db = getPrisma();
   const card = await db.emergencyBridgeCard.findUnique({
     where: { token: String(token || "") },
-    include: { logs: { orderBy: { createdAt: "desc" }, take: 10 } },
+    include: {
+      ...(viewerId ? { owner: { select: AVATAR_USER_SELECT } } : {}),
+      logs: { orderBy: { createdAt: "desc" }, take: 10 },
+    },
   });
   if (!card || !card.active) return null;
   const vis = card.visibilityJson || {};
@@ -253,6 +272,7 @@ export async function getPublicBridgeCard(token) {
     token: card.token,
     active: card.active,
     personName: card.personName,
+    personAvatar: viewerId ? resolveVisibleUserAvatar(card.owner, viewerId) : null,
     relationLabel: card.relationLabel,
     age: card.age ?? null,
     bloodGroup: vis.showBloodGroup === false ? null : card.bloodGroup,
