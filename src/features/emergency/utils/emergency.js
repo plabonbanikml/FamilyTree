@@ -18,15 +18,11 @@ export function canViewEmergency(emergency, memberId) {
   const participants = Array.isArray(emergency.participants)
     ? emergency.participants
     : [];
-  const allowed = Array.isArray(emergency.allowedMemberIds)
-    ? emergency.allowedMemberIds
-    : [];
   return (
     emergency.visibility === "family" ||
     emergency.authorId === memberId ||
     coords.includes(memberId) ||
-    participants.includes(memberId) ||
-    allowed.includes(memberId)
+    participants.includes(memberId)
   );
 }
 
@@ -69,80 +65,6 @@ export function isValidShift(start, end) {
   const first = new Date(start).getTime();
   const last = new Date(end).getTime();
   return Number.isFinite(first) && Number.isFinite(last) && last > first;
-}
-
-export function hasShiftConflict(
-  emergencies,
-  memberId,
-  start,
-  end,
-  ignoreSlotId
-) {
-  const from = new Date(start).getTime();
-  const to = new Date(end).getTime();
-  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return true;
-  return (emergencies || []).some(
-    (emergency) =>
-      emergency.lifecycle === "active" &&
-      (emergency.slots || []).some(
-        (slot) =>
-          slot.id !== ignoreSlotId &&
-          (slot.volunteers || []).some(
-            (v) => (v.userId || v.id) === memberId && v.status === "accepted"
-          ) &&
-          from < new Date(slot.end).getTime() &&
-          to > new Date(slot.start).getTime()
-      )
-  );
-}
-
-export function joinShift(slot, memberId) {
-  const volunteers = Array.isArray(slot?.volunteers) ? slot.volunteers : [];
-  if (volunteers.some((person) => (person.userId || person.id) === memberId)) {
-    return { ok: false, reason: "duplicate" };
-  }
-  if (
-    volunteers.filter((person) => person.status === "accepted").length >=
-    Number(slot.capacity || 1)
-  ) {
-    return { ok: false, reason: "full" };
-  }
-  return {
-    ok: true,
-    slot: {
-      ...slot,
-      volunteers: [
-        ...volunteers,
-        { id: memberId, userId: memberId, status: "accepted", duty: "upcoming" },
-      ],
-    },
-  };
-}
-
-export function acceptAssignment(emergency, request) {
-  if (!request || request.status !== "pending") {
-    return { ok: false, reason: "notPending" };
-  }
-  if (request.kind === "slot") {
-    const slot = (emergency.slots || []).find(
-      (item) => item.id === request.itemId
-    );
-    if (!slot || slot.status === "cancelled") {
-      return { ok: false, reason: "missing" };
-    }
-    const result = joinShift(slot, request.targetId);
-    if (!result.ok) return result;
-    return {
-      ok: true,
-      emergency: {
-        ...emergency,
-        slots: (emergency.slots || []).map((item) =>
-          item.id === slot.id ? result.slot : item
-        ),
-      },
-    };
-  }
-  return { ok: true, emergency };
 }
 
 export function defaultLocalDateTime(offsetHours) {
