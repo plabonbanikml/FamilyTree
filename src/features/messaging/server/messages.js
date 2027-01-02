@@ -3,6 +3,18 @@ import { createHash } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/httpError";
 import { assertSpaceAccess } from "@/features/family-management/server";
+import { resolveVisibleUserAvatar } from "@/lib/avatarUrl";
+
+const PARTICIPANT_USER_SELECT = {
+  id: true,
+  displayName: true,
+  image: true,
+  profile: { select: { visibleToFamily: true } },
+  profileImages: {
+    where: { kind: "avatar" },
+    select: { kind: true, updatedAt: true },
+  },
+};
 
 const PAGE_SIZE = 50;
 const MAX_SENDS_PER_MINUTE = 30;
@@ -22,7 +34,11 @@ const MESSAGE_SELECT = { id: true, senderId: true, kind: true, isKeepsake: true,
 
 function threadSummary(thread, userId, preferences, lastMessage = null) {
   return { id: thread.id, kind: thread.kind, title: thread.title, createdAt: thread.createdAt,
-    space: thread.space, participants: thread.participants.map((item) => ({ userId: item.userId, displayName: item.user.displayName })),
+    space: thread.space, participants: thread.participants.map((item) => ({
+      userId: item.userId,
+      displayName: item.user.displayName,
+      avatar: resolveVisibleUserAvatar(item.user, userId),
+    })),
     canSend: thread.participants.some((item) => item.userId !== userId),
     pinned: preferences.pinned, muted: preferences.muted, archived: preferences.archived,
     lastMessage: lastMessage ? safeMessage(lastMessage) : null,
@@ -37,7 +53,7 @@ async function accessibleThread(db, userId, threadId) {
     select: { id: true, spaceId: true, kind: true, title: true, createdAt: true,
       space: { select: { id: true, name: true, lang: true } },
       participants: { where: { active: true }, select: { userId: true, pinned: true, muted: true, archived: true,
-        lastReadAt: true, lastReadMessageId: true, user: { select: { displayName: true } } } } } });
+        lastReadAt: true, lastReadMessageId: true, user: { select: PARTICIPANT_USER_SELECT } } } } });
   if (!thread) throw new HttpError("notFound", 404);
   return thread;
 }
@@ -45,10 +61,14 @@ async function accessibleThread(db, userId, threadId) {
 export async function listChatContacts(userId) {
   const spaces = await getPrisma().familySpace.findMany({ where: { memberships: { some: { userId, status: "ACTIVE" } } },
     select: { id: true, name: true, lang: true, memberships: { where: { status: "ACTIVE", userId: { not: userId } },
-      select: { userId: true, user: { select: { displayName: true } } }, orderBy: { createdAt: "asc" } } },
+      select: { userId: true, user: { select: PARTICIPANT_USER_SELECT } }, orderBy: { createdAt: "asc" } } },
     orderBy: { createdAt: "asc" } });
   return { spaces: spaces.map((space) => ({ id: space.id, name: space.name, lang: space.lang,
-    members: space.memberships.map((item) => ({ id: item.userId, name: item.user.displayName })) })) };
+    members: space.memberships.map((item) => ({
+      id: item.userId,
+      name: item.user.displayName,
+      avatar: resolveVisibleUserAvatar(item.user, userId),
+    })) })) };
 }
 
 export async function listChatThreads(userId) {
@@ -58,7 +78,7 @@ export async function listChatThreads(userId) {
     select: { pinned: true, muted: true, archived: true, lastReadAt: true, lastReadMessageId: true,
       thread: { select: { id: true, kind: true, title: true, createdAt: true, lastMessageAt: true,
         space: { select: { id: true, name: true, lang: true } },
-        participants: { where: { active: true }, select: { userId: true, user: { select: { displayName: true } } } },
+        participants: { where: { active: true }, select: { userId: true, user: { select: PARTICIPANT_USER_SELECT } } },
         messages: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: MESSAGE_SELECT } } } } });
   const threadIds = rows.map((row) => row.thread.id);
   const unreadCandidates = threadIds.length
@@ -168,18 +188,25 @@ export async function markChatRead(userId, threadId, input) {
   const upToId = input?.upToId;
   if (!validId(upToId)) throw new HttpError("invalidInput");
   const db = getPrisma();
-  return db.$transaction(async (tx) => {
-    const thread = await accessibleThread(tx, userId, threadId);
-    const message = await tx.chatMessage.findFirst({ where: { id: upToId, threadId }, select: { id: true, createdAt: true } });
-    if (!message) throw new HttpError("notFound", 404);
-    const current = thread.participants.find((item) => item.userId === userId);
-    if (current.lastReadAt && (current.lastReadAt > message.createdAt ||
-      (current.lastReadAt.getTime() === message.createdAt.getTime() && current.lastReadMessageId >= message.id))) return { id: threadId, read: true };
-    const changed = await tx.chatParticipant.updateMany({ where: { threadId, userId, active: true },
-      data: { lastReadAt: message.createdAt, lastReadMessageId: message.id } });
-    if (changed.count !== 1) throw new HttpError("notFound", 404);
-    return { id: threadId, read: true };
-  }, { isolationLevel: "Serializable" });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await db.$transaction(async (tx) => {
+        const thread = await accessibleThread(tx, userId, threadId);
+        const message = await tx.chatMessage.findFirst({ where: { id: upToId, threadId }, select: { id: true, createdAt: true } });
+        if (!message) throw new HttpError("notFound", 404);
+        const current = thread.participants.find((item) => item.userId === userId);
+        if (current.lastReadAt && (current.lastReadAt > message.createdAt ||
+          (current.lastReadAt.getTime() === message.createdAt.getTime() && current.lastReadMessageId >= message.id))) return { id: threadId, read: true };
+        const changed = await tx.chatParticipant.updateMany({ where: { threadId, userId, active: true },
+          data: { lastReadAt: message.createdAt, lastReadMessageId: message.id } });
+        if (changed.count !== 1) throw new HttpError("notFound", 404);
+        return { id: threadId, read: true };
+      }, { isolationLevel: "Serializable" });
+    } catch (error) {
+      if (error?.code === "P2034" && attempt < 2) continue;
+      throw error;
+    }
+  }
 }
 
 export async function sendChatMessage(userId, threadId, input) {
