@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FeedAvatar } from "@/features/social-feed/components/FeedAvatar";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -22,7 +22,7 @@ export function ShareDialog({ post, onShare }) {
   const [open, setOpen] = useState(false);
   const [caption, setCaption] = useState("");
 
-  const source = post.kind === "share" && post.original ? post.original : post;
+  const source = post;
   const sourceImages = source.images?.length
     ? source.images
     : source.image
@@ -59,7 +59,7 @@ export function ShareDialog({ post, onShare }) {
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2 rounded-xl border border-border bg-secondary-surface p-3 text-caption">
             <div className="flex items-center gap-2">
-              <FeedAvatar person={source.author} className="size-8" sizes="32px" />
+              <MemberAvatar person={source.author} className="size-8" sizes="32px" />
               <span className="font-semibold text-foreground">
                 {source.author.name}
               </span>
