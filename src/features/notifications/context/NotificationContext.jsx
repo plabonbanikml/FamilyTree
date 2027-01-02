@@ -82,11 +82,18 @@ export function NotificationProvider({ children }) {
         void refresh();
       }
     };
+    const onRefreshEvent = () => {
+      if (!signedOutRef.current) {
+        void refresh();
+      }
+    };
     window.addEventListener("focus", onFocus);
+    window.addEventListener("familytree:notifications-refresh", onRefreshEvent);
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("familytree:notifications-refresh", onRefreshEvent);
     };
   }, [refresh, sessionPending, session?.user?.id]);
 
@@ -104,6 +111,19 @@ export function NotificationProvider({ children }) {
 
   async function markAsRead(id) {
     if (mode !== "real" || busy) return;
+    const target = (inbox.items || []).find((item) => item.id === id);
+    const wasUnread = Boolean(target && !target.readAt);
+    const snapshot = inbox;
+    const nowIso = new Date().toISOString();
+    setInbox((current) => ({
+      ...current,
+      unreadCount: wasUnread
+        ? Math.max(0, Number(current.unreadCount || 0) - 1)
+        : Number(current.unreadCount || 0),
+      items: (current.items || []).map((item) =>
+        item.id === id && !item.readAt ? { ...item, readAt: nowIso } : item
+      ),
+    }));
     setBusy(true);
     setError("");
     try {
@@ -115,8 +135,9 @@ export function NotificationProvider({ children }) {
         setMode("signedOut");
         return;
       }
-      await refresh();
+      void refresh();
     } catch {
+      setInbox(snapshot);
       setError("notificationUpdateFailed");
     } finally {
       setBusy(false);
@@ -125,6 +146,15 @@ export function NotificationProvider({ children }) {
 
   async function markAllAsRead() {
     if (mode !== "real" || busy) return;
+    const snapshot = inbox;
+    const nowIso = new Date().toISOString();
+    setInbox((current) => ({
+      ...current,
+      unreadCount: 0,
+      items: (current.items || []).map((item) =>
+        item.readAt ? item : { ...item, readAt: nowIso }
+      ),
+    }));
     setBusy(true);
     setError("");
     try {
@@ -135,8 +165,9 @@ export function NotificationProvider({ children }) {
         setMode("signedOut");
         return;
       }
-      await refresh();
+      void refresh();
     } catch {
+      setInbox(snapshot);
       setError("notificationUpdateFailed");
     } finally {
       setBusy(false);
