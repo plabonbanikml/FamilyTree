@@ -295,6 +295,7 @@ model Person {
   visibility            PersonVisibility       @default(FAMILY)
   birthYear             Int?
   deathYear             Int?
+  isDeceased            Boolean                @default(false)
   biography             String?                @db.VarChar(500)
   mergedIntoId          String?                @db.VarChar(36)
   revision              Int                    @default(0)
