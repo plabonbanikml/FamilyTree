@@ -2,7 +2,36 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 async function main() {
-  const { INITIAL_POSTS } = await import("../src/mocks/socialFeed.js");
+  const INITIAL_POSTS = [
+    {
+      id: "post-2",
+      kind: "post",
+      scope: "family",
+      language: "en",
+      author: { id: "member-amina", name: "Amina Rahman", initials: "AR" },
+      createdAt: "2026-11-25T15:30:00+06:00",
+      updatedAt: null,
+      content: "Found Grandma's old recipe notebook today.",
+      image: null,
+      images: [],
+      comments: [
+        { id: "comment-1", author: { id: "member-mariam", name: "Mariam Rahman", initials: "MR" }, content: "I remember that recipe!", language: "en", createdAt: "2026-11-25T16:00:00+06:00", updatedAt: null },
+      ],
+    },
+    {
+      id: "post-1",
+      kind: "post",
+      scope: "family",
+      language: "en",
+      author: { id: "member-mariam", name: "Mariam Rahman", initials: "MR" },
+      createdAt: "2026-11-22T10:00:00+06:00",
+      updatedAt: null,
+      content: "A quiet afternoon with the family.",
+      image: null,
+      images: [],
+      comments: [],
+    },
+  ];
   const {
     canPublishPost, sortPosts, createPost, editPost, deletePost,
     addComment, editComment, deleteComment, createProfileShare,
