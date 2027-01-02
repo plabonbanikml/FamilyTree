@@ -81,8 +81,12 @@ export function ResponderCardPreview({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex items-center gap-3">
             <MemberAvatar
-              person={{ name: card.personName }}
-              className="size-12 border-2 border-destructive/25"
+              person={{
+                name: card.personName,
+                avatar: card.personAvatar || null,
+              }}
+              variant="compact"
+              sizeClass="size-12 border-2 border-destructive/25"
               sizes="48px"
             />
             <div>
