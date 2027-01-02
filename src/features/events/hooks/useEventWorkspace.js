@@ -10,6 +10,7 @@ import {
   toLocalDateTimeInput,
 } from "@/features/events/utils/events";
 import { readFileAsDataUrl } from "@/lib/browserFiles";
+import { isEventManager } from "@/features/events/domain/visibility";
 
 const PLANNING_TABS = ["planning", "finance", "polls", "discussion", "photos"];
 
@@ -263,12 +264,14 @@ export function useEventWorkspace({
     onPatch?.(event.id, payload);
   }
 
+  const canManage = isEventManager(event, currentUserId);
   const allTabs = [
     "overview",
     "guests",
     ...(advanced ? PLANNING_TABS : []),
-    "settings",
+    ...(canManage ? ["settings"] : []),
   ];
+  const activeTab = allTabs.includes(tab) ? tab : "overview";
   const progressValue = taskProgress({ tasks });
 
   return {
@@ -286,6 +289,7 @@ export function useEventWorkspace({
     coOrganizers,
     guestsBy,
     advanced,
+    canManage,
     isPast,
     countdown,
     meId,
@@ -296,7 +300,7 @@ export function useEventWorkspace({
     availableCoOrgs,
     allTabs,
     progressValue,
-    tab,
+    tab: activeTab,
     setTab,
     viewer,
     setViewer,
