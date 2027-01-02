@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Camera, UserPlus } from "lucide-react";
+import { Camera, Link2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,11 @@ export function AddMemberDialog({
   onOpenChange: controlledOnOpenChange,
   defaultRelation = "none",
   targetPerson = null,
+  members = [],
+  selfId = null,
   showTrigger = true,
+  allowTargetSelection = showTrigger,
+  initialMember = null,
   onAdded,
 }) {
   const t = useTranslations("FamilyWorkspace");
@@ -34,8 +38,13 @@ export function AddMemberDialog({
   const setOpen = controlledOnOpenChange || setInternalOpen;
 
   const [name, setName] = useState("");
+  const [linkedUserId, setLinkedUserId] = useState(null);
   const [gender, setGender] = useState("unspecified");
   const [relation, setRelation] = useState(defaultRelation);
+  const defaultTargetId = allowTargetSelection
+    ? selfId || targetPerson?.id || members[0]?.id || ""
+    : targetPerson?.id || selfId || "";
+  const [connectTargetId, setConnectTargetId] = useState(defaultTargetId);
   const [birthYear, setBirthYear] = useState("");
   const [isDeceased, setIsDeceased] = useState(false);
   const [deathYear, setDeathYear] = useState("");
@@ -44,8 +53,47 @@ export function AddMemberDialog({
   const [distinct, setDistinct] = useState(false);
   const [pending, setPending] = useState(false);
   const canDirectAdd = !space.isDbSpace || ["OWNER", "ADMIN"].includes(space.role);
+  const unplacedMembers =
+    canDirectAdd && space.isDbSpace && Array.isArray(space.unplacedMembers)
+      ? space.unplacedMembers
+      : [];
   const addHint = space.isDbSpace ? t(canDirectAdd ? "directAddHint" : "submitDraftHint") : t("draftHint");
   const maxYear = new Date().getFullYear();
+
+  useEffect(() => {
+    if (!open) return;
+    setRelation(defaultRelation);
+    setConnectTargetId(
+      allowTargetSelection
+        ? selfId || targetPerson?.id || members[0]?.id || ""
+        : targetPerson?.id || selfId || ""
+    );
+    if (initialMember?.userId) {
+      setLinkedUserId(initialMember.userId);
+      setName(initialMember.displayName || "");
+      setBirthYear(initialMember.birthYear ? String(initialMember.birthYear) : "");
+      setDistinct(false);
+    } else {
+      setLinkedUserId(null);
+    }
+  }, [open, allowTargetSelection, targetPerson?.id, selfId, defaultRelation, members, initialMember]);
+
+  function selectJoinedMember(member) {
+    if (!member || linkedUserId === member.userId) {
+      setLinkedUserId(null);
+      setName("");
+      setBirthYear("");
+      setDistinct(false);
+      return;
+    }
+    setLinkedUserId(member.userId);
+    setName(member.displayName || "");
+    setBirthYear(member.birthYear ? String(member.birthYear) : "");
+    setDistinct(false);
+  }
+
+  const activeTarget =
+    members.find((person) => person.id === connectTargetId) || targetPerson || null;
 
   const duplicate = space.persons.some(
     (person) => person.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase(),
@@ -80,9 +128,11 @@ export function AddMemberDialog({
               gender: gender === "male" || gender === "female" ? gender : null,
               birthYear: parsedBirth ?? null,
               deathYear: parsedDeath ?? null,
+              isDeceased,
               biography: biography.trim() || null,
               relation: relation !== "none" ? relation : null,
-              targetPersonId: targetPerson?.id || null,
+              targetPersonId: activeTarget?.id || null,
+              ...(linkedUserId ? { linkedUserId } : {}),
             }
           : {
               name: trimmedName,
@@ -90,6 +140,7 @@ export function AddMemberDialog({
               gender: gender === "male" || gender === "female" ? gender : null,
               birthYear: parsedBirth ?? null,
               deathYear: parsedDeath ?? null,
+              isDeceased,
               biography: biography.trim() || null,
             };
         const response = await fetch(endpoint, {
@@ -104,6 +155,7 @@ export function AddMemberDialog({
 
         toast.success(canDirectAdd ? tree("memberAddedToast", { name: trimmedName }) : t("draftSubmitted", { name: trimmedName }));
         setName("");
+        setLinkedUserId(null);
         setGender("unspecified");
         setBirthYear("");
         setIsDeceased(false);
@@ -138,29 +190,30 @@ export function AddMemberDialog({
           revision: 0,
           birthYear: Number.isFinite(parsedBirth) ? parsedBirth : undefined,
           deathYear: Number.isFinite(parsedDeath) ? parsedDeath : undefined,
+          isDeceased,
           gender: gender === "male" || gender === "female" ? gender : undefined,
           biography: biography.trim() || undefined,
           customPhoto: customPhoto || undefined,
         };
 
         const nextRelationships = [...current.relationships];
-        if (targetPerson && relation !== "none") {
+        if (activeTarget && relation !== "none") {
           if (relation === "parent") {
-            nextRelationships.push({ id: `${newId}:${targetPerson.id}`, from: newId, to: targetPerson.id, type: "parent" });
+            nextRelationships.push({ id: `${newId}:${activeTarget.id}`, from: newId, to: activeTarget.id, type: "parent" });
           } else if (relation === "child") {
-            nextRelationships.push({ id: `${targetPerson.id}:${newId}`, from: targetPerson.id, to: newId, type: "parent" });
+            nextRelationships.push({ id: `${activeTarget.id}:${newId}`, from: activeTarget.id, to: newId, type: "parent" });
           } else if (relation === "partner") {
-            nextRelationships.push({ id: `partner:${targetPerson.id}:${newId}`, from: targetPerson.id, to: newId, type: "partner" });
+            nextRelationships.push({ id: `partner:${activeTarget.id}:${newId}`, from: activeTarget.id, to: newId, type: "partner" });
           } else if (relation === "sibling") {
             const targetParents = current.relationships
-              .filter((r) => r.type === "parent" && r.to === targetPerson.id)
+              .filter((r) => r.type === "parent" && r.to === activeTarget.id)
               .map((r) => r.from);
             if (targetParents.length) {
               for (const pid of targetParents) {
                 nextRelationships.push({ id: `${pid}:${newId}`, from: pid, to: newId, type: "parent" });
               }
             } else {
-              nextRelationships.push({ id: `rel:${targetPerson.id}:${newId}`, from: targetPerson.id, to: newId, type: "reportedRelative" });
+              nextRelationships.push({ id: `rel:${activeTarget.id}:${newId}`, from: activeTarget.id, to: newId, type: "reportedRelative" });
             }
           }
         }
@@ -202,8 +255,8 @@ export function AddMemberDialog({
         <DialogHeader>
           <DialogTitle>{t("addDraft")}</DialogTitle>
           <DialogDescription>
-            {targetPerson && canDirectAdd && relation !== "none"
-              ? tree("quickAddSubtitle", { relation: tree(`quickRelations.${relation}`), name: targetPerson.name })
+            {activeTarget && canDirectAdd && relation !== "none"
+              ? tree("quickAddSubtitle", { relation: tree(`quickRelations.${relation}`), name: activeTarget.name })
               : addHint}
           </DialogDescription>
         </DialogHeader>
@@ -227,6 +280,46 @@ export function AddMemberDialog({
             </div>
           )}
 
+          {unplacedMembers.length > 0 && (
+            <div className="space-y-2 rounded-xl border border-primary/25 bg-primary-soft/30 p-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-foreground">{t("pickJoinedMember")}</p>
+                <p className="text-[11px] text-muted-foreground">{t("pickJoinedMemberHint")}</p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {unplacedMembers.map((member) => {
+                  const selected = linkedUserId === member.userId;
+                  return (
+                    <button
+                      key={member.userId}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => selectJoinedMember(member)}
+                      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-foreground hover:border-primary/50 hover:bg-primary-soft/50"
+                      }`}
+                    >
+                      <span lang={/[\u0980-\u09ff]/.test(member.displayName) ? "bn" : "en"}>
+                        {member.displayName}
+                      </span>
+                    </button>
+                  );
+                })}
+                {linkedUserId && (
+                  <button
+                    type="button"
+                    onClick={() => selectJoinedMember(null)}
+                    className="inline-flex min-h-8 items-center rounded-full border border-dashed border-border px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-card hover:text-foreground"
+                  >
+                    {t("manualPersonOption")}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="draft-name" className="text-xs font-semibold">{t("personName")}</Label>
             <Input
@@ -241,6 +334,12 @@ export function AddMemberDialog({
               placeholder={tree("namePlaceholder")}
               className="rounded-xl"
             />
+            {linkedUserId && (
+              <p className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+                <Link2 aria-hidden="true" className="size-3" />
+                {t("linkedAccountBadge")}
+              </p>
+            )}
           </div>
 
           {duplicate && (
@@ -265,7 +364,7 @@ export function AddMemberDialog({
                   className={`h-8 rounded-lg text-xs font-semibold transition-colors ${
                     gender === opt
                       ? "bg-primary text-primary-foreground shadow-2xs"
-                      : "text-muted-foreground hover:bg-white/70 hover:text-foreground"
+                      : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
                   }`}
                 >
                   {tree(`genderOptions.${opt}`)}
@@ -274,9 +373,30 @@ export function AddMemberDialog({
             </div>
           </div>
 
-          {targetPerson && canDirectAdd && (
+          {allowTargetSelection && canDirectAdd && members.length > 0 && (
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">{tree("connectToPerson", { name: targetPerson.name })}</Label>
+              <Label htmlFor="add-member-target" className="text-xs font-semibold">{tree("connectTargetLabel")}</Label>
+              <Select value={activeTarget?.id || ""} onValueChange={setConnectTargetId}>
+                <SelectTrigger id="add-member-target" className="w-full rounded-xl text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {members.map((person) => (
+                    <SelectItem key={person.id} value={person.id}>
+                      <span lang={person.lang || "en"}>
+                        {person.name}
+                        {person.id === selfId ? ` (${tree("roles.self")})` : ""}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {activeTarget && canDirectAdd && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">{tree("connectToPerson", { name: activeTarget.name })}</Label>
               <Select value={relation} onValueChange={setRelation}>
                 <SelectTrigger className="w-full rounded-xl text-xs">
                   <SelectValue />
