@@ -108,9 +108,6 @@ export async function syncMemorialStage(db, profileId) {
         report.coolingEndsAt &&
         now >= report.coolingEndsAt
       ) {
-        if (!profile.publishMemorial) {
-          return;
-        }
         const quorumCount = await countActiveMemorialAccepted(tx, profile, report);
         if (quorumCount < 2) {
           await tx.memorialPassingReport.update({
