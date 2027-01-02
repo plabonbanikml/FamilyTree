@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getInitials } from "@/features/events/utils/events";
+import { MemberAvatar } from "@/components/shared/MemberAvatar";
 
 export function EventScheduleFields({
   form,
@@ -181,9 +181,12 @@ export function EventScheduleFields({
                     checked={checked}
                     onCheckedChange={() => onToggleGuest(person)}
                   />
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[10px] font-bold text-primary">
-                    {person.initials || getInitials(person.name)}
-                  </span>
+                  <MemberAvatar
+                    person={{ name: person.name, avatar: person.avatar || null }}
+                    variant="compact"
+                    sizeClass="size-6 text-[10px]"
+                    sizes="24px"
+                  />
                   <span className="min-w-0 truncate font-medium text-foreground">
                     {person.name}
                   </span>
