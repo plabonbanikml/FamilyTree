@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { CheckCircle2, CircleAlert, Network, ShieldCheck } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { AuthCard } from "@/features/auth/components/AuthCard";
 import { FormField } from "@/features/auth/components/FormField";
 import { PasswordField } from "@/features/auth/components/PasswordField";
@@ -17,9 +17,9 @@ import { authClient } from "@/features/auth/authClient";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-export function LoginForm({ demoEnabled }) {
+export function LoginForm() {
   const t = useTranslations("Auth");
-  const router = useRouter();
+  const locale = useLocale();
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState(null);
@@ -52,6 +52,7 @@ export function LoginForm({ demoEnabled }) {
     }
     setLoading(true);
     setStatus(null);
+    let navigating = false;
     try {
       const response = await fetch("/api/auth/local/login", {
         method: "POST",
@@ -79,12 +80,13 @@ export function LoginForm({ demoEnabled }) {
       setValues((current) => ({ ...current, password: "" }));
       setTotpCode("");
       setRecoveryCode("");
-      router.push("/dashboard");
-      router.refresh();
+      navigating = true;
+      const dashboardPath = locale === "en" ? "/dashboard" : `/${locale}/dashboard`;
+      window.location.assign(dashboardPath);
     } catch {
       setStatus("unavailable");
     } finally {
-      setLoading(false);
+      if (!navigating) setLoading(false);
     }
   }
 
@@ -110,21 +112,6 @@ export function LoginForm({ demoEnabled }) {
           </div>
         </aside>
       }
-      footer={
-        demoEnabled && status !== "success" ? (
-          <aside
-            aria-label={t("login.demoButton")}
-            className="mt-4 space-y-2 rounded-xl border bg-secondary-surface p-4"
-          >
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/demo">{t("login.demoButton")}</Link>
-            </Button>
-            <p className="text-caption text-muted-foreground">
-              {t("login.demoDescription")}
-            </p>
-          </aside>
-        ) : null
-      }
     >
       {status === "success" ? (
         <div className="space-y-5">
@@ -134,6 +121,9 @@ export function LoginForm({ demoEnabled }) {
             <AlertDescription>{t("login.successDescription")}</AlertDescription>
           </Alert>
           <Button asChild className="w-full">
+            <Link href="/dashboard">{t("login.openDashboard")}</Link>
+          </Button>
+          <Button asChild variant="outline" className="w-full">
             <Link href="/family-tree">{t("login.openFamilyTree")}</Link>
           </Button>
           <Button asChild className="w-full">
@@ -152,7 +142,7 @@ export function LoginForm({ demoEnabled }) {
           </Button>
         </div>
       ) : requiresTotp ? (
-        <form noValidate onSubmit={handleSubmit} className="space-y-5">
+        <form method="post" noValidate onSubmit={handleSubmit} className="space-y-5">
           <Alert role="status">
             <ShieldCheck aria-hidden="true" />
             <AlertTitle>{t("localSecurity.twoFactorPromptTitle")}</AlertTitle>
@@ -227,7 +217,7 @@ export function LoginForm({ demoEnabled }) {
           </Button>
         </form>
       ) : (
-        <form noValidate onSubmit={handleSubmit} className="space-y-5">
+        <form method="post" noValidate onSubmit={handleSubmit} className="space-y-5">
           <FormField
             id="email"
             label={t("common.email")}
