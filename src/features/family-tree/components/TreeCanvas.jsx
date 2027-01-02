@@ -195,7 +195,7 @@ export function TreeCanvas({
         {/* Top-Left Mobile Touch Hint Pill */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-border/70 bg-white/88 px-2.5 py-1 text-[10px] font-medium text-muted-foreground shadow-2xs backdrop-blur-md sm:hidden"
+          className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-border/70 bg-card/90 px-2.5 py-1 text-[10px] font-medium text-muted-foreground shadow-2xs backdrop-blur-md sm:hidden"
         >
           {t("touchHint")}
         </div>
@@ -203,7 +203,7 @@ export function TreeCanvas({
         {/* Top-Right Compact Tree Scale Badge */}
         <div
           data-canvas-ui="true"
-          className="pointer-events-none absolute right-3 top-3 z-20 hidden items-center gap-2 rounded-full border border-border/75 bg-white/88 px-3 py-1 text-[11px] font-semibold text-muted-foreground shadow-2xs backdrop-blur-md sm:flex"
+          className="pointer-events-none absolute right-3 top-3 z-20 hidden items-center gap-2 rounded-full border border-border/75 bg-card/90 px-3 py-1 text-[11px] font-semibold text-muted-foreground shadow-2xs backdrop-blur-md sm:flex"
         >
           <span>{t("statsMembers", { count: members.length })}</span>
           <span aria-hidden="true" className="size-1 rounded-full bg-border" />
@@ -295,7 +295,7 @@ export function TreeCanvas({
                   className={`pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-2xs ${
                     active
                       ? "border-amber-300 bg-amber-50 text-amber-700"
-                      : "border-border/80 bg-white/95 text-amber-600/80"
+                      : "border-border/80 bg-card/95 text-amber-600/80"
                   }`}
                   style={{ left: (from.x + to.x) / 2, top: (from.y + to.y) / 2 }}
                 >
@@ -358,7 +358,7 @@ export function TreeCanvas({
           data-canvas-ui="true"
           role="group"
           aria-label={t("canvasTitle")}
-          className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-white/92 p-1 shadow-sm backdrop-blur-md"
+          className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-card/92 p-1 shadow-sm backdrop-blur-md"
         >
           <Button type="button" variant="ghost" size="icon-sm" onClick={() => zoomBy(1 / 1.2)} aria-label={t("zoomOut")} title={t("zoomOut")}>
             <Minus className="size-3.5" />
