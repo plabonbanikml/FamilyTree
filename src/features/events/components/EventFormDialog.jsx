@@ -24,6 +24,7 @@ import {
   getDefaultCover,
   getDefaultEventRange,
   isValidEventRange,
+  toLocalDateTimeInput,
 } from "@/features/events/utils/events";
 import { EventDetailsFields } from "@/features/events/components/EventDetailsFields";
 import { EventScheduleFields } from "@/features/events/components/EventScheduleFields";
@@ -50,8 +51,8 @@ function buildInitialForm(source) {
   }
   return {
     ...source,
-    start: source.start || defaults.start,
-    end: source.end || defaults.end,
+    start: toLocalDateTimeInput(source.start) || defaults.start,
+    end: toLocalDateTimeInput(source.end) || defaults.end,
     guests: Array.isArray(source.guests) ? source.guests : [],
     cover: source.cover || getDefaultCover(source.category || "gathering"),
   };
@@ -164,8 +165,13 @@ export function EventFormDialog({
       return entry;
     });
 
+    const startIso = new Date(form.start).toISOString();
+    const endIso = new Date(form.end).toISOString();
+
     onSave({
       ...form,
+      start: startIso,
+      end: endIso,
       id: event?.id || `event-${globalThis.crypto?.randomUUID?.() || Date.now()}`,
       name: form.name.trim(),
       description: (form.description || "").trim(),
