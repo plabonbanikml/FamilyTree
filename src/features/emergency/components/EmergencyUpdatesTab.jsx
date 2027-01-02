@@ -34,6 +34,12 @@ export function EmergencyUpdatesTab({
           <Textarea
             value={updateText}
             onChange={(e) => onUpdateTextChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                if (!busy && updateText.trim()) e.currentTarget.form?.requestSubmit();
+              }
+            }}
             placeholder={t("updatePlaceholder")}
             aria-label={t("updatePlaceholder")}
             className="min-h-12 flex-1"
@@ -43,8 +49,10 @@ export function EmergencyUpdatesTab({
             size="icon"
             disabled={busy || !updateText.trim()}
             aria-label={t("postUpdate")}
+            title={t("postUpdate")}
           >
             <Send aria-hidden="true" className="size-4" />
+            <span className="sr-only">{t("postUpdate")}</span>
           </Button>
         </form>
       )}
