@@ -1,10 +1,13 @@
 "use client";
 
-// Public client-safe collaboration surface. Contains fictional browser state only.
-export { useFamilyWorkspace, updateWorkspace, updateActiveSpace, replaceSessionFamilySpaces, makeInviteCode } from "./hooks/useFamilyWorkspace";
+// Public client-safe collaboration surface backed by MariaDB session spaces.
+export {
+  useFamilyWorkspace,
+  updateWorkspace,
+  updateActiveSpace,
+  replaceSessionFamilySpaces,
+} from "./hooks/useFamilyWorkspace";
 export { useFamilySpaceMembers } from "./hooks/useFamilySpaceMembers";
 export { FamilyAccessPanel } from "./components/FamilyAccessPanel";
 export { FamilyInvitationPanel } from "./components/FamilyInvitationPanel";
-export { FamilyStorageRecovery } from "./components/FamilyStorageRecovery";
-export { activeSpaces } from "./domain/workspace";
-export { requestClaim, reviewClaim } from "./domain/workspace";
+export { activeSpaces, requestClaim, reviewClaim } from "./domain/workspace";
