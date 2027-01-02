@@ -1,13 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { INVITATION_DIRECTORY } from "@/mocks/familyTree";
-import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
-import {
-  makeInviteCode,
-  updateActiveSpace,
-  updateWorkspace,
-} from "@/features/family-management/hooks/useFamilyWorkspace";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 
 async function readApiJson(response) {
   const data = await response.json().catch(() => null);
@@ -30,18 +25,22 @@ async function loadDbInvitations(spaceId, signal) {
 }
 
 export function useFamilyInvitations({ space, onAction, sessionUserId, onRefresh }) {
-  const [target, setTarget] = useState(space.isDbSpace ? "" : INVITATION_DIRECTORY[0].uid);
+  const t = useTranslations("FamilyWorkspace");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [dbInvites, setDbInvites] = useState([]);
   const [dbMemberships, setDbMemberships] = useState([]);
-  const [generatedCodes, setGeneratedCodes] = useState({});
   const [transferTargetId, setTransferTargetId] = useState("");
   const [transferConfirm, setTransferConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const onActionRef = useRef(onAction);
   const loadRequest = useRef(0);
+  const searchRequest = useRef(0);
   const canReviewDb = space.isDbSpace && ["OWNER", "ADMIN"].includes(space.role);
-  const canShowPanel = space.isDbSpace ? canReviewDb : space.ownerId === DEMO_ACCOUNT_ID;
+  const canShowPanel = canReviewDb;
 
   useEffect(() => {
     onActionRef.current = onAction;
@@ -69,6 +68,47 @@ export function useFamilyInvitations({ space, onAction, sessionUserId, onRefresh
     };
   }, [space.id, canReviewDb]);
 
+  useEffect(() => {
+    if (!canReviewDb) return undefined;
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setResults([]);
+      setSearching(false);
+      setSearchError(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const request = ++searchRequest.current;
+    setSearching(true);
+    setSearchError(false);
+    const timer = window.setTimeout(() => {
+      fetch(`/api/family-spaces/${space.id}/invitations/search?q=${encodeURIComponent(trimmed)}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      })
+        .then(readApiJson)
+        .then((list) => {
+          if (controller.signal.aborted || request !== searchRequest.current) return;
+          setResults(Array.isArray(list) ? list : []);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted && request === searchRequest.current) {
+            setResults([]);
+            setSearchError(true);
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted && request === searchRequest.current) {
+            setSearching(false);
+          }
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, space.id, canReviewDb]);
+
   async function reloadDbData() {
     const request = ++loadRequest.current;
     const { invitations, memberships } = await loadDbInvitations(space.id);
@@ -78,81 +118,54 @@ export function useFamilyInvitations({ space, onAction, sessionUserId, onRefresh
     }
   }
 
-  async function generate() {
-    if (space.isDbSpace) {
-      if (savingRef.current) return;
-      savingRef.current = true;
-      setSaving(true);
-      try {
-        const recipientId = target.trim();
-        const response = await fetch(`/api/family-spaces/${space.id}/invitations`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ targetUserId: recipientId }),
-        });
-        const created = await readApiJson(response);
-        if (typeof created.id !== "string" || typeof created.code !== "string") throw new Error("generic");
-        setGeneratedCodes((current) => ({ ...current, [created.id]: created.code }));
-        setDbInvites((current) => [
-          { id: created.id, targetUserId: recipientId, status: "OPEN", expiresAt: created.expiresAt },
-          ...current.filter((invite) => invite.id !== created.id),
-        ]);
-        await reloadDbData();
-        await onRefresh?.();
-      } catch (error) {
-        onAction(() => {
-          throw error;
-        });
-      } finally {
-        savingRef.current = false;
-        setSaving(false);
-      }
-      return;
+  async function sendInvite(candidate) {
+    if (!space.isDbSpace || !candidate?.id || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/family-spaces/${space.id}/invitations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetUserId: candidate.id }),
+      });
+      const created = await readApiJson(response);
+      if (typeof created.id !== "string") throw new Error("generic");
+      setResults((current) =>
+        current.map((item) => (item.id === candidate.id ? { ...item, hasOpenInvite: true } : item)),
+      );
+      setDbInvites((current) => [
+        {
+          id: created.id,
+          targetUserId: candidate.id,
+          targetUser: { displayName: candidate.displayName },
+          status: "OPEN",
+          expiresAt: created.expiresAt,
+        },
+        ...current.filter((invite) => invite.id !== created.id),
+      ]);
+      toast.success(t("inviteSentToast", { name: candidate.displayName }));
+      await reloadDbData();
+      await onRefresh?.();
+    } catch (error) {
+      onAction(() => {
+        throw error;
+      });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
-    onAction(() =>
-      updateWorkspace((state) => {
-        let code = makeInviteCode();
-        while (state.spaces.some((item) => item.invites.some((invite) => invite.code === code))) code = makeInviteCode();
-        return {
-          ...state,
-          spaces: state.spaces.map((item) =>
-            item.id !== space.id
-              ? item
-              : {
-                  ...item,
-                  invites: [
-                    ...item.invites,
-                    {
-                      id: crypto.randomUUID(),
-                      code,
-                      targetAccountId: target,
-                      status: "open",
-                      expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-                    },
-                  ],
-                },
-          ),
-        };
-      }),
-    );
   }
 
   async function revoke(invite) {
-    if (!space.isDbSpace) {
-      onAction(() =>
-        updateActiveSpace(space.id, "inviteRevoked", (current) => ({
-          ...current,
-          invites: current.invites.map((item) => (item.id === invite.id ? { ...item, status: "revoked" } : item)),
-        })),
-      );
-      return;
-    }
-    if (savingRef.current) return;
+    if (!space.isDbSpace || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     try {
       await readApiJson(await fetch(`/api/family-spaces/${space.id}/invitations/${invite.id}`, { method: "PATCH" }));
       setDbInvites((current) => current.map((item) => (item.id === invite.id ? { ...item, status: "REVOKED" } : item)));
+      setResults((current) =>
+        current.map((item) => (item.id === invite.targetUserId ? { ...item, hasOpenInvite: false } : item)),
+      );
       await reloadDbData();
       await onRefresh?.();
     } catch (error) {
@@ -214,30 +227,30 @@ export function useFamilyInvitations({ space, onAction, sessionUserId, onRefresh
     }
   }
 
-  const invites = space.isDbSpace
-    ? dbInvites.map((invite) => ({
-        id: invite.id,
-        targetAccountId: invite.targetUserId,
-        status: String(invite.status || "unknown").toLowerCase(),
-        expiresAt: invite.expiresAt,
-        code: generatedCodes[invite.id] || null,
-      }))
-    : space.invites.filter((invite) => !invite.sample);
-  const memberships = space.isDbSpace
-    ? dbMemberships
-        .filter((member) => member.userId !== space.ownerId && member.userId !== sessionUserId && member.role !== "OWNER")
-        .map((member) => ({
-          accountId: member.userId,
-          name: member.user?.displayName,
-          status: String(member.status || "unknown").toLowerCase(),
-          canReview: member.role === "MEMBER" || (member.role === "ADMIN" && space.role === "OWNER"),
-        }))
-    : space.memberships.filter((member) => member.accountId !== DEMO_ACCOUNT_ID);
+  const invites = dbInvites.map((invite) => ({
+    id: invite.id,
+    targetUserId: invite.targetUserId,
+    recipientName: invite.targetUser?.displayName || "",
+    status: String(invite.status || "unknown").toLowerCase(),
+    expiresAt: invite.expiresAt,
+  }));
+  const memberships = dbMemberships
+    .filter((member) => member.userId !== space.ownerId && member.userId !== sessionUserId && member.role !== "OWNER" && member.status === "ACTIVE")
+    .map((member) => ({
+      accountId: member.userId,
+      name: member.user?.displayName,
+      role: String(member.role || "MEMBER").toLowerCase(),
+      status: String(member.status || "unknown").toLowerCase(),
+      canReview: member.role === "MEMBER" || (member.role === "ADMIN" && space.role === "OWNER"),
+    }));
 
   return {
     canShowPanel,
-    target,
-    setTarget,
+    query,
+    setQuery,
+    results,
+    searching,
+    searchError,
     transferTargetId,
     setTransferTargetId,
     transferConfirm,
@@ -245,7 +258,7 @@ export function useFamilyInvitations({ space, onAction, sessionUserId, onRefresh
     saving,
     invites,
     memberships,
-    generate,
+    sendInvite,
     revoke,
     reviewDbMembership,
     transferOwnership,
