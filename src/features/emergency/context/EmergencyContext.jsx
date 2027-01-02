@@ -35,6 +35,7 @@ function normalizeAlert(alert) {
     spaceId: alert.spaceId || null,
     authorId: alert.authorId,
     authorName: alert.authorName || "Family member",
+    authorAvatar: alert.authorAvatar || null,
     coordinatorId: alert.authorId,
     coordinators,
     participants: Array.from(participantSet),
