@@ -67,33 +67,44 @@ export async function updateEvent(userId, eventId, request) {
     const rsvp = ["going", "maybe", "notGoing", "awaiting"].includes(body.rsvp)
       ? body.rsvp
       : "going";
-    await db.$transaction(async (tx) => {
-      const guests = await tx.eventGuest.findMany({
-        where: { eventId, userId },
-        orderBy: { updatedAt: "desc" },
-      });
-      if (guests[0]) {
-        await tx.eventGuest.update({
-          where: { id: guests[0].id },
-          data: { rsvp, partySize: Number(body.partySize) > 0 ? Number(body.partySize) : guests[0].partySize },
-        });
-        if (guests.length > 1) {
-          await tx.eventGuest.deleteMany({
-            where: { eventId, userId, id: { not: guests[0].id } },
+    for (let attempt = 1; attempt <= MAX_POLL_VOTE_RETRIES; attempt++) {
+      try {
+        await db.$transaction(async (tx) => {
+          const guests = await tx.eventGuest.findMany({
+            where: { eventId, userId },
+            orderBy: { updatedAt: "desc" },
           });
+          if (guests[0]) {
+            await tx.eventGuest.update({
+              where: { id: guests[0].id },
+              data: { rsvp, partySize: Number(body.partySize) > 0 ? Number(body.partySize) : guests[0].partySize },
+            });
+            if (guests.length > 1) {
+              await tx.eventGuest.deleteMany({
+                where: { eventId, userId, id: { not: guests[0].id } },
+              });
+            }
+          } else {
+            await tx.eventGuest.create({
+              data: {
+                eventId,
+                userId,
+                guestName: actorName,
+                rsvp,
+                partySize: Number(body.partySize) > 0 ? Number(body.partySize) : 1,
+              },
+            });
+          }
+        }, { isolationLevel: "Serializable" });
+        break;
+      } catch (error) {
+        if (!(isSerializableRetryError(error) || error?.code === "P2002") || attempt === MAX_POLL_VOTE_RETRIES) {
+          throw error;
         }
-      } else {
-        await tx.eventGuest.create({
-          data: {
-            eventId,
-            userId,
-            guestName: actorName,
-            rsvp,
-            partySize: Number(body.partySize) > 0 ? Number(body.partySize) : 1,
-          },
-        });
+        const delayMs = 20 + Math.floor(Math.random() * 40) * attempt;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
-    }, { isolationLevel: "Serializable" });
+    }
   } else if (body.action === "addTask") {
     const title = String(body.title || "").trim();
     if (!title) throw new HttpError("invalidInput", 400);
