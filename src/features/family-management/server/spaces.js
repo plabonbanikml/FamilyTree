@@ -21,15 +21,6 @@ export async function listFamilySpaces(userId) {
   });
 }
 
-export async function listMyMemberships(userId) {
-  const db = getPrisma();
-  return db.membership.findMany({ where: { userId },
-    select: { spaceId: true, role: true, status: true, updatedAt: true,
-      space: { select: { name: true, lang: true } } },
-    orderBy: { updatedAt: "desc" },
-  });
-}
-
 export async function listSpaceMemberships(actorId, spaceId) {
   const db = getPrisma();
   await assertSpaceAccess(db, spaceId, actorId, ["OWNER", "ADMIN"]);
