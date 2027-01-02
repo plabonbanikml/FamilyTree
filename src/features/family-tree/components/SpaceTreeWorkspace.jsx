@@ -1,15 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
-import { ListChecks, Search, Settings2, UsersRound } from "lucide-react";
+import { ListChecks, Search, Settings2, UserPlus, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FamilyInvitationPanel } from "@/features/family-management/client";
-import { DEMO_ACCOUNT_ID } from "@/mocks/familyWorkspaces";
 import { getMemberPortrait, getSmartRoleKey } from "@/features/family-tree/utils/memberPortraits";
 import { useFamilyTreeSpace } from "@/features/family-tree/hooks/useFamilyTreeWorkspace";
 import { TreeCanvas } from "@/features/family-tree/components/TreeCanvas";
@@ -43,14 +43,17 @@ export function SpaceTreeWorkspace({
     openRelationships, openQuickAdd, openMobileQuickAdd, editMobileMember,
     highlightMobilePath, handleAddedPerson, refreshDbSpace, saveMember,
   } = useFamilyTreeSpace(space, onAction);
-  const canManageTree = !space.isDbSpace || ["OWNER", "ADMIN"].includes(space.role);
-  const canManageInvitations = space.isDbSpace ? canManageTree : space.ownerId === DEMO_ACCOUNT_ID;
+  const canManageTree = Boolean(space?.isDbSpace && ["OWNER", "ADMIN"].includes(space.role));
+  const canManageInvitations = canManageTree;
+  const unplacedMembers = canManageTree && Array.isArray(space?.unplacedMembers) ? space.unplacedMembers : [];
+  const [inviteDrawerOpen, setInviteDrawerOpen] = useState(false);
+  const [placingMember, setPlacingMember] = useState(null);
   const activeManageTab = manageTab === "invitations" && !canManageInvitations ? "relationships" : manageTab;
   const canEditSelected = canManageTree || Boolean(selected && selected.id === selfId);
   const showProfileLink = Boolean(selected && (selected.id === selfId || selected.linked));
 
   const canvasTopOverlay = (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-white/92 p-1.5 shadow-sm backdrop-blur-md">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-card/92 p-1.5 shadow-sm backdrop-blur-md">
       <div className="relative min-w-[12rem] flex-1">
         <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -64,13 +67,15 @@ export function SpaceTreeWorkspace({
         />
         {query.trim() && (
           <div
-            className="absolute left-0 right-0 top-10 z-30 max-h-60 overflow-y-auto rounded-xl border border-border bg-white p-1.5 shadow-lg"
+            className="absolute left-0 right-0 top-10 z-30 max-h-60 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-lg"
             role="group"
             aria-label={t("searchResults")}
           >
             {results.length ? (
               results.map((person) => {
                 const portrait = getMemberPortrait(person.id, person.customPhoto);
+                const roleKey = roleKeyMap.get(person.id) ?? getSmartRoleKey(person, members, selfId);
+                const roleLabel = tree.has(`roles.${roleKey}`) ? tree(`roles.${roleKey}`) : tree("roles.relative");
                 return (
                   <button
                     key={person.id}
@@ -89,7 +94,7 @@ export function SpaceTreeWorkspace({
                       {person.name}
                     </span>
                     <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
-                      {tree(`roles.${person.roleKey}`)}
+                      {roleLabel}
                     </span>
                   </button>
                 );
@@ -207,10 +212,24 @@ export function SpaceTreeWorkspace({
               <Settings2 aria-hidden="true" className="size-3.5" />
               <span className="hidden sm:inline">{t("manageSpaces")}</span>
             </Button>
+            {canManageInvitations && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setInviteDrawerOpen(true)}
+                className="h-9 gap-1.5 rounded-xl border-primary/30 text-xs font-semibold text-primary hover:bg-primary-soft/50"
+              >
+                <UserPlus aria-hidden="true" className="size-3.5" />
+                {t("inviteMember")}
+              </Button>
+            )}
             <AddMemberDialog
               space={space}
               onAction={onAction}
               targetPerson={selected}
+              members={members}
+              selfId={selfId}
               onAdded={handleAddedPerson}
             />
           </div>
@@ -219,6 +238,36 @@ export function SpaceTreeWorkspace({
         <TabsContent value="tree" className="mt-3">
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_19.5rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
             <div className="min-w-0 space-y-3">
+              {unplacedMembers.length > 0 && (
+                <section
+                  aria-label={t("unplacedMembersTitle", { count: unplacedMembers.length })}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary-soft/30 px-4 py-3"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs font-semibold text-foreground">
+                      {t("unplacedMembersTitle", { count: unplacedMembers.length })}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">{t("unplacedMembersHint")}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {unplacedMembers.map((member) => (
+                      <Button
+                        key={member.userId}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPlacingMember(member)}
+                        className="h-8 gap-1.5 rounded-full border-primary/30 bg-card px-3 text-xs font-semibold text-primary hover:bg-primary-soft/60"
+                      >
+                        <UserPlus aria-hidden="true" className="size-3.5" />
+                        <span lang={/[\u0980-\u09ff]/.test(member.displayName) ? "bn" : "en"}>
+                          {t("placeOnTree", { name: member.displayName })}
+                        </span>
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              )}
               {canvasTopOverlay}
               <TreeCanvas
                 members={visibleMembers}
@@ -388,6 +437,40 @@ export function SpaceTreeWorkspace({
         </SheetContent>
       </Sheet>
 
+      {/* Direct Invite Drawer */}
+      {canManageInvitations && (
+        <Sheet open={inviteDrawerOpen} onOpenChange={setInviteDrawerOpen}>
+          <SheetContent side="right" className="w-full max-w-md overflow-y-auto p-5">
+            <SheetHeader className="p-0 pb-4">
+              <SheetTitle>{t("inviteDrawerTitle")}</SheetTitle>
+              <SheetDescription>{t("inviteDrawerDescription")}</SheetDescription>
+            </SheetHeader>
+            <FamilyInvitationPanel
+              space={space}
+              onAction={onAction}
+              onRefresh={refreshDbSpace}
+              sessionUserId={sessionUserId}
+            />
+          </SheetContent>
+        </Sheet>
+      )}
+
+      <AddMemberDialog
+        key={`place-${placingMember?.userId || "closed"}`}
+        space={space}
+        onAction={onAction}
+        open={Boolean(placingMember)}
+        onOpenChange={(open) => { if (!open) setPlacingMember(null); }}
+        targetPerson={members.find((person) => person.id === selfId) || selected}
+        members={members}
+        selfId={selfId}
+        defaultRelation="none"
+        initialMember={placingMember}
+        showTrigger={false}
+        allowTargetSelection
+        onAdded={handleAddedPerson}
+      />
+
       <AddMemberDialog
         key={`${quickAddState.target?.id || "none"}-${quickAddState.relation}-${quickAddState.open ? "open" : "closed"}`}
         space={space}
@@ -395,6 +478,8 @@ export function SpaceTreeWorkspace({
         open={quickAddState.open}
         onOpenChange={(open) => setQuickAddState((prev) => ({ ...prev, open }))}
         targetPerson={quickAddState.target}
+        members={members}
+        selfId={selfId}
         defaultRelation={quickAddState.relation}
         showTrigger={false}
         onAdded={handleAddedPerson}
@@ -403,6 +488,7 @@ export function SpaceTreeWorkspace({
       <EditMemberDialog
         key={editingMember?.id || "closed"}
         member={editingMember}
+        canRestrict={canManageTree && space.isDbSpace}
         onClose={() => setEditingMember(null)}
         onSave={saveMember}
       />
