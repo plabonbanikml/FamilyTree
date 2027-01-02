@@ -16,7 +16,7 @@ const AVATAR_USER_SELECT = {
   },
 };
 
-export function serializeAlert(alert, viewerId = null) {
+function serializeAlert(alert, viewerId = null) {
   return {
     id: alert.id,
     spaceId: alert.spaceId,
