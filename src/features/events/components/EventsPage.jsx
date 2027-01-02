@@ -40,6 +40,7 @@ import { EventWorkspace } from "@/features/events/components/EventWorkspace";
 import { EventsCalendarPanel } from "@/features/events/components/EventsCalendarPanel";
 import { EventsCelebrationsStrip } from "@/features/events/components/EventsCelebrationsStrip";
 import { useEventsWorkspace } from "@/features/events/hooks/useEventsWorkspace";
+import { isEventManager } from "@/features/events/domain/visibility";
 import {
   EVENT_CATEGORIES,
   formatLocalizedNumber,
@@ -287,6 +288,7 @@ export function EventsPage() {
                     onEdit={ws.openEditDialog}
                     onDuplicate={ws.duplicateEvent}
                     onRequestCancel={(ev) => ws.setPendingCancelEvent(ev)}
+                    canManage={isEventManager(event, ws.effectiveUserId)}
                   />
                 ))}
               </div>
