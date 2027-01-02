@@ -3,8 +3,6 @@
 export { useVaultFamilyMembers } from "@/features/death-vault/hooks/useVaultFamilyMembers";
 export { mapApiVaultToUiState } from "@/features/death-vault/mappers";
 export {
-  VAULT_CATEGORIES,
-  addDaysIso,
   createEmptyVaultState,
   getPersonFromMembers,
   getProtocolStage,
@@ -14,9 +12,6 @@ export {
   isManualItemApproved,
   isReportExpired,
   normalizeAttachments,
-  quorumStatus,
-  computeReadiness,
-  getShortName,
   todayIso,
 } from "@/features/death-vault/utils";
 export { VaultReaderDialog } from "@/features/death-vault/components/VaultReaderDialog";
