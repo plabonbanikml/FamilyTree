@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { AlertCircle, RefreshCw, Search } from "lucide-react";
+import { AlertCircle, RefreshCw, Search, TreeDeciduous } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useSocialFeedWorkspace } from "@/features/social-feed/hooks/useSocialFeedWorkspace";
 import { ActivePresenceBar } from "@/features/social-feed/components/ActivePresenceBar";
@@ -40,15 +41,40 @@ export function SocialFeedPage() {
           <ActivePresenceBar
             members={ws.familyPresenceMembers}
             loading={ws.spacesLoading}
+            hasSpace={ws.hasSpace}
             myActive={ws.myActive}
             onToggleActive={() => ws.setMyActive((v) => !v)}
           />
+
+          {ws.sessionUserId && !ws.spacesLoading && !ws.hasSpace && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-accent/40 bg-brand-accent-soft/60 px-4 py-3.5"
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-accent-soft text-brand-accent-foreground">
+                  <TreeDeciduous aria-hidden="true" className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-caption font-semibold text-foreground">
+                    {t("noSpaceBannerTitle")}
+                  </p>
+                  <p className="mt-0.5 text-timestamp text-muted-foreground">
+                    {t("noSpaceBannerDesc")}
+                  </p>
+                </div>
+              </div>
+              <Button asChild size="sm" className="shrink-0 rounded-xl">
+                <Link href="/family-tree">{t("noSpaceBannerCta")}</Link>
+              </Button>
+            </div>
+          )}
 
           <PostComposer
             author={ws.author}
             userTier={ws.trust.tier}
             onPublish={ws.publish}
-            disabled={!ws.sessionUserId}
+            disabled={!ws.sessionUserId || (!ws.spacesLoading && !ws.hasSpace)}
           />
 
           <div className="flex flex-wrap gap-2">
