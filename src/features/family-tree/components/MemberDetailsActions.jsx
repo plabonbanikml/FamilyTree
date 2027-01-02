@@ -34,7 +34,7 @@ export function MemberDetailsActions({ member, t, workspace, onManageRelationshi
           </Button>
         )}
         {member.deathYear && (
-          <Button asChild variant="outline" size="sm" className="h-8 w-full gap-1.5 rounded-xl border-fuchsia-200 bg-fuchsia-50/50 text-xs text-fuchsia-700 hover:bg-fuchsia-100/60">
+          <Button asChild variant="outline" size="sm" className="h-8 w-full gap-1.5 rounded-xl border-fuchsia-200 bg-fuchsia-50/50 text-xs text-fuchsia-700 hover:bg-fuchsia-100/60 dark:border-fuchsia-800/60 dark:bg-fuchsia-950/40 dark:text-fuchsia-300 dark:hover:bg-fuchsia-900/50">
             <Link href="/memorial">
               <BookHeart aria-hidden="true" className="size-3.5" />
               {t("viewMemorial")}
