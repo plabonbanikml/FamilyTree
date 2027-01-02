@@ -1,6 +1,11 @@
 export function isEventManager(event, userId) {
-  return event.organizerId === userId ||
-    (Array.isArray(event.coOrganizersJson) && event.coOrganizersJson.includes(userId));
+  if (!event || !userId) return false;
+  const coOrganizers = Array.isArray(event.coOrganizersJson)
+    ? event.coOrganizersJson
+    : Array.isArray(event.coOrganizers)
+      ? event.coOrganizers
+      : [];
+  return event.organizerId === userId || coOrganizers.includes(userId);
 }
 
 export function canViewEvent(event, userId, linkedPersonIds) {
